@@ -138,3 +138,19 @@ Engram 条件记忆、harmony 通道渲染器、SiTU-GLU。
   **推理显存/带宽 7.5× 压缩**且当前规模精度损失可忽略（rel_rms_err≈0.12）。默认关闭，只在显式配置时启用。
 - 与先前登记的关系：上一轮把 MXFP4 列为"后续思想路线（未实现）"，本轮已落地为可选推理量化；剩余未实现路线：
   mHC 双随机残差混合、Attention Residuals、GDN 线性注意力、Engram 条件记忆、harmony 通道渲染器、SiTU-GLU。
+## 7. 即梦（jimeng）生态开源研读登记（2026-12-23，clean-room：只学思想，不复制代码）
+
+来源（GitHub topic:jimeng，共 103 个仓库，按 stars 排序取前 12 调研）：
+- https://github.com/topics/jimeng
+- https://github.com/iptag/jimeng-api （1041★）：即梦/Dreamina 文生图/图生图接口封装，稳定性与参数适配经验
+- https://github.com/A-cat-with-carrots/OnlyShot （468★）：短剧工业流水线（剧本→分镜→分镜图→视频→剪辑），集成即梦/Seedance，沉淀 17 类失败模式
+- https://github.com/op7418/guizang-audio-drama-skill （76★）：即梦静态图 + 代码驱动运动（HyperFrames），成本控制思路
+- https://github.com/liyupi/ai-desktop-outfit-video （58★）：单提示词模板 + Agent Skill 反向采访写提示词
+
+可借鉴思想（不引用其源码）：
+1. 生成后端适配器契约：`provider.generate(kind, prompt, **kw) -> {assets, cost, error}`，即梦只是 provider 之一，可替换/可回退；
+2. 把"失败模式"做成显式校验表（分镜一致性、人物漂移、字幕/对白、时长、积分成本），前置于生成，失败可归因；
+3. 提示词模板 = 题材模板 + 结构槽位（主体/镜头/光线/质感/时长），便于评测与回归。
+
+与 AmikaNG 现状的关系：已有 dreamina-canvas CLI、即梦短剧 skill、自研 maker.py 与视频管线；
+"适配器契约 + 失败模式校验表"并入 maker.py/视频管线为后续路线（Proposed，本轮未改代码）。

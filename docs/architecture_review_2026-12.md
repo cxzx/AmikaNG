@@ -94,15 +94,52 @@ graph TD
   - cli.py 原位 re-export 全部名称（`cmd_frontier` 仍用 `_existing_file/_parse_numbers`，`build_parser`/`main`/测试无需改动）；cli.py 5984 → 4950 行（累计 6497 → 4950，−1547 行 / −23.8%），顶层函数 84 → 75。
   - 冒烟测试 `tests/test_cli_split_stage2.py` 4 例：re-export 身份 + parser 子命令存在 + 无双份定义 + think/selfmodel/research 的 status 冒烟 + 研究辅助纯函数。
   - 相关测试子集 174 passed（含第一阶段冒烟、selfmodel、research、copilot、superbody、supercaps、license 检查）；全量回归见 `regress_full_quality4.log`。
-- 后续阶段（Proposed，未实施）：live/tray 组（cmd_live、cmd_tray、_fmt_clock、_print_live_result、_print_device_list、_open_settings_window）、
-  copilot/business 组、`build_parser`（932 行）按命令组切分到各子模块、settings_ui（2107）/ pet_assistant（1993）/ superbody（1482）/ nn 算子族拆分。
+- **第三阶段（2026-12-23 已实施）**：live/tray 组抽离到 `amika_ng/cli_live.py`（362 行）：
+  `_fmt_clock / _print_device_list / _print_live_result / cmd_live / _open_settings_window / cmd_tray`，
+  只依赖 stdlib + `config.load_config` + `i18n.I18n` + `interpret.live`；cli.py 原位 `from .cli_live import ...` re-export，
+  `build_parser`、`cmd_interpret/cmd_meetings`（引用 `_fmt_clock`）与 `_run_legacy` 均无需改动；cli.py 4950 → 4609 行（累计 6497 → 4609，−29.1%）。
+  冒烟测试 `tests/test_cli_split_stage3.py`：re-export 身份 + parser 含 live/tray/portal + 无双份定义 + `_fmt_clock` 行为。
+- 后续阶段（Proposed，未实施）：copilot/business 组、`build_parser`（932 行）按命令组切分到各子模块、
+  settings_ui（2107）/ pet_assistant（1993）/ superbody（1482）/ nn 算子族拆分。
 - 后果：+ 长期可维护、可独立单测；− 仍需多轮投入；拆出模块与原模块间需避免双份实现漂移（已由冒烟测试锁住）。
+
+### ADR-007：第三方学术资源门户接入（自研 API）与"抗失效固化"
+- 状态：Accepted（已实施：`amika_ng/academic_portal.py` + `amika portal` 子命令 + 10 例离线测试）
+- 背景：用户自购第三方学术资源门户（卡密登录 + CNKI 风格检索），用于找论文 / 采集训练语料。商家口头称"账号永久有效"，
+  但该承诺无任何技术/合约保障：第三方资源天然可能改版、换域名、限流、跑路、关站。因此**不信"永久"，只信"实测"**——
+  能力必须"用得上但不依赖"。
+- 决策：
+  1. **纯标准库 API**：`AcademicPortal.login/enter/search`（urllib，无第三方依赖），结果解析 `parse_grid` 为纯函数；
+     凭据只走本机（环境变量 `AMIKA_PORTAL_CARD/PWD` 或 `~/.amika/academic_portal.json`，权限 600），**绝不入仓库**。
+  2. **多线路回退**：`BASE_CANDIDATES` = 直连 IP → 线路一域名 → 备用域名，登录逐条尝试；`enter()` 从 /dbItem/1 页面解析
+     GO_URL，失败再轮询 setdomain 候选主机并重试。
+  3. **本地缓存固化**：每次成功检索元数据落盘 `~/.amika/portal_cache/grid_<sha1>.json`；站点失效自动回退读缓存
+     （`source=cache, stale=True`），`--offline` 可只读缓存。
+  4. **公共开放源兜底**：`openalex_search()`（api.openalex.org，免卡密）返回同结构结果；`--source auto` 时门户失败自动切换。
+  5. **语料永久化**：`to_corpus_jsonl()` 把题名/作者/来源/时间/链接追加进本地 JSONL（按 link/title 去重），
+     站点关了语料仍在，不依赖站点存活。
+  6. **诚实边界**：PDF 原文下载需要门户 /doDownload 的 ddata 签名（站点侧 md5）且由 CNKI 风控令牌（TrackRisk auc）触发；
+     纯 HTTP 拿不到、也不伪造/绕过风控 —— 本模块只做检索与元数据，PDF 请在浏览器打开链接人工下载。
+- 后果：+ 检索/语料能力可编程、可缓存、可兜底、可离线复现；− 仍受第三方站点可用性影响（已用缓存+OpenAlex 缓解），
+  上游改版时 `parse_grid` 需同步更新（已有 fixture 测试锁住结构）。
+
+### ADR-008：加入 GitHub topic `jimeng`（即梦生态）+ 研读登记
+- 状态：Accepted（已执行：仓库 topics 已加 `jimeng / dreamina / ai-assistant / local-first / chinese-nlp / self-hosted-ai / llm / desktop-pet / voice-assistant`）
+- 调研（GitHub topic:jimeng，103 个仓库，stars 排序）：`iptag/jimeng-api`（1041★，即梦/Dreamina 文生图/图生图接口逆向封装）、
+  `A-cat-with-carrots/OnlyShot`（468★，短剧流水线：剧本→分镜→图→视频→剪辑，集成即梦/Seedance）、
+  `op7418/guizang-audio-drama-skill`（76★，即梦出静态图 + 代码驱动运动）、`liyupi/ai-desktop-outfit-video`（58★）等。
+- 借鉴（clean-room，只学思想不复制代码）：① 生成后端适配器接口（文生图/图生图/文生视频统一 `generate()` 契约，
+  即梦只是其中一个 provider，可替换、可离线回退）；② 分镜→图→视频的"失败模式沉淀"（把 17 类失败模式做成校验表）；
+  ③ 提示词模板化（题材模板 + 结构槽位）。AmikaNG 已有即梦相关能力（dreamina-canvas CLI / 即梦短剧 skill / 自研
+  分镜与视频管线），下一步把"适配器接口 + 失败模式校验"并入 `maker.py` / 视频管线（Proposed，本轮未改代码）。
 
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
 - mHC 双随机残差混合、Attention Residuals 跨层选择性残差、GDN 线性注意力、Engram 条件记忆、harmony 渲染器、SiTU-GLU = 后续思想路线（未实现）；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。
 - 存量测试失败 2 项（F6）非本轮引入。
-- ADR-006 已完成第一、二阶段（cli.py 创作组 + 研究/自模型组，6497 → 4950 行）；settings_ui/pet_assistant/nn、build_parser 与 cli.py 其余命令组（live/tray、copilot、business）拆分未实施。
+- ADR-006 已完成第一、二、三阶段（cli.py 创作组 + 研究/自模型组 + live/tray 组，6497 → 4609 行）；settings_ui/pet_assistant/nn、build_parser 与 cli.py 其余命令组（copilot、business）拆分未实施。
+- 学术门户 API（ADR-007）：检索/缓存/OpenAlex 兜底/语料 JSONL 已有离线单测（10 例）；真实网络端到端在 vm 上验证过登录→入口→检索（返回 20 条/页、总数形如 384,592），Windows 本机因 Clash TUN 拦截 :5888 入口主机暂不能直连端到端（需关闭 TUN 或走 vm）；PDF 原文下载受门户 ddata 签名 + CNKI 风控令牌限制，未实现（诚实登记，不绕过风控）。
+- 即梦 topic（ADR-008）：已加 topics、已调研登记，适配器/失败模式校验并入 `maker.py`/视频管线为 Proposed（本轮未改代码）。
 
 ## 5. 本轮验证证据
 - 修复后质量探针重跑（data/diag_voice/probe_after_fix.log）：ASR 5/5 whisper 回退可用；CHAT 8/8 通顺
