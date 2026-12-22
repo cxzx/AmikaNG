@@ -169,13 +169,25 @@ graph TD
   即梦只是其中一个 provider，可替换、可离线回退）；② 分镜→图→视频的"失败模式沉淀"（把 17 类失败模式做成校验表）；
   ③ 提示词模板化（题材模板 + 结构槽位）。AmikaNG 已有即梦相关能力（dreamina-canvas CLI / 即梦短剧 skill / 自研
   分镜与视频管线），下一步把"适配器接口 + 失败模式校验"并入 `maker.py` / 视频管线（Proposed，本轮未改代码）。
+- **已落地（本轮）：`amika_ng/gen_backends.py` 统一生成后端适配器契约（clean-room 自写，未复制任何第三方代码）**：
+  - 契约：`GenRequest(kind=image|image_edit|video, prompt, count, size, reference_images, duration, seed, template/template_slots, output_dir)` →
+    `GenResult(ok, provider, kind, assets, meta, error, attempts, findings)`；
+  - 后端：`JimengCliBackend`（即梦外部 CLI 适配器：`config.gen_backends.jimeng_cmd` 或 `AMIKA_JIMENG_CMD` 配命令，
+    按 `<cmd…> --kind --prompt --size --count --out-dir [--ref]… [--duration] [--seed]` 调用，扫描本次新写入的图片/视频文件为产出；
+    未配置即 `available()=False`，不绕过任何鉴权）、`ImageGenBackend`（复用现有 image_gen：OpenAI 兼容/Gemini/ComfyUI）、
+    `OfflineMockBackend`（离线占位 PNG）；`resolve_chain` 默认 `jimeng → image_gen → mock`，`generate()` 逐个尝试直到产出通过校验；
+  - 失败模式校验表（自研沉淀，非抄第三方）：`validate_request` 10 类（类型未知/空提示词/过长/过短 warn/数量越界/尺寸无效/宽高比极端/尺寸过小 warn/
+    时长越界/参考图过多/缺失/空文件/改图无参考图），`validate_result` 9 类（无资产/资产缺失/0 字节/魔数不匹配/过小 warn/视频拿到图/图拿到视频/数量不足 warn/后端失败）；
+  - 提示词模板：`PROMPT_TEMPLATES`（character_keyframe / scene_establishing / product_shot / storyboard_shot / image_edit）+ `render_prompt`（缺槽位报错）；
+  - 测试：`tests/test_gen_backends.py` 8 例（请求与产出校验、模板渲染、离线 mock、假即梦脚本成功/二次覆盖仍算新产出、假脚本失败自动回退 mock 且 attempts 留痕、未配置即梦时 video 无后端诚实报错），8 passed。
+  - 诚实边界：即梦无官方 SDK 直连、未内置任何密钥；视频只有配置了即梦 CLI 才可用（无在线视频后端）。
 
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
 - mHC 双随机残差混合、Attention Residuals 跨层选择性残差、GDN 线性注意力、Engram 条件记忆、harmony 渲染器、SiTU-GLU = 后续思想路线（未实现）；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。
 - 存量测试失败 2 项（F6）非本轮引入。
 - ADR-006 已完成第一、二、三阶段（cli.py 创作组 + 研究/自模型组 + live/tray 组，6497 → 4609 行）；settings_ui/pet_assistant/nn、build_parser 与 cli.py 其余命令组（copilot、business）拆分未实施。
-- 学术门户 API（ADR-007）：检索/缓存/OpenAlex 兜底/语料 JSONL 已有离线单测（10 例）；真实网络端到端在 vm 上验证过登录→入口→检索（返回 20 条/页、总数形如 384,592），Windows 本机因 Clash TUN 拦截 :5888 入口主机暂不能直连端到端（需关闭 TUN 或走 vm）；PDF 原文下载受门户 ddata 签名 + CNKI 风控令牌限制，未实现（诚实登记，不绕过风控）。
+- 学术门户 API（ADR-007）：检索/缓存/OpenAlex 兜底/语料 JSONL 已有离线单测（10 例）；真实网络端到端在 vm 上验证过登录→入口→检索（返回 20 条/页、总数形如 384,592），Windows 本机因 Clash TUN 拦截 :5888 入口主机暂不能直连端到端（需关闭 TUN 或走 vm）；PDF 原文下载受门户 ddata 签名 + CNKI 风控令牌限制，未实现（诚实登记，不绕过风控）；正文级训练改走公开开放获取全文通道（paper_fulltext.py，见 ADR-007 第五轮），无 OA 的中文论文仍只有元数据级问答。
 - 即梦 topic（ADR-008）：已加 topics、已调研登记，适配器/失败模式校验并入 `maker.py`/视频管线为 Proposed（本轮未改代码）。
 
 ## 5. 本轮验证证据
