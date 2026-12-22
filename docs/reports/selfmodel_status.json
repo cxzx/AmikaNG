@@ -34,7 +34,7 @@
     "max_seq": 160,
     "steps": 7520,
     "val_loss": 1.7059382070535267,
-    "trained_at": 1797953426.638197,
+    "trained_at": 1797955318.4374282,
     "origin": "original numpy implementation",
     "modalities": [
       "text",
