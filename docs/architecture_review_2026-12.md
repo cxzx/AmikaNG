@@ -182,9 +182,21 @@ graph TD
   - 测试：`tests/test_gen_backends.py` 8 例（请求与产出校验、模板渲染、离线 mock、假即梦脚本成功/二次覆盖仍算新产出、假脚本失败自动回退 mock 且 attempts 留痕、未配置即梦时 video 无后端诚实报错），8 passed。
   - 诚实边界：即梦无官方 SDK 直连、未内置任何密钥；视频只有配置了即梦 CLI 才可用（无在线视频后端）。
 
+### ADR-009：自研模型核心引入 SiTU-GLU 与 Attention Residuals（默认关闭的架构选项）
+- 状态：Accepted（已实施并通过数值梯度校验）；依据=cleanroom §9（Kimi K3 arXiv:2607.24653v2 §2.2/§2.3.2 公开方法，clean-room 手写，未复制源码）。
+- 决策：在 `nn.py` 增加 `SiTUGLU` 与 `DepthAttention` 两个基础 Module；`TransformerBlock`/`TransformerLM` 增加 `ffn_type`（swiglu|situglu）
+  与 `residual_mode`（standard|attnres）开关，默认值保持旧行为不变（不改变既有 state_dict 键、参数量与 RNG 消耗）；
+  `NumpyBackend` 配置/检查点记录这两项。AttnRes 模式把残差从固定单位权重求和换成每层伪查询 w_l 对 `[embedding, f_1..f_{l-1}]`
+  的 RMSNorm 深度 softmax 检索，末端 `depth_out` 再聚合一次后进入 `ln_f`（自研收口，论文未规定终点细节）。
+- 备选：只作研究脚本不进主核（否决：难以被训练管线与检查点复用，也失去回归测试保护）；在 `LatentMoELM`（主训练用模型）里直接改
+  （留待后续：LatentMoELM 是独立手写前向/反向，需要另做一套推导与 gradcheck，先在最标准的 `TransformerLM` 上验证原语）。
+- 后果：+ 有界 FFN 与深度选择性残差原语可用、可 gradcheck、可对比实验；− 主力 `LatentMoELM` 尚未接入（待办）；
+  AttnRes 额外持有全部层输出（O(L·d) 显存）与 (L+1)·d 参数，小模型可承受，大模型需 Block AttnRes 分块（未实现）。
+- 证据：`tests/test_selfmodel_situ_attnres.py` 10 passed；原有 nn/hybrid/compat/blocks 回归 53 passed。
+
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
-- mHC 双随机残差混合、Attention Residuals 跨层选择性残差、GDN 线性注意力、Engram 条件记忆、harmony 渲染器、SiTU-GLU = 后续思想路线（未实现）；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。
+- mHC 双随机残差混合、GDN 线性注意力、Engram 条件记忆、harmony 渲染器 = 后续思想路线（未实现）；SiTU-GLU 与 Attention Residuals 已于本轮在 `TransformerLM` 上 clean-room 落地（默认关闭，见 ADR-009 / cleanroom §9；主力 `LatentMoELM` 尚未接入）；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。
 - 存量测试失败 2 项（F6）非本轮引入。
 - ADR-006 已完成第一、二、三阶段（cli.py 创作组 + 研究/自模型组 + live/tray 组，6497 → 4609 行）；settings_ui/pet_assistant/nn、build_parser 与 cli.py 其余命令组（copilot、business）拆分未实施。
 - 学术门户 API（ADR-007）：检索/缓存/OpenAlex 兜底/语料 JSONL 已有离线单测（10 例）；真实网络端到端在 vm 上验证过登录→入口→检索（返回 20 条/页、总数形如 384,592），Windows 本机因 Clash TUN 拦截 :5888 入口主机暂不能直连端到端（需关闭 TUN 或走 vm）；PDF 原文下载受门户 ddata 签名 + CNKI 风控令牌限制，未实现（诚实登记，不绕过风控）；正文级训练改走公开开放获取全文通道（paper_fulltext.py，见 ADR-007 第五轮），无 OA 的中文论文仍只有元数据级问答。

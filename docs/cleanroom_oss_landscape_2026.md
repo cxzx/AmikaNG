@@ -178,3 +178,27 @@ Engram 条件记忆、harmony 通道渲染器、SiTU-GLU。
 4. **失败分诊**：`classify_failure(error_text)` → `prompt_too_long / moderation / rate_limited / timeout / auth / unavailable / network / unknown`
    + `FAILURE_PLAYBOOK` 修复方向；`JimengCliBackend` 失败时把分诊结果写进 `GenResult.meta["failure"]`，`validate_request` 自动并入 lint findings。
 5. 测试：`tests/test_prompt_contract.py` 6 例 + `tests/test_gen_backends.py` 8 例 = 14 passed（Windows pytest）；vm 复跑见提交记录。
+
+## 9. 第四轮开源大模型源码/论文研读（2026-12-23，clean-room 自研落地：SiTU-GLU + Attention Residuals）
+
+只读研读公开论文文本，**未复制任何源码**，以下公式与动机为论文公开方法描述，代码为手写 NumPy 自实现：
+- 来源：Kimi K3（arXiv:2607.24653v2）§2.2 Attention Residuals、§2.3.2 Sigmoid Tanh Unit GLU；另参 AttnRes（arXiv:2603.15031）。
+- **SiTU-GLU**（论文 §2.3.2）：`gate = β1·tanh(x Wg / β1)`，`up = β2·tanh(x Wu / β2)`，`h = gate ⊙ up`，`y = h Wd`；
+  两支路有界 `|h| ≤ β1·β2`（论文图示 β1=4, β2=25 → 上界 100），原点附近近似旧门控、正区间饱和，用于抑制专家/深层 FFN 激活爆炸。
+- **Attention Residuals**（论文 §2.2 Eq.8–9）：第 l 层可学习伪查询 `q_l = w_l ∈ R^d`；键=值=`k_i=v_i ∈ {h_1 (i=0), f_i(h_i)}`；
+  `φ(q,k)=exp(qᵀ RMSNorm(k))`，`α_{i→l}=softmax_i φ`，`h_l = Σ_i α_{i→l}·v_i`；即把固定单位权重残差换成深度方向 softmax 检索。
+
+自研落地（手写 NumPy，均显式前向/反向并通过数值梯度校验；`amika_ng/selfmodel/nn.py`）：
+1. `SiTUGLU`（Module）：参数命名 Wg/Wu/Wd 与 `SwiGLU` 一致；反向 `d[β·tanh(z/β)]/dz = 1 - tanh²(z/β)`（天然 ≤1，不需再 clamp）。
+   `TransformerBlock(..., ffn_type="situglu")` / `TransformerLM(..., ffn_type="situglu")` 可切换；默认 `swiglu` 行为与旧版完全一致。
+2. `DepthAttention`（Module）：单可学习伪查询 `w`；输入来源列表，RMSNorm（无增益，eps=1e-5）→ 点积 → 深度 softmax → 加权求和；
+   反向含 softmax 与 RMSNorm 双向回传，返回各来源梯度列表。
+3. `TransformerLM(..., residual_mode="attnres")`：来源序列 `[embedding, f_1, ..., f_L]`，每层先由 `depth_attn[l]` 检索历史再用
+   `TransformerBlock.forward_body/backward_body`（无外层残差的纯层函数 f_l）产生输出；末端用 `depth_out` 再检索一次全部来源后进 `ln_f`
+   （自研收口选择，论文未规定终点聚合细节）；每层新增 O(d) 伪查询，共 (L+1)·d 参数，`state_dict` 键为数字索引 `3.w/4.w/5.w` 等。
+   `NumpyBackend` 配置新增 `ffn_type`/`residual_mode` 并随检查点往返。
+4. 测试：`tests/test_selfmodel_situ_attnres.py` 10 例（SiTU-GLU 公式与有界性/输入与参数 gradcheck/block 切换与非法值；
+   DepthAttention 凸组合与多来源 gradcheck；AttnRes TransformerLM 全链路代表性参数 gradcheck、AttnRes+SiTU-GLU 小训练 loss 下降、
+   默认路径无 depth 参数且参数数差 = (L+1)d、非法 residual_mode、NumpyBackend 检查点往返）；10 passed；原 nn/hybrid/compat/blocks 回归 53 passed。
+   开发中由数值梯度抓出 `TransformerBlock.backward_body` 一处残差梯度多加错误（`dmid` 误加 `dout`），已修复并复测 diff ≈ 3e-9。
+- 未实现仍登记：mHC 双随机残差混合、GDN 线性注意力、Engram 条件记忆、harmony 渲染器（下一轮继续）。

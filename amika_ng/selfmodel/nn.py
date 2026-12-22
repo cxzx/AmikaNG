@@ -508,6 +508,109 @@ class SwiGLU(Module):
         return dx.reshape(old_shape)
 
 
+class SiTUGLU(Module):
+    """SiTU-GLU 前馈层（clean-room 借鉴 Kimi K3 论文 §2.3.2 的思想，自研 NumPy 实现）。
+
+    gate = β1·tanh((x Wg)/β1)，up = β2·tanh((x Wu)/β2)，h = gate ⊙ up，y = h Wd。
+    两条支路都被 tanh 饱和封顶（|h| ≤ β1·β2），原点附近近似旧式门控，正区间不再无界增长，
+    用来抑制深层/专家 FFN 的激活离群与低精度上溢。反向逐元素精确推导：
+    d[β·tanh(z/β)]/dz = 1 - tanh²(z/β)，天然 ≤ 1，无需再叠加 clamp。
+    参数命名与 SwiGLU 完全一致（Wg/Wu/Wd），可原地互换对比。
+    """
+
+    def __init__(self, dim: int, hidden_dim: int, rng: Optional[np.random.Generator] = None,
+                 beta1: float = 4.0, beta2: float = 25.0) -> None:
+        super().__init__()
+        if beta1 <= 0 or beta2 <= 0:
+            raise ValueError("SiTUGLU 的 beta1/beta2 必须为正")
+        self.dim, self.hidden_dim = dim, hidden_dim
+        self.beta1, self.beta2 = float(beta1), float(beta2)
+        rng = rng or np.random.default_rng(0)
+        self.Wg = Param(xavier_uniform((dim, hidden_dim), rng), "Wg")
+        self.Wu = Param(xavier_uniform((dim, hidden_dim), rng), "Wu")
+        self.Wd = Param(xavier_uniform((hidden_dim, dim), rng), "Wd")
+        self._cache = None
+
+    def local_parameters(self):
+        return [("Wg", self.Wg), ("Wu", self.Wu), ("Wd", self.Wd)]
+
+    def forward(self, x: np.ndarray) -> np.ndarray:
+        x = np.asarray(x, dtype=np.float64)
+        old_shape = x.shape
+        x2 = x.reshape(-1, self.dim)
+        g = np.tanh((x2 @ self.Wg.data) / self.beta1)
+        u = np.tanh((x2 @ self.Wu.data) / self.beta2)
+        gate = self.beta1 * g
+        up = self.beta2 * u
+        h = gate * up
+        y = h @ self.Wd.data
+        self._cache = (x2, old_shape, g, u, gate, up, h)
+        return y.reshape(old_shape[:-1] + (self.dim,))
+
+    def backward(self, dout: np.ndarray) -> np.ndarray:
+        x2, old_shape, g, u, gate, up, h = self._cache
+        d2 = np.asarray(dout, dtype=np.float64).reshape(-1, self.dim)
+        self.Wd.grad += h.T @ d2
+        dh = d2 @ self.Wd.data.T
+        dg_raw = (dh * up) * (1.0 - g * g)
+        du_raw = (dh * gate) * (1.0 - u * u)
+        self.Wg.grad += x2.T @ dg_raw
+        self.Wu.grad += x2.T @ du_raw
+        dx = dg_raw @ self.Wg.data.T + du_raw @ self.Wu.data.T
+        return dx.reshape(old_shape)
+
+
+class DepthAttention(Module):
+    """Attention Residuals 的深度检索核（clean-room 借鉴 Kimi K3 §2.2 / AttnRes 思想，自研实现）。
+
+    标准残差把全部历史压缩成单一状态 h_l（深度方向的 RNN 瓶颈）。这里改成对深度做注意力：
+    每层持有一个可学习伪查询 w∈R^d，键=值=候选来源 {embedding, 前面各层输出}：
+        φ(w, k) = exp(wᵀ RMSNorm(k))   （RMSNorm 无增益，仅归一尺度防大幅值层支配权重）
+        α_i = softmax_i φ(w, k_i)，out = Σ_i α_i · k_i
+    forward(sources) 接收长度 N 的来源列表，返回 (B,T,d) 聚合结果；backward 返回各来源的梯度列表。
+    """
+
+    def __init__(self, d_model: int, rng: Optional[np.random.Generator] = None,
+                 init_std: float = 0.02, eps: float = 1e-5) -> None:
+        super().__init__()
+        rng = rng or np.random.default_rng(0)
+        self.d_model = int(d_model)
+        self.eps = float(eps)
+        self.w = Param(rng.normal(0.0, init_std, size=(self.d_model,)), "w")
+        self._cache = None
+
+    def local_parameters(self):
+        return [("w", self.w)]
+
+    def forward(self, sources: Sequence[np.ndarray]) -> np.ndarray:
+        if not sources:
+            raise ValueError("DepthAttention 至少需要一个来源")
+        vals = [np.asarray(s, dtype=np.float64) for s in sources]
+        V = np.stack(vals, axis=2)                      # (B,T,N,d)
+        inv = 1.0 / np.sqrt(np.mean(V * V, axis=-1, keepdims=True) + self.eps)
+        R = V * inv                                     # RMSNorm(k)，无增益
+        logits = np.einsum("btnd,d->btn", R, self.w.data)
+        logits = logits - logits.max(axis=-1, keepdims=True)
+        e = np.exp(logits)
+        A = e / e.sum(axis=-1, keepdims=True)
+        out = np.einsum("btn,btnd->btd", A, V)
+        self._cache = (V, R, inv, A)
+        return out
+
+    def backward(self, dout: np.ndarray) -> List[np.ndarray]:
+        V, R, inv, A = self._cache
+        dout = np.asarray(dout, dtype=np.float64)
+        dV = A[..., None] * dout[:, :, None, :]         # 值分支：d(out)/dV = α
+        dA = np.einsum("btd,btnd->btn", dout, V)        # 权重分支：d(out)/dα = v
+        dlog = A * (dA - np.sum(A * dA, axis=-1, keepdims=True))   # softmax 反向
+        self.w.grad += np.einsum("btn,btnd->d", dlog, R)
+        dR = dlog[..., None] * self.w.data
+        # RMSNorm(x) 反向（无增益），与 nn.RMSNorm 同一公式
+        dV = dV + inv * (dR - R * np.mean(dR * R, axis=-1, keepdims=True))
+        n = dV.shape[2]
+        return [dV[:, :, i, :] for i in range(n)]
+
+
 class Conv1D(Module):
     """一维卷积（channels-last：输入 (N, L, C_in)，输出 (N, L_out, C_out)），显式反向。"""
 
@@ -1511,22 +1614,34 @@ class LSTM(Module):
 
 
 class TransformerBlock(Module):
-    """Pre-Norm Transformer 块：RMSNorm + 多头因果注意力 + 残差；RMSNorm + SwiGLU + 残差。"""
+    """Pre-Norm Transformer 块：RMSNorm + 多头因果注意力 + 残差；RMSNorm + FFN + 残差。
+
+    ffn_type：``swiglu``（默认，行为与旧版完全一致）或 ``situglu``（有界门控 FFN 变体）。
+    forward_body/backward_body 是去掉外层残差加法的纯层函数 f_l，供 AttnRes 深度注意力模式使用。
+    """
 
     def __init__(self, d_model: int, num_heads: int, ffn_dim: int,
                  rng: Optional[np.random.Generator] = None,
-                 swiglu_limit: Optional[float] = None) -> None:
+                 swiglu_limit: Optional[float] = None,
+                 ffn_type: str = "swiglu") -> None:
         super().__init__()
         rng = rng or np.random.default_rng(0)
+        if ffn_type not in ("swiglu", "situglu"):
+            raise ValueError(f"未知 ffn_type: {ffn_type!r}（支持 swiglu/situglu）")
         self.d_model = d_model
         self.num_heads = num_heads
         self.ffn_dim = ffn_dim
+        self.ffn_type = ffn_type
         self.ln1 = RMSNorm(d_model)
         self.attn = MultiHeadAttention(d_model, num_heads, rng)
         self.ln2 = RMSNorm(d_model)
-        self.ffn = SwiGLU(d_model, ffn_dim, rng, clamp_limit=swiglu_limit)
+        if ffn_type == "situglu":
+            self.ffn = SiTUGLU(d_model, ffn_dim, rng)
+        else:
+            self.ffn = SwiGLU(d_model, ffn_dim, rng, clamp_limit=swiglu_limit)
         self._modules = [self.ln1, self.attn, self.ln2, self.ffn]
         self._x = None
+        self._body_cache = None
 
     def forward(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, dtype=np.float64)
@@ -1539,6 +1654,23 @@ class TransformerBlock(Module):
         dout = np.asarray(dout, dtype=np.float64)
         dh = dout + self.ln2.backward(self.ffn.backward(dout))
         return dh + self.ln1.backward(self.attn.backward(dh))
+
+    def forward_body(self, x: np.ndarray) -> np.ndarray:
+        """AttnRes 模式：无外层残差加法的层函数 f_l(x)=attn+ffn（保留块内 attn→ffn 的局部残差）。"""
+        x = np.asarray(x, dtype=np.float64)
+        a = self.attn.forward(self.ln1.forward(x))
+        mid = x + a
+        f = self.ffn.forward(self.ln2.forward(mid))
+        self._body_cache = (x, a, mid)
+        return a + f
+
+    def backward_body(self, dout: np.ndarray) -> np.ndarray:
+        x, a, mid = self._body_cache
+        dout = np.asarray(dout, dtype=np.float64)
+        # out = a + ffn(ln2(mid))，mid = x + a：dmid 只来自 ffn 支路；a 同时直接进入 out 与 mid
+        dmid = self.ln2.backward(self.ffn.backward(dout))
+        da = dout + dmid
+        return dmid + self.ln1.backward(self.attn.backward(da))
 
 
 class TransformerLM(Module):
@@ -1553,21 +1685,35 @@ class TransformerLM(Module):
                  num_heads: int = 4, ffn_dim: int = 160, max_seq: int = 128,
                  dropout: float = 0.0, tie_weights: bool = True,
                  rng: Optional[np.random.Generator] = None,
-                 swiglu_limit: Optional[float] = None) -> None:
+                 swiglu_limit: Optional[float] = None,
+                 ffn_type: str = "swiglu", residual_mode: str = "standard") -> None:
         super().__init__()
         rng = rng or np.random.default_rng(0)
+        if residual_mode not in ("standard", "attnres"):
+            raise ValueError(f"未知 residual_mode: {residual_mode!r}（支持 standard/attnres）")
         self.vocab_size, self.d_model = int(vocab_size), int(d_model)
         self.num_layers, self.num_heads = int(num_layers), int(num_heads)
         self.ffn_dim, self.max_seq = int(ffn_dim), int(max_seq)
         self.tie_weights = bool(tie_weights)
+        self.ffn_type, self.residual_mode = ffn_type, residual_mode
         self.token_emb = Embedding(vocab_size, d_model, rng, std=0.02)
         self.pos_emb = Param(rng.normal(0.0, 0.02, size=(max_seq, d_model)), "pos_emb")
-        self.blocks = [TransformerBlock(d_model, num_heads, ffn_dim, rng, swiglu_limit=swiglu_limit)
+        self.blocks = [TransformerBlock(d_model, num_heads, ffn_dim, rng, swiglu_limit=swiglu_limit,
+                                        ffn_type=ffn_type)
                        for _ in range(num_layers)]
         self.ln_f = RMSNorm(d_model)
         self.drop = Dropout(dropout, rng)
         self.head = None if tie_weights else Param(xavier_uniform((d_model, vocab_size), rng), "head")
-        self._modules = [self.token_emb, *self.blocks, self.ln_f, self.drop]
+        if residual_mode == "attnres":
+            # 每层一个深度伪查询 + 末端一个输出聚合查询（自研收口：把全部来源再检索一次送 ln_f）
+            self.depth_attn = [DepthAttention(d_model, rng) for _ in range(num_layers)]
+            self.depth_out = DepthAttention(d_model, rng)
+            self._modules = [self.token_emb, *self.blocks, *self.depth_attn, self.depth_out,
+                             self.ln_f, self.drop]
+        else:
+            self.depth_attn = []
+            self.depth_out = None
+            self._modules = [self.token_emb, *self.blocks, self.ln_f, self.drop]
         self._cache = None
 
     def local_parameters(self):
@@ -1589,9 +1735,17 @@ class TransformerLM(Module):
         tok = self.token_emb.forward(idx)
         pos = self.pos_emb.data[:tlen]
         x = self.drop.forward(tok + pos[None, :, :])
-        for blk in self.blocks:
-            x = blk.forward(x)
-        h = self.ln_f.forward(x)
+        if self.residual_mode == "attnres":
+            # 深度注意力残差：来源列表 [embedding, f_1, ..., f_L]，每层先检索历史再计算层函数
+            sources = [x]
+            for blk, da in zip(self.blocks, self.depth_attn):
+                xin = da.forward(sources)
+                sources.append(blk.forward_body(xin))
+            h = self.ln_f.forward(self.depth_out.forward(sources))
+        else:
+            for blk in self.blocks:
+                x = blk.forward(x)
+            h = self.ln_f.forward(x)
         if self.tie_weights:
             W = self.token_emb.W.data.T
         else:
@@ -1610,9 +1764,18 @@ class TransformerLM(Module):
         else:
             self.head.grad += h_flat.T @ dout
             dh = dout @ self.head.data.T
-        dx = self.ln_f.backward(dh.reshape(h_shape))
-        for blk in reversed(self.blocks):
-            dx = blk.backward(dx)
+        if self.residual_mode == "attnres":
+            dsrc = self.depth_out.backward(self.ln_f.backward(dh.reshape(h_shape)))
+            for i in range(self.num_layers - 1, -1, -1):
+                dxin = self.blocks[i].backward_body(dsrc[i + 1])
+                dprev = self.depth_attn[i].backward(dxin)
+                for j in range(i + 1):
+                    dsrc[j] = dsrc[j] + dprev[j]
+            dx = dsrc[0]
+        else:
+            dx = self.ln_f.backward(dh.reshape(h_shape))
+            for blk in reversed(self.blocks):
+                dx = blk.backward(dx)
         dx = self.drop.backward(dx)
         np.add.at(self.token_emb.W.grad, idx.reshape(-1), dx.reshape(-1, self.d_model))
         self.pos_emb.grad[:tlen] += dx.sum(axis=0)
@@ -2180,7 +2343,8 @@ def as_tensor(x, requires_grad: bool = False, dtype=np.float64) -> Tensor:
 
 __all__ = [
     "Param", "Module", "Linear", "ReLU", "GELU", "Softmax", "LayerNorm", "RMSNorm",
-    "Dropout", "Embedding", "CausalSelfAttention", "MultiHeadAttention", "SwiGLU",
+    "Dropout", "Embedding", "CausalSelfAttention", "MultiHeadAttention", "SwiGLU", "SiTUGLU",
+    "DepthAttention",
     "Conv1D", "Conv2D", "ConvND", "Conv3D", "Conv4D", "Conv5D", "Conv6D",
     "ConvTransposeND", "ConvTranspose1D", "ConvTranspose2D", "ConvTranspose3D",
     "ConvTranspose4D", "ConvTranspose5D", "ConvTranspose6D", "UpsampleND",
