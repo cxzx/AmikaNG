@@ -154,3 +154,27 @@ Engram 条件记忆、harmony 通道渲染器、SiTU-GLU。
 
 与 AmikaNG 现状的关系：已有 dreamina-canvas CLI、即梦短剧 skill、自研 maker.py 与视频管线；
 "适配器契约 + 失败模式校验表"并入 maker.py/视频管线为后续路线（Proposed，本轮未改代码）。
+
+## 8. 即梦（jimeng）生态源码研读 第二轮（2026-12-23，只读研读，clean-room 自研落地）
+
+再次拉取 GitHub topic:jimeng（当前 104 个仓库，按 stars 排序前 15），只读源码/文档结构，**未复制任何代码或原文**：
+- https://github.com/dacnay816y62-hub/cinema-dna-21x9x3 （1771★，HTML）：电影感提示词 Skill + 分镜工作台；启发：提示词按"角色/场景/运镜/胶片质感"槽位拆解
+- https://github.com/iptag/jimeng-api （1041★，TypeScript）：`src/api/builders/payload-builder.ts`、`controllers/images.ts|videos.ts` 的参数归一化
+  （模型别名 → 尺寸/比例/时长映射）；只学"请求归一化 + 错误分层"的组织方式，未借鉴其逆向接口细节，也不做任何鉴权绕过
+- https://github.com/jnMetaCode/ai-shortfilm-prompts （633★，Python）：5 段式视频提示词结构（题材模板 × 阶段）
+- https://github.com/A-cat-with-carrots/OnlyShot （468★）：`references/jimeng-failure-modes.md` 的三类失败区分
+  （超长 InvalidNode / 审核 generation failed / 无 url 的限流超时）与"先分诊再改、别盲目重抽"；`references/jimeng-cli-guide.md`
+- https://github.com/woodfantasy/Seedance-ShotDesign-Skills （141★）：`references/prompt-contracts.md`（多模态素材说明 + 一句话概述 +
+  时间轴 + 全局设定/限制）、`references/failure-diagnosis.md`（症状→根因→定点修→换路线，一次只改一处）
+- https://github.com/ye4wzp/seedance2.5-prompt-skill （48★）：长 SKILL.md 的"版本路由 + 单条直出决策树"写法
+
+自研落地（全部手写，见 `amika_ng/prompt_contract.py` + `amika_ng/gen_backends.py` 接线）：
+1. **提示词字符预算 lint**：按 kind 设 warn/error 阈值（image 1400/1600，video 1400/1800）；超 error 在提交前拦截，
+   不浪费一次生成；依据是生态实测经验值而非官方常数（我们自己的阈值写在 `PROMPT_BUDGET`，可调）。
+2. **高风险措辞提示（warn，不拦截）**：强负向人格词、extreme close-up + 面部细节、dark+颜色/阴影、中文敏感/亚文化词等
+   少量自编正则 → 给替换建议（改氛围词/改构图/改中性词）。
+3. **视频结构化契约**：`build_video_prompt`（【素材说明】【一句话概述】【全局设定】【时间轴】【全局补充】）+
+   `validate_video_structure`（时间轴缺口/重叠/倒序/覆盖不足检查）。
+4. **失败分诊**：`classify_failure(error_text)` → `prompt_too_long / moderation / rate_limited / timeout / auth / unavailable / network / unknown`
+   + `FAILURE_PLAYBOOK` 修复方向；`JimengCliBackend` 失败时把分诊结果写进 `GenResult.meta["failure"]`，`validate_request` 自动并入 lint findings。
+5. 测试：`tests/test_prompt_contract.py` 6 例 + `tests/test_gen_backends.py` 8 例 = 14 passed（Windows pytest）；vm 复跑见提交记录。

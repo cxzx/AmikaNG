@@ -60,6 +60,15 @@ def _finding(fid: str, message: str, severity: str = "error") -> dict:
     return {"id": fid, "severity": severity, "message": message}
 
 
+def _classify(text) -> dict:
+    """错误文本 → 失败分诊（category/hint/retryable）。"""
+    try:
+        from .prompt_contract import classify_failure
+        return classify_failure(str(text))
+    except Exception:
+        return {"category": "unknown", "hint": "", "retryable": False}
+
+
 # --------------------------------------------------------------------------- 校验表
 MAX_PROMPT_CHARS = {"image": 2000, "image_edit": 2000, "video": 3000}
 MAX_REFS = 4
@@ -81,6 +90,15 @@ def validate_request(req: GenRequest, outputs: Optional[dict] = None) -> list[di
             out.append(_finding("req.prompt_too_long", f"提示词过长（{len(prompt)} > {limit} 字）"))
         elif len(prompt) < 3:
             out.append(_finding("req.prompt_too_short", "提示词过短，生成结果可能不可控", "warn"))
+    # 提示词契约 lint（字符预算 / 高风险措辞 / 视频时间轴）
+    try:
+        from .prompt_contract import lint_prompt
+        seen_ids = {x["id"] for x in out}
+        for f in lint_prompt(prompt, kind=kind):
+            if f["id"] not in seen_ids:
+                out.append(f); seen_ids.add(f["id"])
+    except Exception:
+        pass
     try:
         cnt = int(req.count)
     except (TypeError, ValueError):
@@ -367,13 +385,16 @@ class JimengCliBackend(GenBackend):
         try:
             proc = subprocess.run(self._argv(req, out_dir), capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
-            return GenResult(ok=False, provider=self.name, kind=req.kind, error=f"即梦 CLI 超时（>{timeout}s）")
+            return GenResult(ok=False, provider=self.name, kind=req.kind, error=f"即梦 CLI 超时（>{timeout}s）",
+                             meta={"failure": _classify("timeout")})
         except Exception as e:
-            return GenResult(ok=False, provider=self.name, kind=req.kind, error=f"{type(e).__name__}: {e}")
+            return GenResult(ok=False, provider=self.name, kind=req.kind, error=f"{type(e).__name__}: {e}",
+                             meta={"failure": _classify(e)})
         if proc.returncode != 0:
             tail = (proc.stderr or proc.stdout or "").strip().splitlines()[-1:] or [""]
             return GenResult(ok=False, provider=self.name, kind=req.kind,
-                             error=f"即梦 CLI 退出码 {proc.returncode}：{tail[0][:200]}")
+                             error=f"即梦 CLI 退出码 {proc.returncode}：{tail[0][:200]}",
+                             meta={"failure": _classify(f"{proc.stderr}\n{proc.stdout}")})
         new_files = []
         for p in sorted(out_dir.iterdir()):
             if not p.is_file():
