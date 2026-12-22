@@ -16,7 +16,9 @@ class ToolboxRegistryTests(unittest.TestCase):
         self.assertEqual(cov["unclassified"], [])
         self.assertEqual(cov["total_modules"], cov["classified_modules"])
         self.assertEqual(cov["coverage"], 1.0)
-        self.assertEqual(cov["core_modules"], 60)
+        # 主核可写（0.42.0 自动归口）：数量随归口增长，与清单一致且不少于基线 60
+        self.assertEqual(cov["core_modules"], len(toolbox.list_modules(lane="selfmodel_core")))
+        self.assertGreaterEqual(cov["core_modules"], 60)
         self.assertGreater(cov["total_modules"], 100)
 
         reg = toolbox.discover_modules()
@@ -35,7 +37,7 @@ class ToolboxRegistryTests(unittest.TestCase):
         self.assertIn("selfmodel_core", cats)
         self.assertIn("orchestration", cats)
         core = toolbox.list_modules(lane="selfmodel_core")
-        self.assertEqual(len(core), 60)
+        self.assertGreaterEqual(len(core), 60)
         agents = toolbox.list_modules(category="orchestration")
         names = {m["module"] for m in agents}
         self.assertIn("amika_ng.agent", names)
@@ -62,8 +64,8 @@ class ToolboxRegistryTests(unittest.TestCase):
             self.assertEqual(_action_modules(args), 0)
         out = json.loads(buf.getvalue())
         self.assertTrue(out["ok"])
-        self.assertEqual(out["summary"]["core_modules"], 60)
-        self.assertEqual(len(out["modules"]), 60)
+        self.assertEqual(out["summary"]["core_modules"], len(out["modules"]))
+        self.assertGreaterEqual(len(out["modules"]), 60)
         self.assertTrue(all(m["lane"] == "selfmodel_core" for m in out["modules"]))
 
         buf = io.StringIO()

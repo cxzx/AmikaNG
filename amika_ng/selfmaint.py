@@ -1103,6 +1103,12 @@ def self_maintenance_cycle(config: Optional[dict] = None, *, check_updates: bool
     # 无风险的自愈：确保必要目录存在（不修改用户配置/不删除用户文件）
     rep = repair_environment(config, apply=True)
     out["self_heal"] = rep.get("actions", [])
+    # 0.42.0 生成即归口：自动把 module_inbox 的新功能模块分类放入主核/工具箱（主核可写）
+    try:
+        from .selfmodel import autoplacement as ap
+        out["autoplace"] = ap.auto_place_pending(config, apply=True)
+    except Exception as exc:
+        out["autoplace"] = {"ok": False, "error": str(exc), "processed": 0}
     try:
         sd = _state_dir(config)
         (sd / "selfcheck.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")

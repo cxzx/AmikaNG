@@ -349,14 +349,52 @@ def _action_modules(args) -> int:
     return 0
 
 
+def _read_source(args) -> tuple[str, str]:
+    name = getattr(args, "name", None) or "new_module"
+    sf = getattr(args, "source_file", None)
+    if not sf:
+        raise ValueError("需要 --source-file 指定新模块源码 .py")
+    from pathlib import Path
+    return name, Path(sf).read_text(encoding="utf-8")
+
+
+def _action_classify(args) -> int:
+    from .selfmodel import autoplacement as ap
+    name, source = _read_source(args)
+    out = {"ok": True, "name": name, "classify": ap.classify_source(name, source)}
+    _emit(out, getattr(args, "json", False), "自动归口分类")
+    return 0
+
+
+def _action_place(args) -> int:
+    from .selfmodel import autoplacement as ap
+    name, source = _read_source(args)
+    out = ap.place_module(name, source, apply=bool(getattr(args, "apply", False)),
+                          confirm=bool(getattr(args, "confirm", False)))
+    _emit(out, getattr(args, "json", False), "自动归口放置")
+    return 0 if out.get("ok") else 1
+
+
+def _action_autoplace(args) -> int:
+    from .selfmodel import autoplacement as ap
+    out = ap.auto_place_pending(apply=bool(getattr(args, "apply", True)))
+    _emit(out, getattr(args, "json", False), "收件箱自动归口")
+    return 0 if out.get("ok") else 1
+
+
 def register_cli(subparsers) -> None:
     p = subparsers.add_parser(
         "selfmodel-toolbox",
         help="Amika 自研 NumPy 主核心工具箱：状态/自检/模块清单/视觉训练/多模态训练/混合模式训练")
     p.add_argument("toolbox_action",
                    choices=["status", "smoke", "modules", "train-vision", "eval-vision",
-                            "train-multimodal", "generate-multimodal", "train-hybrid"],
-                   help="操作: status/smoke/modules/train-vision/eval-vision/train-multimodal/generate-multimodal/train-hybrid")
+                            "train-multimodal", "generate-multimodal", "train-hybrid",
+                            "classify", "place", "autoplace"],
+                   help="操作: status/smoke/modules/train-*/classify/place/autoplace（自动归口主核/工具箱）")
+    p.add_argument("--name", default=None, help="classify/place：新模块名")
+    p.add_argument("--source-file", dest="source_file", default=None, help="classify/place：新模块源码 .py 路径")
+    p.add_argument("--apply", action="store_true", help="place：真正落盘（默认预览）")
+    p.add_argument("--confirm", action="store_true", help="place：确认落盘")
     p.add_argument("--json", action="store_true", help="以 JSON 输出结果")
     p.add_argument("--category", default=None, help="modules 操作按类别过滤")
     p.add_argument("--lane", choices=["selfmodel_core", "selfmodel_toolbox"], default=None,
@@ -420,6 +458,9 @@ def cmd_selfmodel_toolbox(args) -> int:
         "train-multimodal": _action_train_multimodal,
         "generate-multimodal": _action_generate_multimodal,
         "train-hybrid": _action_train_hybrid,
+        "classify": _action_classify,
+        "place": _action_place,
+        "autoplace": _action_autoplace,
     }
     action = getattr(args, "toolbox_action", "status")
     try:
