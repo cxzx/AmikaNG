@@ -1,0 +1,1 @@
+{"vocab": 2000, "d_model": 128, "n_layers": 2, "n_heads": 4, "d_ff": 512, "max_seq": 128, "dropout": 0.0}

@@ -1,0 +1,5 @@
+# P1 云训练依赖（Kaggle/Colab/竞价实例）
+# tokenizers 1.0 移除了 trainers 训练 API，必须钉 0.x
+torch>=2.2
+tokenizers>=0.19,<1.0
+numpy>=1.24
