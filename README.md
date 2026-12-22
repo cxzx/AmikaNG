@@ -1141,6 +1141,7 @@ python -m unittest discover -s tests -v
 - 仓库：<https://github.com/cxzx/AmikaNG>（MIT 许可，公开）。欢迎全球开发者提 issue / PR 一起完善，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - 共管机制：作者 cxzx 负责合并与发布；自研超模（"它"）通过 `tools/repo_admin.py` + `tools/repo_watch.py` 每 30 分钟巡检一次——把 72h 耐压/训练报告同步进 `docs/reports/`，并对新 issue 生成带 `[AmikaNG-bot]` 标识的回复草稿（仅供参考，不自动合并）。
 - CI：`.github/workflows/ci.yml` 跑编译检查 + 主核 64 文件门禁 + 超模回归。
+- **总目标（2026-12-22 立项）**：生产级超大模型 + 云端部署，见 [docs/ROADMAP_PRODUCTION.md](docs/ROADMAP_PRODUCTION.md)（P0 原型闭环 → P1 千万参数单卡云 GPU → P2 亿级多卡 → P3 十亿级生产质量 → P4 云端服务化）；欢迎按阶段认领 PR。
 - 不入库：`models/`（gguf 大模型）、`runtime/`、`data/`（含隐私记忆）、安装包与视频；克隆后按 README 自举下载或本地放置。
 - 隐私红线：教师语料与代码不含个人身份/居住地/密钥；提交前自查 CONTRIBUTING 硬约束。
 
