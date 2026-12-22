@@ -1,0 +1,85 @@
+{
+ "seeds": [
+  20261222,
+  20261223
+ ],
+ "steps": 60,
+ "runs": [
+  {
+   "seed": 20261222,
+   "steps": 60,
+   "val_loss": 5.993661412660819,
+   "fp32_eval_loss": 5.6579,
+   "fp32_top1": 0.0213,
+   "fp4_eval_loss": 5.6541,
+   "fp4_top1": 0.0267,
+   "delta_loss": -0.0038,
+   "delta_top1": 0.0054,
+   "quant_summary": {
+    "enabled": true,
+    "mode": "fp4_block",
+    "tensors": 54,
+    "packed_bytes": 156672,
+    "fp32_bytes": 1179648,
+    "ratio": 7.53,
+    "worst_rel_rms_err": 0.12117
+   },
+   "restored_loss": 5.6579,
+   "sample_loss_diffs": [
+    -0.00533,
+    -0.00357,
+    -0.00038,
+    -0.00238,
+    -0.00347,
+    -0.00902,
+    -0.00376,
+    -0.00274
+   ],
+   "wall_s": 31.5
+  },
+  {
+   "seed": 20261223,
+   "steps": 60,
+   "val_loss": 5.998262453094421,
+   "fp32_eval_loss": 5.6702,
+   "fp32_top1": 0.0344,
+   "fp4_eval_loss": 5.6692,
+   "fp4_top1": 0.0344,
+   "delta_loss": -0.001,
+   "delta_top1": 0.0,
+   "quant_summary": {
+    "enabled": true,
+    "mode": "fp4_block",
+    "tensors": 54,
+    "packed_bytes": 156672,
+    "fp32_bytes": 1179648,
+    "ratio": 7.53,
+    "worst_rel_rms_err": 0.11939
+   },
+   "restored_loss": 5.6702,
+   "sample_loss_diffs": [
+    0.0041,
+    -0.00117,
+    -0.00138,
+    -0.00289,
+    -0.00472,
+    0.00136,
+    -0.00055,
+    -0.00251
+   ],
+   "wall_s": 34.4
+  }
+ ],
+ "idea": "OCP MXFP4 / gpt-oss 只量化 MoE 专家权重思想 → 自研块级 FP4 量化（weight_quant.py）",
+ "source": "https://raw.githubusercontent.com/openai/gpt-oss/main/gpt_oss/torch/weights.py（只读研读，未复制源码）",
+ "pairs": {
+  "sample_loss_fp4_minus_fp32": {
+   "mean": -0.002400625,
+   "ci95": [
+    -0.00377571875,
+    -0.0010047968750000011
+   ],
+   "significant": true
+  }
+ }
+}

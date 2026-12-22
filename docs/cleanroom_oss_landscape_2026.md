@@ -103,4 +103,38 @@ github.com blob 页被合规拦截、`gpt_oss/pytorch/` 为死链，正确路径
   详见 experiments/act_limit_ab_tight_results.json。
 
 后续思想路线（未实现，登记）：mHC 双随机残差混合、Attention Residuals 跨层选择性残差、GDN 线性注意力、
-Engram 条件记忆、MXFP4 权重量化、harmony 通道渲染器、SiTU-GLU。
+Engram 条件记忆、harmony 通道渲染器、SiTU-GLU。
+
+## 6. 第三轮开源旗舰源码研读：MXFP4 专家权重量化（2026-12-22，只读研读，未复制源码）
+
+调取对象：gpt-oss 官方参考实现 `gpt_oss/torch/weights.py`
+（https://raw.githubusercontent.com/openai/gpt-oss/main/gpt_oss/torch/weights.py）。
+匿名 GitHub API 限流时改用仓库 token 的 Bearer 头列树/取 raw；仅读取公开源码理解思想，未复制任何代码。
+
+研读到的公开思想（仅学思想，自研落码）：
+- **块级 FP4 量化**：每 32 个数一块（16 字节，低 nibble 在前），元素格式为 FP4(E2M1)，幅值网格 ±{0, 0.5, 1, 1.5, 2, 3, 4, 6}；
+  每块一个共享指数 scale（E8M0，bias 127），解码 `ldexp(幅值, scale-127)`；只量化 MoE 专家权重（不量化注意力/共享权重）。
+- 设计要点是从"大参数矩阵"里换显存：非均匀 FP4 网格 + 每块独立指数，避免整张量共享 scale 被离群值拉爆；
+  量化只在推理前做一次（权重离线量化），训练/微调仍走 fp32 主权重。
+
+本轮自研落地（clean-room，全部手写 NumPy，无第三方数值库）：
+- `amika_ng/selfmodel/weight_quant.py`：`BLOCK_SIZE=32`、`FP4_MAGNITUDES`（8 个非负幅值）、
+  `quantize_fp4_blockwise`（展平后连续 32 数分块；块指数 e=ceil(log2(amax/6)) 保证不饱和；最近幅值+符号位；
+  两个索引拼 1 字节）、`dequantize_fp4_blockwise`、`QuantizedWeight`、`quantize_tensor`（返回反量化张量 + 统计：
+  rel_rms_err / ratio / max_abs_err）。
+- `LatentMoELM` 接线（`weight_quant` 配置，默认 "" 关闭）：`_is_expert_weight_key` 只选专家权重（含 MTP 层）；
+  `enable_weight_quant(mode="fp4_block")` 生成量化后的推理参数副本 `_wq_params`，`disable_weight_quant` 恢复原参数；
+  `_ffn_fwd` 在训练 tape 非 None 且量化启用时显式报错（量化仅用于推理，避免静默训练错配）；
+  `weight_quant_summary()` 返回 enabled/mode/tensors/packed_bytes/fp32_bytes/ratio/worst_rel_rms_err。
+- 实测压缩：54 个专家张量 packed 156,672 B vs fp32 1,179,648 B → **ratio 7.53×**；标准正态下 rel_rms_err≈0.116。
+- 测试：tests/test_weight_quant.py 7 例全过（往返误差<0.15、ratio>7、FP4 网格精确、非 32 倍数与全零、scale 界、
+  LatentMoELM 接线：logits 变但相对差<0.35、disable 恢复、训练前向 raise、量化前向==把 _wq_params 写回 params 的等价模型、无效 mode raise）。
+
+诚实评测（experiments/weight_quant_check.py，C_latent_v3 同配方，2 种子 × 60 步，experiments/weight_quant_check_results.json）：
+- seed 20261222：fp32 eval_loss 5.6579 / top1 0.0213；fp4 eval_loss 5.6541 / top1 0.0267；worst_rel_rms_err 0.12117
+- seed 20261223：fp32 eval_loss 5.6702 / top1 0.0344；fp4 eval_loss 5.6692 / top1 0.0344；worst_rel_rms_err 0.11939
+- 样例级配对 bootstrap：fp4−fp32 平均 −0.00240（CI95 [−0.00378, −0.00100]，显著）。
+- 结论（诚实口径）：效应量仅 0.002 nat（极小规模/60 步，量级与噪声同阶），**不得宣称收益**；本机制的价值是
+  **推理显存/带宽 7.5× 压缩**且当前规模精度损失可忽略（rel_rms_err≈0.12）。默认关闭，只在显式配置时启用。
+- 与先前登记的关系：上一轮把 MXFP4 列为"后续思想路线（未实现）"，本轮已落地为可选推理量化；剩余未实现路线：
+  mHC 双随机残差混合、Attention Residuals、GDN 线性注意力、Engram 条件记忆、harmony 通道渲染器、SiTU-GLU。

@@ -76,17 +76,26 @@ graph TD
 - 实测：当前 d64 规模预激活幅值实测 ≤0.77，limit=7.0 不触发 → 3 种子×200 步 A/B 与基线逐位一致（无差异，符合预期）；紧限幅 0.5 真实触发，val+0.067/eval+0.082/top1−0.016 配对 CI 显著变差（小规模容量受限），证明机制已接入训练路径。详见 experiments/act_limit_ab_results.json 与 act_limit_ab_tight_results.json。
 - 权衡：该机制面向更大规模/更长训练的稳定性，当前规模不宣称收益；默认关闭保证零行为变化。
 
-### ADR-006：god-module 分阶段拆分路线（登记，未实施）
-- 状态：Proposed
-- 背景：cli/settings_ui/pet_assistant/nn 体量过大。
+### ADR-006：god-module 分阶段拆分路线（第一阶段已实施，其余部分 Proposed）
+- 状态：Proposed → 第一阶段 Accepted（已实施）
+- 背景：cli/settings_ui/pet_assistant/nn 体量过大（cli.py 原 6497 行、84 个顶层函数）。
 - 决策：按"命令组/面板/渲染/算子族"分阶段抽离子模块，每次抽离配回归；不在本轮一次性大改（控制风险）。
-- 后果：+ 长期可维护；− 需多轮投入，暂以纯函数抽离与文档边界缓解。
+- **第一阶段（2026-12-22 已实施）**：用 AST 静态依赖分析筛出零内部依赖的创作命令组
+  `cmd_image / cmd_voice / cmd_design / cmd_story / cmd_cad`（共 508 行，只依赖 stdlib + config.load_config），
+  抽离到新模块 `amika_ng/cli_creative.py`（531 行）；`cli.py` 以 `from .cli_creative import ...` re-export，
+  `build_parser`、`main` 分发与既有测试均无需改动；cli.py 6497 → 5984 行（−513）。
+  同时修复拆出时发现的存量真 bug：`cmd_image` 使用 `resolve_config_path` 但 cli.py 未导入（传 `--out-dir` 时 NameError）。
+  冒烟测试 `tests/test_cli_creative_split.py` 3 例：re-export 身份 + parser 子命令存在 + cli.py 不再双份定义 +
+  `cmd_image --out-dir` 不再 NameError。
+- 后续阶段（Proposed，未实施）：`cmd_selfmodel`（约 350 行，依赖 `_cli_router`）、`cmd_research`（约 560 行，依赖 5 个辅助函数）、
+  `build_parser` 按命令组切分到各子模块、settings_ui / pet_assistant / nn 算子族拆分。
+- 后果：+ 长期可维护、可独立单测；− 仍需多轮投入；拆出模块与原模块间需避免双份实现漂移（已由冒烟测试锁住）。
 
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
-- mHC 双随机残差混合、Attention Residuals 跨层选择性残差、GDN 线性注意力、Engram 条件记忆、MXFP4 权重量化、harmony 渲染器、SiTU-GLU = 后续思想路线（未实现）。
+- mHC 双随机残差混合、Attention Residuals 跨层选择性残差、GDN 线性注意力、Engram 条件记忆、harmony 渲染器、SiTU-GLU = 后续思想路线（未实现）；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。
 - 存量测试失败 2 项（F6）非本轮引入。
-- cli/settings_ui/pet_assistant/nn 拆分（ADR-006）未实施。
+- ADR-006 仅完成第一阶段（cli.py 创作命令组）；settings_ui/pet_assistant/nn 与 cli.py 其余大命令（selfmodel/research）拆分未实施。
 
 ## 5. 本轮验证证据
 - 修复后质量探针重跑（data/diag_voice/probe_after_fix.log）：ASR 5/5 whisper 回退可用；CHAT 8/8 通顺

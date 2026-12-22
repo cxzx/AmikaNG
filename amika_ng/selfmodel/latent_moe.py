@@ -47,6 +47,8 @@ DEFAULT_LM_CONFIG = {
     "index_block": 1, "rope_yarn": 1.0,
     # Meta Llama4 iRoPE 思想：部分全局层完全不用 RoPE（0=关闭）
     "nope_every": 0,
+    # gpt-oss MXFP4 思想（第三轮源码研读，clean-room 自研）：只量化 MoE 专家权重为块级 FP4（推理期）
+    "weight_quant": "", "weight_quant_block": 32,
 }
 
 
@@ -143,6 +145,58 @@ class LatentMoELM:
             self.params = {k: np.asarray(v, dtype=dtype) for k, v in params.items()}
         else:
             self._init_params(seed)
+        # 专家权重块级 FP4 推理缓存（默认 None=全精度）
+        self._wq_cache: dict = {}
+        self._wq_params: Optional[dict] = None
+        self._wq_stats: dict = {}
+        if cfg.get("weight_quant"):
+            self.enable_weight_quant(cfg["weight_quant"])
+
+    # ------------------------------------------------------------------ 专家权重量化（推理期）
+    @staticmethod
+    def _is_expert_weight_key(k: str) -> bool:
+        parts = k.rsplit(".", 2)
+        return (len(parts) == 3 and parts[1][:1] in ("e", "s") and parts[1][1:].isdigit()
+                and parts[2] in ("w1", "w2"))
+
+    def enable_weight_quant(self, mode: str = "fp4_block") -> dict:
+        """把 MoE 路由/共享专家权重块级 FP4 量化后反量化，供推理前向使用。
+
+        clean-room 借鉴 OCP MXFP4 / gpt-oss「只量化 MoE 权重」思想（自研实现见 weight_quant.py）。
+        只影响推理前向（_ffn_fwd）；训练（带 tape 的前向）仍用全精度参数，需先 disable_weight_quant()。
+        返回每张量的量化统计（相对 RMS 误差、压缩比）。
+        """
+        if mode not in ("fp4_block", "mxfp4"):
+            raise ValueError(f"unknown weight_quant mode: {mode}")
+        from .weight_quant import quantize_tensor
+        block = int(self.cfg.get("weight_quant_block") or 32)
+        merged = dict(self.params)
+        stats: dict = {}
+        for k, v in self.params.items():
+            if self._is_expert_weight_key(k):
+                deq, info = quantize_tensor(v, block)
+                merged[k] = deq.astype(self.dtype)
+                stats[k] = info
+        self._wq_params = merged
+        self._wq_stats = stats
+        self.cfg["weight_quant"] = mode
+        return stats
+
+    def disable_weight_quant(self) -> None:
+        self._wq_params = None
+        self._wq_stats = {}
+        self.cfg["weight_quant"] = ""
+
+    def weight_quant_summary(self) -> dict:
+        """量化统计汇总（未启用时返回 enabled=False）。"""
+        if not self._wq_stats:
+            return {"enabled": False}
+        packed = sum(v["packed_bytes"] for v in self._wq_stats.values())
+        fp32 = sum(v["fp32_bytes"] for v in self._wq_stats.values())
+        rel = max(v["rel_rms_err"] for v in self._wq_stats.values())
+        return {"enabled": True, "mode": self.cfg.get("weight_quant"),
+                "tensors": len(self._wq_stats), "packed_bytes": packed, "fp32_bytes": fp32,
+                "ratio": round(fp32 / max(1, packed), 2), "worst_rel_rms_err": rel}
 
     # ------------------------------------------------------------------ 初始化
     def _base_g(self) -> float:
@@ -450,7 +504,9 @@ class LatentMoELM:
 
     # ------------------------------------------------------------------ MoE FFN
     def _ffn_fwd(self, pre, h2, B, T, tape):
-        c, P = self.cfg, self.params
+        if tape is not None and self._wq_params is not None:
+            raise RuntimeError("weight_quant 仅用于推理前向；训练前请先 disable_weight_quant()")
+        c, P = self.cfg, (self._wq_params or self.params)
         d = c["d_model"]
         Nr, K = c["n_routed_experts"], c["top_k_experts"]
         z = h2 @ P[pre + "wr"]
