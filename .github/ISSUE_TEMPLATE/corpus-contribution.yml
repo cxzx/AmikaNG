@@ -1,0 +1,39 @@
+name: 语料贡献 Corpus contribution
+description: 贡献对话语料（prompt/response 对），用于 AmikaNG 自研模型训练
+title: "[corpus] 简述语料主题与规模"
+labels: ["corpus"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢贡献！请粘贴 JSONL（每行一个对象），或提交 PR 到 `corpus/contrib/` 目录。
+        红线：**不含任何个人身份信息**（姓名/电话/邮箱/住址/证件号）；不含未授权版权内容。
+  - type: textarea
+    id: pairs
+    attributes:
+      label: 语料（JSONL，每行 {"prompt": "...", "response": "..."}）
+      placeholder: '{"prompt": "你好", "response": "你好！我是青龙助手。"}'
+    validations:
+      required: true
+  - type: dropdown
+    id: license
+    attributes:
+      label: 许可声明
+      options:
+        - 本人原创，同意以 MIT 并入本项目
+        - CC0 / 公有领域
+        - CC-BY（注明出处）
+        - Apache-2.0（注明出处）
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: 出处（非原创必填：链接/书名/数据集名）
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我确认不含个人身份信息，且有权以上述许可贡献
+          required: true

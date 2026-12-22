@@ -1144,6 +1144,7 @@ python -m unittest discover -s tests -v
 - **总目标（2026-12-22 立项）**：生产级超大模型 + 云端部署，见 [docs/ROADMAP_PRODUCTION.md](docs/ROADMAP_PRODUCTION.md)（P0 原型闭环 → P1 千万参数单卡云 GPU → P2 亿级多卡 → P3 十亿级生产质量 → P4 云端服务化）；欢迎按阶段认领 PR。
 - 不入库：`models/`（gguf 大模型）、`runtime/`、`data/`（含隐私记忆）、安装包与视频；克隆后按 README 自举下载或本地放置。
 - 隐私红线：教师语料与代码不含个人身份/居住地/密钥；提交前自查 CONTRIBUTING 硬约束。
+- **语料共建通道**：issue「语料贡献」模板 / PR 到 `corpus/contrib/` / Kaggle 数据集评论区；入库经 `tools/corpus_ingest.py` 校验（PII/许可/去重）+ 评测门防回退，规则见 [docs/DATA_COLLECTION.md](docs/DATA_COLLECTION.md)。
 
 ---
 
