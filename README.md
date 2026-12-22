@@ -35,6 +35,8 @@
 
 纯 NumPy、手写前向/反向的自研模型工具箱，默认不依赖 PyTorch/JAX；未安装外部框架时使用工程内自研的 `torch_compat` / `jax_compat` 兼容层，并如实报告真实安装与硬件状态。
 
+- **clean-room 下一代变体 `latent_moe.py`（`LatentMoELM`）**：只借鉴公开论文/仓库思想、全部公式与 NumPy 实现自研（不复制不引用第三方源码）。含潜变量 KV 缓存 + 解耦 RoPE 键、细粒度 MoE + 共享专家、sigmoid 归一化 top-K 门控、无辅助损失负载均衡、顺序 MTP、DSA 式 indexer + top-k 稀疏注意力、Gemma 式 5:1 局部/全局交错 + 双 RoPE 基频 + QK-norm。配置 `selfmodel.arch="latent_moe"` 启用（默认仍 `selflm`，旧检查点兼容）；梯度校验见 `tests/test_latent_moe.py`。**同语料/同种子/250 步云主机对照**：参数量对齐时 val 4.363 vs SelfLM 4.597（−5.1%），KV 缓存 48 vs 416 元素/token/层（−88%），生成 646 vs 480 tok/s；结果与复跑脚本见 `experiments/`，思想来源与限制登记见 `docs/cleanroom_deepseek_inspired.md`。新训练推荐 `latent_moe`；稀疏+局部全局档（`index_topk`/`local_window`）面向长上下文，短序列对照略慢略差，按需开启。
+
 - **基础层与优化器**：`nn.py` 提供 Linear/Norm/Embedding/Attention/TransformerBlock/LSTM、`Tensor` 自动微分、Conv1D–6D、ConvTranspose1D–6D、分组/深度卷积、1–6 维池化与上采样、GroupNorm/InstanceNorm/AdaptiveAvgPoolND/AdaptiveMaxPoolND、SGD/AdamW、余弦退火、梯度裁剪与检查点。
 - **高维视觉算子**：`deformable.py` 提供 1–6 维可变形卷积；`roi_align.py`、`roi_align3d.py`、`roi_align_nd.py` 提供 2D/3D/4–6 维 RoIAlign 与可变形 RoIAlign。
 - **视觉主干与训练**：`blocks.py`（ResidualBlockND/ConvNeXtBlockND）、`vision_backbone.py`（VisionBackboneND/VisionClassifierND）、`vision_training.py`（训练、评估、准确率与检查点往返）、`vision_ops.py`（纯 NumPy 画面统计：亮度/对比度/清晰度/主色调/运动分数/中文描述；图文理解核心：抽样、主色量化、空白/文字/绘画/照片分类、书写系统检测；`amika_ng.vision` 与 `amika_ng.vision_engine` 的对应入口、色表与图文物理解均已委托给该模块）。上层 `amika_ng.vision_engine` 的 PNG/BMP/PNM/GIF/JPEG/WebP 解码也已统一委托主核 `selfmodel.media`，不再维护重复解码器或重复图像理解实现；主核未覆盖的位深/变体才回退可选 Pillow。

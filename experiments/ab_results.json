@@ -1,0 +1,37 @@
+{
+  "A_selflm": {
+    "params": 874624,
+    "val_loss": 4.687225515174633,
+    "train_loss": 4.144577331542969,
+    "train_elapsed_s": 84.9,
+    "wall_s": 90.2,
+    "gen_tokens_per_s": 1193.67,
+    "kv_elems_per_token_per_layer": 256
+  },
+  "B_latent_dense": {
+    "params": 2369344,
+    "val_loss": 4.363141438445921,
+    "train_loss": 3.88938937664032,
+    "train_elapsed_s": 138.3,
+    "wall_s": 143.8,
+    "gen_tokens_per_s": 645.76,
+    "kv_elems_per_token_per_layer": 48
+  },
+  "C_latent_sparse_local": {
+    "params": 2415424,
+    "val_loss": 4.393796997209479,
+    "train_loss": 3.9014539068669074,
+    "train_elapsed_s": 241.8,
+    "wall_s": 247.3,
+    "gen_tokens_per_s": 553.31,
+    "kv_elems_per_token_per_layer": 48
+  },
+  "D_selflm_param_matched": {
+    "params": 2219984,
+    "val_loss": 4.596592004678327,
+    "train_loss": 4.073213901519775,
+    "train_elapsed_s": 114.8,
+    "gen_tokens_per_s": 480.21,
+    "kv_elems_per_token_per_layer": 416
+  }
+}
