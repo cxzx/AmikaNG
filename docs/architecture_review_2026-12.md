@@ -76,8 +76,8 @@ graph TD
 - 实测：当前 d64 规模预激活幅值实测 ≤0.77，limit=7.0 不触发 → 3 种子×200 步 A/B 与基线逐位一致（无差异，符合预期）；紧限幅 0.5 真实触发，val+0.067/eval+0.082/top1−0.016 配对 CI 显著变差（小规模容量受限），证明机制已接入训练路径。详见 experiments/act_limit_ab_results.json 与 act_limit_ab_tight_results.json。
 - 权衡：该机制面向更大规模/更长训练的稳定性，当前规模不宣称收益；默认关闭保证零行为变化。
 
-### ADR-006：god-module 分阶段拆分路线（第一阶段已实施，其余部分 Proposed）
-- 状态：Proposed → 第一阶段 Accepted（已实施）
+### ADR-006：god-module 分阶段拆分路线（第一、二阶段已实施，其余部分 Proposed）
+- 状态：Proposed → 第一、二阶段 Accepted（已实施）
 - 背景：cli/settings_ui/pet_assistant/nn 体量过大（cli.py 原 6497 行、84 个顶层函数）。
 - 决策：按"命令组/面板/渲染/算子族"分阶段抽离子模块，每次抽离配回归；不在本轮一次性大改（控制风险）。
 - **第一阶段（2026-12-22 已实施）**：用 AST 静态依赖分析筛出零内部依赖的创作命令组
@@ -87,15 +87,22 @@ graph TD
   同时修复拆出时发现的存量真 bug：`cmd_image` 使用 `resolve_config_path` 但 cli.py 未导入（传 `--out-dir` 时 NameError）。
   冒烟测试 `tests/test_cli_creative_split.py` 3 例：re-export 身份 + parser 子命令存在 + cli.py 不再双份定义 +
   `cmd_image --out-dir` 不再 NameError。
-- 后续阶段（Proposed，未实施）：`cmd_selfmodel`（约 350 行，依赖 `_cli_router`）、`cmd_research`（约 560 行，依赖 5 个辅助函数）、
-  `build_parser` 按命令组切分到各子模块、settings_ui / pet_assistant / nn 算子族拆分。
+- **第二阶段（2026-12-23 已实施）**：继续按 AST 依赖图拆分 cli.py 的两个大命令组：
+  - `cli_util.py`（18 行）：`_cli_router` 共享薄辅助（避免 cli_selfmodel ↔ cli_research 循环依赖）；
+  - `cli_research.py`（657 行）：`cmd_research`（560 行）+ 5 个纯解析辅助 `_split_terms / _read_effect_table / _read_csv_columns / _parse_numbers / _existing_file`；
+  - `cli_selfmodel.py`（411 行）：`cmd_selfmodel`（353 行）+ `cmd_think`；
+  - cli.py 原位 re-export 全部名称（`cmd_frontier` 仍用 `_existing_file/_parse_numbers`，`build_parser`/`main`/测试无需改动）；cli.py 5984 → 4950 行（累计 6497 → 4950，−1547 行 / −23.8%），顶层函数 84 → 75。
+  - 冒烟测试 `tests/test_cli_split_stage2.py` 4 例：re-export 身份 + parser 子命令存在 + 无双份定义 + think/selfmodel/research 的 status 冒烟 + 研究辅助纯函数。
+  - 相关测试子集 174 passed（含第一阶段冒烟、selfmodel、research、copilot、superbody、supercaps、license 检查）；全量回归见 `regress_full_quality4.log`。
+- 后续阶段（Proposed，未实施）：live/tray 组（cmd_live、cmd_tray、_fmt_clock、_print_live_result、_print_device_list、_open_settings_window）、
+  copilot/business 组、`build_parser`（932 行）按命令组切分到各子模块、settings_ui（2107）/ pet_assistant（1993）/ superbody（1482）/ nn 算子族拆分。
 - 后果：+ 长期可维护、可独立单测；− 仍需多轮投入；拆出模块与原模块间需避免双份实现漂移（已由冒烟测试锁住）。
 
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
 - mHC 双随机残差混合、Attention Residuals 跨层选择性残差、GDN 线性注意力、Engram 条件记忆、harmony 渲染器、SiTU-GLU = 后续思想路线（未实现）；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。
 - 存量测试失败 2 项（F6）非本轮引入。
-- ADR-006 仅完成第一阶段（cli.py 创作命令组）；settings_ui/pet_assistant/nn 与 cli.py 其余大命令（selfmodel/research）拆分未实施。
+- ADR-006 已完成第一、二阶段（cli.py 创作组 + 研究/自模型组，6497 → 4950 行）；settings_ui/pet_assistant/nn、build_parser 与 cli.py 其余命令组（live/tray、copilot、business）拆分未实施。
 
 ## 5. 本轮验证证据
 - 修复后质量探针重跑（data/diag_voice/probe_after_fix.log）：ASR 5/5 whisper 回退可用；CHAT 8/8 通顺
