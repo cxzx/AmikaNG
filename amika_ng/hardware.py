@@ -189,17 +189,20 @@ class HardwareProfile:
 
 
 def _run(cmd: list[str], timeout: float = 8.0) -> str:
+    # 用临时文件接 stdout（而非 PIPE）：Windows 上 PIPE 的读者线程在超时 kill 后
+    # 仍可能因孙进程持有管道而永久阻塞（subprocess._communicate join 读者线程）。
+    import tempfile
     try:
-        out = subprocess.run(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            timeout=timeout,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-        return (out.stdout or "").strip()
+        with tempfile.TemporaryFile(mode="w+b") as tf:
+            proc = subprocess.Popen(cmd, stdout=tf, stderr=subprocess.DEVNULL)
+            try:
+                proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+            tf.seek(0)
+            raw = tf.read()
+        return raw.decode("utf-8", errors="replace").strip()
     except Exception:
         return ""
 

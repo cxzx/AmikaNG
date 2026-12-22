@@ -39,7 +39,10 @@ class SingleInstance:
         if not sys.platform.startswith("win"):
             return True
         try:
-            k32 = selfwin.load_dll("kernel32", use_last_error=True)
+            # 专用 use_last_error=True 实例：selfwin 的 DLL 缓存按名字复用、不保证
+            # use_last_error 标志，共享实例会让 get_last_error 读到别的调用的错误码，
+            # 导致"已运行"误判（第二实例误启动）。
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
             k32.CreateMutexW.restype = ctypes.c_void_p
             k32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
             k32.CloseHandle.argtypes = [ctypes.c_void_p]
