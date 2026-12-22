@@ -201,11 +201,21 @@ def _warp_frame(img: np.ndarray, env: dict, t: float, state: Optional[SpringStat
 
 
 def _prep(image_path: str, scale_h: int) -> np.ndarray:
-    from PIL import Image
-    im = Image.open(image_path).convert("RGBA")
-    W0, H0 = im.size
+    import cv2
+    arr = cv2.imread(str(image_path), cv2.IMREAD_UNCHANGED)
+    if arr is None:
+        raise FileNotFoundError(str(image_path))
+    if arr.ndim == 2:
+        arr = cv2.cvtColor(arr, cv2.COLOR_GRAY2BGRA)
+    elif arr.shape[2] == 3:
+        arr = cv2.cvtColor(arr, cv2.COLOR_BGR2BGRA)
+    else:
+        arr = cv2.cvtColor(arr, cv2.COLOR_BGRA2RGBA)
+    H0, W0 = arr.shape[:2]
     scale = scale_h / float(H0)
-    return np.ascontiguousarray(np.array(im.resize((max(8, int(W0 * scale)), scale_h), Image.LANCZOS), dtype=np.uint8))
+    tw = max(8, int(W0 * scale))
+    interp = cv2.INTER_AREA if scale < 1 else cv2.INTER_LANCZOS4
+    return np.ascontiguousarray(cv2.resize(arr, (tw, scale_h), interpolation=interp))
 
 
 def synthesize_talking_video(image_path: Union[str, list], audio_path: str, out_path: str,
@@ -257,7 +267,6 @@ def synthesize_report_video(image_path: str, audio_path: str, slides: Union[str,
                             fps: int = 25, scale_h: int = 360, canvas=(1280, 720)) -> dict:
     """照片+音频+课件 slides → 数字人学术汇报/课件口播视频（抠像后叠在每页 slide 上，参考 metahuman_overview 演示管线）。"""
     import cv2
-    from PIL import Image
     if isinstance(slides, (str, Path)):
         p = Path(slides)
         slide_paths = sorted([str(x) for x in p.glob("*.png")] + [str(x) for x in p.glob("*.jpg")]) if p.is_dir() else [str(p)]
@@ -276,8 +285,11 @@ def synthesize_report_video(image_path: str, audio_path: str, slides: Union[str,
     for i, e in enumerate(env):
         si = min(len(slide_paths) - 1, i // per)
         if si not in slide_cache:
-            sim = Image.open(slide_paths[si]).convert("RGB").resize((cw, chh), Image.LANCZOS)
-            slide_cache[si] = np.array(sim, dtype=np.uint8)
+            sim = cv2.imread(slide_paths[si], cv2.IMREAD_COLOR)
+            if sim is None:
+                raise FileNotFoundError(slide_paths[si])
+            sim = cv2.resize(sim, (cw, chh), interpolation=cv2.INTER_AREA)
+            slide_cache[si] = cv2.cvtColor(sim, cv2.COLOR_BGR2RGB)
         canvas_rgb = slide_cache[si].copy()
         rgba = _key_green(_warp_frame(base, e, e["t"], state=st, dt=1.0 / fps))
         ah, aw = rgba.shape[:2]
@@ -453,8 +465,7 @@ class DHController:
         with self._lock:
             self._queue.clear()
         try:
-            import winsound
-            winsound.PlaySound(None, 0)
+            print("\a", end="", flush=True)
         except Exception:
             pass
         self.expression = {}

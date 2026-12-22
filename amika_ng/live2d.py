@@ -1116,18 +1116,13 @@ class Live2DCompanion:
             pass
         if not p.exists():
             raise FileNotFoundError(str(p))
-        try:
-            from PIL import Image
-            im = Image.open(p).convert("RGBA")
-            return np.ascontiguousarray(np.array(im, dtype=np.uint8))
-        except Exception:
-            import cv2
-            arr = cv2.imread(str(p), cv2.IMREAD_UNCHANGED)
-            if arr is None:
-                raise FileNotFoundError(str(p))
-            if arr.ndim == 3 and arr.shape[2] == 4:
-                arr = cv2.cvtColor(arr, cv2.COLOR_BGRA2RGBA)
-            return np.ascontiguousarray(arr.astype(np.uint8))
+        import cv2
+        arr = cv2.imread(str(p), cv2.IMREAD_UNCHANGED)
+        if arr is None:
+            raise FileNotFoundError(str(p))
+        if arr.ndim == 3 and arr.shape[2] == 4:
+            arr = cv2.cvtColor(arr, cv2.COLOR_BGRA2RGBA)
+        return np.ascontiguousarray(arr.astype(np.uint8))
 
     def _animate_real(self, img, snap: dict, t: float):  # pragma: no cover - GUI 路径
         """0.41.7：升级引擎——委托自研数字人模块 viseme warp（口型/眨眼/头/发/衣/手/脚/尾/呼吸）。"""
