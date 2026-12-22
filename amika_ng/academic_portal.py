@@ -404,7 +404,7 @@ def harvest(query: str, pages: int = 3, size: int = 20, corpus_path=None, portal
             use_cache: bool = True) -> dict:
     """批量采集：逐页检索并追加进本地 JSONL（训练语料固化）；门户失效时自动走公共源兜底。"""
     corpus_path = Path(corpus_path) if corpus_path else default_corpus_path()
-    stats = {"query": query, "pages": 0, "fetched": 0, "added": 0, "source": "", "errors": []}
+    stats = {"query": query, "pages": 0, "fetched": 0, "added": 0, "source": "", "sources": [], "errors": []}
     own = portal is None
     if own:
         portal = AcademicPortal(http=http)
@@ -422,6 +422,7 @@ def harvest(query: str, pages: int = 3, size: int = 20, corpus_path=None, portal
             stats["fetched"] += len(rows)
             stats["added"] += to_corpus_jsonl(rows, corpus_path, query=query, source=data.get("source", "portal"))
             stats["source"] = data.get("source", stats["source"])
+            stats["sources"].append(data.get("source", "portal"))  # 逐页记录来源（门户中途失效→兜底源可追溯）
             if len(rows) < int(size):
                 break
             if sleep and p < int(pages):
