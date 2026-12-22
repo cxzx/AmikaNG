@@ -119,8 +119,12 @@ def builtin_text_pairs() -> list[tuple[str, str]]:
 
 def collect_text_pairs(store_dir=None, *, include_builtin: bool = True,
                        include_conversations: bool = True, include_web: bool = True,
-                       include_benchmark: bool = False) -> list[tuple[str, str]]:
-    """汇总所有文本问答训练对，按 (user, assistant) 去重保序。"""
+                       include_benchmark: bool = False, include_papers: bool = True) -> list[tuple[str, str]]:
+    """汇总所有文本问答训练对，按 (user, assistant) 去重保序。
+
+    include_papers：并入学术门户语料生成的研究问答（<store>/paper_corpus/paper_pairs.jsonl，
+    由 `amika portal --export-qa` 产出；文件不存在时自然为空，不影响既有语料）。
+    """
     store = _resolve_store(store_dir)
     groups: list[Iterable[tuple[str, str]]] = []
     if include_builtin:
@@ -129,6 +133,8 @@ def collect_text_pairs(store_dir=None, *, include_builtin: bool = True,
         groups.append(load_text_jsonl_pairs(store / "conversations.jsonl"))
     if include_web:
         groups.append(load_text_jsonl_pairs(store / "web_corpus" / "web_pairs.jsonl"))
+    if include_papers:
+        groups.append(load_text_jsonl_pairs(store / "paper_corpus" / "paper_pairs.jsonl"))
     if include_benchmark:
         groups.append(load_eval_pairs(store))
     out: list[tuple[str, str]] = []
@@ -146,6 +152,7 @@ def text_data_summary(store_dir=None) -> dict:
     store = _resolve_store(store_dir)
     conv = len(load_text_jsonl_pairs(store / "conversations.jsonl"))
     web = len(load_text_jsonl_pairs(store / "web_corpus" / "web_pairs.jsonl"))
+    papers = len(load_text_jsonl_pairs(store / "paper_corpus" / "paper_pairs.jsonl"))
     bench = len(load_eval_pairs(store))
     builtin = len(builtin_text_pairs())
     merged = len(collect_text_pairs(store))
@@ -153,11 +160,13 @@ def text_data_summary(store_dir=None) -> dict:
         "builtin_pairs": builtin,
         "conversations_pairs": conv,
         "web_pairs": web,
+        "paper_pairs": papers,
         "benchmark_pairs": bench,
         "merged_text_pairs": merged,
         "store_dir": str(store),
         "conversations_file": str(store / "conversations.jsonl"),
         "web_file": str(store / "web_corpus" / "web_pairs.jsonl"),
+        "paper_file": str(store / "paper_corpus" / "paper_pairs.jsonl"),
         "benchmark_file": str(store / "eval_benchmark.json"),
     }
 

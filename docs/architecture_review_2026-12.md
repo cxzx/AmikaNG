@@ -129,6 +129,13 @@ graph TD
   - **批量采集**：`amika portal 深度学习 --pages 5 --size 20 --corpus data/paper_corpus.jsonl` 逐页抓取并去重入库（`harvest`），
     站点中途失效自动切公共源继续；单条/整页失败只记 `errors` 不丢已得数据。
   - 测试：`tests/test_academic_portal.py` 扩到 17 例（Crossref/arXiv 解析、链式回退顺序与全挂报错、语料离线检索、多页采集去重、corpus 源 CLI）。
+- **第三轮：语料 → 自研模型训练问答桥接（自研消化，不依赖第三方训练平台）**：
+  - `portal_to_qa(records)`：每条论文语料生成 1 条事实问答（标题→作者/期刊/日期/链接），同一检索词 ≥2 条时再生成 1 条"相关论文推荐"问答；
+  - `export_training_jsonl(corpus, out)`：读本地论文语料 JSONL → 去重写出训练问答 JSONL（默认 `data/supermodel/paper_corpus/paper_pairs.jsonl`）；
+  - `training_data.collect_text_pairs(..., include_papers=True)` 自动并入 `paper_pairs.jsonl`（文件不存在时为空，不影响既有语料）；`text_data_summary` 新增 `paper_pairs / paper_file`；
+  - CLI：`amika portal 深度学习 --pages 3 --corpus data/paper_corpus.jsonl --qa-out <论文问答.jsonl>` 一步完成"检索→语料→训练问答"；`amika portal --export-qa [--corpus 文件]` 可把已有语料整体转问答；
+  - 测试：`tests/test_portal_training_bridge.py` 3 例 + `tests/test_selfmodel_training_data.py` 6 passed（既有语料汇总不受影响）。
+  - 诚实边界：论文元数据只能支撑"文献事实/推荐"类问答，不等于学会论文正文知识；正文级训练需先取得原文全文（受门户签名/CNKI 风控限制，未做）。
 - 后果：+ 检索/语料能力可编程、可缓存、可兜底、可离线复现；− 仍受第三方站点可用性影响（已用缓存+OpenAlex 缓解），
   上游改版时 `parse_grid` 需同步更新（已有 fixture 测试锁住结构）。
 

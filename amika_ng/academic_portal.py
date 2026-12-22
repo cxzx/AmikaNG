@@ -645,6 +645,93 @@ def to_corpus_jsonl(results: list[dict], path, query: str = "", source: str = "a
     return added
 
 
+# ---------------------------------------------------------------- 语料 → 自研模型训练问答对
+def default_qa_out() -> Path:
+    """自研模型训练对默认落点：<data_root>/supermodel/paper_corpus/paper_pairs.jsonl。"""
+    env_root = os.environ.get("AMIKA_DATA_ROOT", "").strip()
+    data_root = Path(env_root).expanduser() if env_root else Path(__file__).resolve().parents[1] / "data"
+    store = os.environ.get("AMIKA_SELFMODEL_STORE", "").strip()
+    store_dir = Path(store).expanduser() if store else data_root / "supermodel"
+    return store_dir / "paper_corpus" / "paper_pairs.jsonl"
+
+
+def portal_to_qa(records: list[dict]) -> list[dict]:
+    """把论文元数据记录转成 (user, assistant) 问答对：单篇事实对 + 按 query 聚合的推荐对。"""
+    qa: list[dict] = []
+    by_query: dict[str, list[dict]] = {}
+    for r in records or []:
+        if not isinstance(r, dict):
+            continue
+        title = str(r.get("title") or "").strip()
+        if not title:
+            continue
+        authors = [str(a) for a in (r.get("authors") or []) if str(a).strip()]
+        venue = str(r.get("venue") or r.get("source") or "").strip()
+        date = str(r.get("date") or "").strip()
+        db = str(r.get("db") or "").strip()
+        link = str(r.get("link") or "").strip()
+        a_txt = "、".join(authors[:6]) + ("等" if len(authors) > 6 else "")
+        parts = [a_txt or "作者不详", f"《{venue}》" if venue else "来源不详", date or "日期不详"]
+        if db:
+            parts.append(db)
+        if link:
+            parts.append("链接：" + link)
+        qa.append({"user": f"论文《{title}》的作者、期刊和发表时间是什么？",
+                   "assistant": "；".join(parts), "source": "academic_portal", "title": title, "link": link})
+        q = str(r.get("query") or "").strip()
+        if q:
+            by_query.setdefault(q, []).append(r)
+    for q, rows in by_query.items():
+        if len(rows) < 2:
+            continue
+        lines = []
+        for i, r in enumerate(rows[:5], 1):
+            au = "、".join((r.get("authors") or [])[:3])
+            lines.append(f"{i}. 《{r.get('title', '')}》" + (f"（{au}）" if au else "")
+                         + (f"，《{r.get('venue') or r.get('source')}》" if (r.get('venue') or r.get('source')) else ""))
+        qa.append({"user": f"与“{q}”相关的论文有哪些？", "assistant": "；".join(lines) + "。",
+                   "source": "academic_portal", "title": "", "link": ""})
+    return qa
+
+
+def export_training_jsonl(corpus_path=None, out_path=None, *, extra_paths=None) -> dict:
+    """读取本地论文语料 JSONL（含 title/authors/venue/date/link）→ 去重写出训练问答 JSONL。"""
+    paths = [Path(p) for p in (corpus_path if isinstance(corpus_path, (list, tuple)) else [corpus_path]
+                               if corpus_path else []) if p]
+    files = corpus_files(paths + list(extra_paths or []))
+    if not files:
+        files = [default_corpus_path()]
+    records: list[dict] = []
+    for f in files:
+        try:
+            lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for ln in lines:
+            try:
+                rec = json.loads(ln)
+            except ValueError:
+                continue
+            if isinstance(rec, dict) and rec.get("title"):
+                if "venue" not in rec and rec.get("source") and rec.get("db") is None:
+                    rec["venue"] = rec.get("source")
+                records.append(rec)
+    qa = portal_to_qa(records)
+    out = Path(out_path) if out_path else default_qa_out()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    seen = set()
+    added = 0
+    with out.open("w", encoding="utf-8", newline="\n") as fh:
+        for item in qa:
+            key = (item["user"], item["assistant"])
+            if key in seen:
+                continue
+            seen.add(key)
+            fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+            added += 1
+    return {"files": [str(f) for f in files], "records": len(records), "pairs": added, "out": str(out)}
+
+
 def cmd_portal(args) -> int:
     """CLI：amika portal <检索词> [--page N] [--size N] [--pages N(批量采集)]
     [--source auto|portal|openalex|crossref|arxiv|corpus] [--offline] [--corpus 文件] [--json] [--save-jsonl 文件]。"""
@@ -652,9 +739,20 @@ def cmd_portal(args) -> int:
         p = save_credentials(args.save_cred[0], args.save_cred[1])
         print(f"卡密已写入本机：{p}（不入仓库）")
         return 0
+    if getattr(args, "export_qa", False):
+        try:
+            st = export_training_jsonl(getattr(args, "corpus", None), getattr(args, "qa_out", None))
+        except Exception as e:
+            print(f"导出训练问答失败：{type(e).__name__}: {e}", file=sys.stderr)
+            return 1
+        if getattr(args, "json", False):
+            print(json.dumps(st, ensure_ascii=False, indent=2))
+        else:
+            print(f"已把 {st['records']} 条论文语料转为 {st['pairs']} 条训练问答 → {st['out']}")
+        return 0
     query = " ".join(getattr(args, "query", None) or []).strip()
     if not query:
-        print("用法：amika portal <检索词> [--page N] [--size N] [--pages N] [--source auto|portal|openalex|crossref|arxiv|corpus] [--offline] [--corpus 文件] [--json] [--save-jsonl 文件]")
+        print("用法：amika portal <检索词> [--page N] [--size N] [--pages N] [--source auto|portal|openalex|crossref|arxiv|corpus] [--offline] [--corpus 文件] [--json] [--save-jsonl 文件] [--qa-out 文件]；或 amika portal --export-qa [--corpus 文件] [--qa-out 文件]")
         return 2
     source = (getattr(args, "source", None) or "auto").lower()
     page, size = int(getattr(args, "page", 1) or 1), int(getattr(args, "size", 20) or 20)
@@ -684,6 +782,10 @@ def cmd_portal(args) -> int:
             print(f"采集「{query}」：{stats['pages']} 页 / {stats['fetched']} 条，新增入语料 {stats['added']} 条（来源 {stats['source'] or '-'}）→ {stats['corpus']}")
             for err in stats.get("errors") or []:
                 print("  错误:", err)
+        qa_out = getattr(args, "qa_out", None)
+        if qa_out:
+            st = export_training_jsonl(stats["corpus"], qa_out)
+            print(f"已导出训练问答 {st['pairs']} 条 → {st['out']}")
         return 0 if stats["fetched"] > 0 else 1
 
     try:
@@ -708,6 +810,16 @@ def cmd_portal(args) -> int:
     except Exception as e:  # 网络层异常（连接重置/超时/DNS）
         print(f"学术门户网络异常：{type(e).__name__}: {e}", file=sys.stderr)
         return 1
+    qa_out = getattr(args, "qa_out", None)
+    if qa_out:
+        rows = [dict(r, query=query) for r in (data.get("results") or [])]
+        qa_items = portal_to_qa(rows)
+        p = Path(qa_out)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open("w", encoding="utf-8", newline="\n") as fh:
+            for it in qa_items:
+                fh.write(json.dumps(it, ensure_ascii=False) + "\n")
+        data["qa"] = {"path": str(p), "pairs": len(qa_items)}
     return _print_portal(data, bool(getattr(args, "json", False)), out, query)
 
 

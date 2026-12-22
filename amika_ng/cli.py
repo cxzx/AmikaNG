@@ -3854,6 +3854,10 @@ def build_parser() -> argparse.ArgumentParser:
                       help="auto=门户失败自动切公共源(OpenAlex→Crossref→arXiv)；portal=只走门户；openalex/crossref/arxiv=只走该公共源；corpus=只查本地语料")
     p_pt.add_argument("--pages", type=int, default=1, help="批量采集页数（>1 时逐页检索并追加进本地 JSONL 语料）")
     p_pt.add_argument("--corpus", default=None, help="语料 JSONL 路径（corpus 源=查它；批量采集=写它；默认 ~/.amika/portal_corpus/papers.jsonl）")
+    p_pt.add_argument("--qa-out", dest="qa_out", default=None,
+                      help="把结果/语料转成自研模型训练问答对 JSONL（默认 data/supermodel/paper_corpus/paper_pairs.jsonl，会被训练语料自动并入）")
+    p_pt.add_argument("--export-qa", dest="export_qa", action="store_true",
+                      help="不检索，直接把本地论文语料（--corpus 或默认语料）转成训练问答对")
     p_pt.add_argument("--offline", action="store_true", help="只读本地缓存（站点失效时仍可查旧结果）")
     p_pt.add_argument("--save-cred", nargs=2, metavar=("CARD", "PWD"), default=None,
                       help="把卡密写入本机 ~/.amika/academic_portal.json（不入仓库）")
