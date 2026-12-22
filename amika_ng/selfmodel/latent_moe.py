@@ -38,7 +38,56 @@ DEFAULT_LM_CONFIG = {
     "index_topk": 0, "index_heads": 4, "index_dim": 16, "index_kl_lambda": 0.05,
     # 局部/全局交错 + 双 RoPE 基频 + QK-norm（Gemma 3 思想，clean-room 自研实现）
     "local_window": 0, "local_every": 5, "rope_base_global": 1e6, "qk_norm": True,
+    # 最新旗舰思想（V4/Gemma4，clean-room 自研）：跨层共享 KV、部分 RoPE、量化 KV 缓存、模态各自均衡
+    "kv_share_group": 1, "rope_partial": 1.0, "cache_bits": 0, "modality_balance": False,
+    # 2026 开源阵营思想（gpt-oss / Kimi K3 / Qwen3.8-Flash-Next，clean-room 自研）：
+    # 注意力_sink（softmax 分母可学习偏置）、top-k softmax 门控、分位数均衡、micro-block 索引器、NTK 位置缩放
+    "attn_sink": False, "gate_mode": "sigmoid_norm", "balance_mode": "mean",
+    "index_block": 1, "rope_yarn": 1.0,
+    # Meta Llama4 iRoPE 思想：部分全局层完全不用 RoPE（0=关闭）
+    "nope_every": 0,
 }
+
+
+def _quant(x: np.ndarray, bits: int):
+    """逐 token 对称量化；int8 直存，int4 两值打包一字节。返回 (q, scale)。"""
+    qmax = float(2 ** (bits - 1) - 1)
+    scale = np.maximum(np.abs(x).max(axis=-1, keepdims=True), 1e-8) / qmax
+    q = np.clip(np.round(x / scale), -qmax - 1, qmax).astype(np.int8)
+    if bits == 4:
+        if q.shape[-1] % 2:
+            q = np.concatenate([q, np.zeros_like(q[..., :1])], axis=-1)
+        lo = (q[..., 0::2] + 8).astype(np.uint8)
+        hi = (q[..., 1::2] + 8).astype(np.uint8)
+        q = lo | (hi << 4)
+    return q, scale.astype(np.float32)
+
+
+def _dequant(q, scale, dim: int) -> np.ndarray:
+    if q.dtype == np.uint8:
+        lo = (q & 0x0F).astype(np.int8) - 8
+        hi = (q >> 4).astype(np.int8) - 8
+        q = np.stack([lo, hi], axis=-1).reshape(*q.shape[:-1], -1)[..., :dim]
+    return q.astype(np.float32) * scale
+
+
+def _rope_part(x, cos, sin, start, p):
+    """部分 RoPE：只对前 p 比例的头维度旋转，其余直通（p-RoPE 概念）。"""
+    Dh = x.shape[-1]
+    k = max(2, int(Dh * p) // 2 * 2)
+    if k >= Dh:
+        return _rope(x, cos, sin, start)
+    head = _rope(x[..., :k], cos[:, :k // 2], sin[:, :k // 2], start)
+    return np.concatenate([head, x[..., k:]], axis=-1)
+
+
+def _rope_part_backward(dy, cos, sin, start, p):
+    Dh = dy.shape[-1]
+    k = max(2, int(Dh * p) // 2 * 2)
+    if k >= Dh:
+        return _rope_backward(dy, cos, sin, start)
+    head = _rope_backward(dy[..., :k], cos[:, :k // 2], sin[:, :k // 2], start)
+    return np.concatenate([head, dy[..., k:]], axis=-1)
 
 
 def _sigmoid(x):
@@ -69,20 +118,25 @@ class LatentMoELM:
         self.cos, self.sin = _rope_tables(self.dh, max(cfg["max_seq"], 1), cfg["rope_base"], dtype)
         self.cosr, self.sinr = _rope_tables(self.dr, max(cfg["max_seq"], 1), cfg["rope_base"], dtype)
         self.cosi, self.sini = _rope_tables(cfg["index_dim"], max(cfg["max_seq"], 1), cfg["rope_base"], dtype)
-        self.cosg, self.sing = _rope_tables(self.dh, max(cfg["max_seq"], 1), cfg["rope_base_global"], dtype)
-        self.cosrg, self.sinrg = _rope_tables(self.dr, max(cfg["max_seq"], 1), cfg["rope_base_global"], dtype)
+        self.cosg, self.sing = _rope_tables(self.dh, max(cfg["max_seq"], 1), self._base_g(), dtype)
+        self.cosrg, self.sinrg = _rope_tables(self.dr, max(cfg["max_seq"], 1), self._base_g(), dtype)
         # 每层注意力元信息：局部滑窗层用低基频+窗口掩码，全局层用高基频（Gemma3 思想）
         self._attn_meta = {}
         period = max(1, cfg["local_every"]) + 1
         for i in range(cfg["n_layers"]):
             is_local = cfg["local_window"] > 0 and (i % period) != (period - 1)
-            self._attn_meta[f"l{i}."] = self._mk_meta(is_local)
+            self._attn_meta[f"l{i}."] = self._mk_meta(is_local, i)
         for k in range(cfg["mtp_depth"]):
             self._attn_meta[f"m{k}.b."] = self._mk_meta(cfg["local_window"] > 0)
         self.meta: dict = {}
-        self.expert_bias = np.zeros(cfg["n_routed_experts"], dtype=np.float64)
+        nb = (3, cfg["n_routed_experts"]) if cfg["modality_balance"] else (cfg["n_routed_experts"],)
+        self.expert_bias = np.zeros(nb, dtype=np.float64)
         self.last_load: Optional[np.ndarray] = None
         self._idx_scale = 0.0
+        self._mod_ids = None
+        self._group_dlat = {}
+        self._group_dkr = {}
+        self._shared_kv = {}
         self.params: dict[str, np.ndarray] = {}
         if params is not None:
             self.params = {k: np.asarray(v, dtype=dtype) for k, v in params.items()}
@@ -90,13 +144,24 @@ class LatentMoELM:
             self._init_params(seed)
 
     # ------------------------------------------------------------------ 初始化
-    def _mk_meta(self, is_local: bool) -> dict:
+    def _base_g(self) -> float:
+        """全局层 RoPE 基频；rope_yarn>1 时做 NTK 式基频缩放（长上下文外推思想）。"""
+        base = float(self.cfg["rope_base_global"])
+        s = float(self.cfg["rope_yarn"])
+        if s > 1.0 and self.dh > 2:
+            base *= s ** (self.dh / (self.dh - 2))
+        return base
+
+    def _mk_meta(self, is_local: bool, idx: int = 0) -> dict:
         w = self.cfg["local_window"] if is_local else 0
+        p = 1.0 if is_local else float(self.cfg["rope_partial"])
+        ne = int(self.cfg["nope_every"])
+        nope = (not is_local) and ne > 0 and (idx % ne == 0)
         if is_local:
             return {"cos": self.cos, "sin": self.sin, "cosr": self.cosr, "sinr": self.sinr,
-                    "window": w, "local": True}
+                    "window": w, "local": True, "p": p, "nope": False}
         return {"cos": self.cosg, "sin": self.sing, "cosr": self.cosrg, "sinr": self.sinrg,
-                "window": 0, "local": False}
+                "window": 0, "local": False, "p": p, "nope": nope}
 
     def _layer_params(self, rng, pre, d, out_std):
         c = self.cfg
@@ -107,6 +172,7 @@ class LatentMoELM:
              pre + "wuk": rng.normal(0, 0.02, (self.dkv, d)).astype(self.dtype),
              pre + "wuv": rng.normal(0, 0.02, (self.dkv, d)).astype(self.dtype),
              pre + "wkr": rng.normal(0, 0.02, (d, self.dr)).astype(self.dtype),
+             pre + "sink": np.zeros(c["n_heads"], dtype=self.dtype),
              pre + "wo": rng.normal(0, out_std, (d, d)).astype(self.dtype),
              pre + "ln2": np.ones(d, dtype=self.dtype),
              pre + "wr": rng.normal(0, 0.02, (d, c["n_routed_experts"])).astype(self.dtype)}
@@ -152,7 +218,22 @@ class LatentMoELM:
         return self.dkv + self.dr
 
     # ------------------------------------------------------------------ 注意力
-    def _attn_fwd(self, pre, h, B, T, start_pos, cache, tape):
+    @staticmethod
+    def _cache_write(C, start, T, val, bits):
+        if bits:
+            q, s = _quant(val, bits)
+            C[0][:, start:start + T, :] = q
+            C[1][:, start:start + T, :] = s
+        else:
+            C[:, start:start + T, :] = val
+
+    @staticmethod
+    def _cache_read(C, upto, bits, dim):
+        if bits:
+            return _dequant(C[0][:, :upto, :], C[1][:, :upto, :], dim)
+        return C[:, :upto, :]
+
+    def _attn_fwd(self, pre, h, B, T, start_pos, cache, tape, shared=None, leader_pre=None):
         c, P = self.cfg, self.params
         d, H, Dh, dr = c["d_model"], c["n_heads"], self.dh, self.dr
         meta = self._attn_meta[pre]
@@ -160,18 +241,27 @@ class LatentMoELM:
         qn_c = None
         if c["qk_norm"]:
             q_raw, qn_c = _rmsnorm(q_raw, P[pre + "qn_q"], c["eps"])
-        q = _rope(q_raw, meta["cos"], meta["sin"], start_pos)
+        q = q_raw if meta["nope"] else _rope_part(q_raw, meta["cos"], meta["sin"], start_pos, meta["p"])
         qr = _rope((h @ P[pre + "wqr"]).reshape(B, T, H, dr).transpose(0, 2, 1, 3),
                    meta["cosr"], meta["sinr"], start_pos)
-        lat = h @ P[pre + "wdkv"]
-        kr = h @ P[pre + "wkr"]
-        if cache is not None:
-            CL, KR = cache
-            CL[:, start_pos:start_pos + T, :] = lat
-            KR[:, start_pos:start_pos + T, :] = kr
-            lat_all, kr_all = CL[:, :start_pos + T, :], KR[:, :start_pos + T, :]
+        bits = int(c["cache_bits"])
+        if shared is not None:
+            lat, kr = None, None
+            lat_all, kr_all = shared
         else:
-            lat_all, kr_all = lat, kr
+            lat = h @ P[pre + "wdkv"]
+            kr = h @ P[pre + "wkr"]
+            if cache is not None:
+                CL, KR = cache
+                self._cache_write(CL, start_pos, T, lat, bits)
+                self._cache_write(KR, start_pos, T, kr, bits)
+                lat_all = self._cache_read(CL, start_pos + T, bits, self.dkv)
+                kr_all = self._cache_read(KR, start_pos + T, bits, self.dr)
+            else:
+                lat_all, kr_all = lat, kr
+        if (shared is None and int(c["kv_share_group"]) > 1 and leader_pre is None
+                and pre.startswith("l")):
+            self._shared_kv[pre] = (lat_all, kr_all)
         Tk = lat_all.shape[1]
         kn_raw = (lat_all @ P[pre + "wuk"]).reshape(B, Tk, H, Dh).transpose(0, 2, 1, 3)
         kn_c = None
@@ -196,26 +286,62 @@ class LatentMoELM:
             hi, di = c["index_heads"], c["index_dim"]
             qi = _rope((h @ P[pre + "wqi"]).reshape(B, T, hi, di).transpose(0, 2, 1, 3),
                        self.cosi, self.sini, start_pos)              # (B,hi,T,di)
-            ki = _rope((lat_all @ P[pre + "wki"])[:, None, :, :], self.cosi, self.sini, 0)  # (B,1,Tk,di)
             wi = h @ P[pre + "wwi"]                                   # (B,T,hi)
-            dot = np.einsum("bjtd,bjsd->bjts", qi, ki)                # (B,hi,T,Tk)
-            relu = np.maximum(dot, 0.0)
-            I = np.einsum("btj,bjts->bts", wi, relu)                  # (B,T,Tk)
-            I = np.where(causal[None, :, :], -1e9, I)
-            sel = np.argsort(-I, axis=-1)[..., :topk]                 # (B,T,topk)
-            selmask = np.zeros((B, T, Tk), dtype=bool)
-            np.put_along_axis(selmask, sel, True, axis=-1)
-            keep = keep & selmask[:, None, :, :]
-            idx_info = {"qi": qi, "ki": ki, "wi": wi, "dot": dot, "relu": relu, "I": I,
-                        "selmask": selmask}
+            blk = max(1, int(c["index_block"]))
+            if blk > 1:
+                # micro-block 索引器（QSA 思想）：块级重要性估计 + 块级 top-k，再展开到 token 掩码
+                nb = (Tk + blk - 1) // blk
+                pad = nb * blk - Tk
+                lat_pad = (np.concatenate([lat_all, np.zeros((B, pad, self.dkv), dtype=lat_all.dtype)],
+                                          axis=1) if pad else lat_all)
+                counts = np.full(nb, blk, dtype=np.float64)
+                counts[-1] = Tk - (nb - 1) * blk
+                lat_b = lat_pad.reshape(B, nb, blk, self.dkv).sum(axis=2) / counts[None, :, None]
+                ki = _rope((lat_b @ P[pre + "wki"])[:, None, :, :], self.cosi, self.sini, 0)
+                dot = np.einsum("bjtd,bjsd->bjts", qi, ki)
+                relu = np.maximum(dot, 0.0)
+                I = np.einsum("btj,bjts->bts", wi, relu)
+                bend = (np.arange(nb) + 1) * blk - 1
+                I = np.where((bend[None, :] > qpos[:, 0][:, None])[None, :, :], -1e9, I)
+                sel = np.argsort(-I, axis=-1)[..., :min(topk, nb)]
+                selmask_b = np.zeros((B, T, nb), dtype=bool)
+                np.put_along_axis(selmask_b, sel, True, axis=-1)
+                selmask = selmask_b[..., np.arange(Tk) // blk]
+                keep = keep & selmask[:, None, :, :]
+                idx_info = {"qi": qi, "ki": ki, "wi": wi, "dot": dot, "relu": relu, "I": I,
+                            "selmask": selmask, "blk": blk, "lat_b": lat_b, "counts": counts,
+                            "nb": nb}
+            else:
+                ki = _rope((lat_all @ P[pre + "wki"])[:, None, :, :], self.cosi, self.sini, 0)
+                dot = np.einsum("bjtd,bjsd->bjts", qi, ki)            # (B,hi,T,Tk)
+                relu = np.maximum(dot, 0.0)
+                I = np.einsum("btj,bjts->bts", wi, relu)              # (B,T,Tk)
+                I = np.where(causal[None, :, :], -1e9, I)
+                sel = np.argsort(-I, axis=-1)[..., :topk]             # (B,T,topk)
+                selmask = np.zeros((B, T, Tk), dtype=bool)
+                np.put_along_axis(selmask, sel, True, axis=-1)
+                keep = keep & selmask[:, None, :, :]
+                idx_info = {"qi": qi, "ki": ki, "wi": wi, "dot": dot, "relu": relu, "I": I,
+                            "selmask": selmask, "blk": 1}
         scores = np.where(keep, scores, -1e9)
-        p = _softmax(scores, axis=-1)
+        p_sink = None
+        if c["attn_sink"]:
+            sk = P[pre + "sink"][None, :, None, None]
+            m = np.maximum(scores.max(axis=-1, keepdims=True), sk)
+            e = np.exp(scores - m)
+            es = np.exp(sk - m)
+            den = e.sum(axis=-1, keepdims=True) + es
+            p = e / den
+            p_sink = es / den
+        else:
+            p = _softmax(scores, axis=-1)
         ctx = np.einsum("bhts,bhsd->bthd", p, v).reshape(B, T, d)
         if tape is not None:
             tape.update({"h": h, "q": q, "qr": qr, "lat": lat, "kr": kr, "lat_all": lat_all,
                          "kr_all": kr_all, "kn": kn, "v": v, "kr_r": kr_r, "p": p, "ctx": ctx,
                          "scale": scale, "Tk": Tk, "idx": idx_info, "keep": keep,
-                         "qn_c": qn_c, "kn_c": kn_c, "meta": meta})
+                         "qn_c": qn_c, "kn_c": kn_c, "meta": meta, "leader_pre": leader_pre,
+                         "p_sink": p_sink})
         return ctx
 
     def _attn_bwd(self, pre, t, dx_ctx, B, T, grads):
@@ -228,9 +354,14 @@ class LatentMoELM:
         q, qr, kr_r = t["q"], t["qr"], t["kr_r"]
         dctx = dx_ctx.reshape(B, T, H, Dh).transpose(0, 2, 1, 3)
         dp = np.einsum("bhtd,bhsd->bhts", dctx, v)
-        dsc = p * (dp - np.sum(dp * p, axis=-1, keepdims=True)) * t["scale"]
+        ssum = np.sum(dp * p, axis=-1, keepdims=True)
+        dsc = p * (dp - ssum) * t["scale"]
+        if t["p_sink"] is not None:
+            grads[pre + "sink"] += (-ssum * t["p_sink"]).sum(axis=(0, 2, 3))
         meta = t["meta"]
-        dq = _rope_backward(np.einsum("bhts,bhsd->bhtd", dsc, kn), meta["cos"], meta["sin"], 0)
+        dq = (np.einsum("bhts,bhsd->bhtd", dsc, kn) if meta["nope"] else
+              _rope_part_backward(np.einsum("bhts,bhsd->bhtd", dsc, kn),
+                                  meta["cos"], meta["sin"], 0, meta["p"]))
         dqn_q = dqn_k = None
         if c["qk_norm"]:
             dq, dqn_q = _rmsnorm_backward(dq, t["qn_c"])
@@ -252,20 +383,39 @@ class LatentMoELM:
         grads[pre + "wuk"] += t["lat_all"].reshape(-1, self.dkv).T @ dkn_f.reshape(-1, d)
         grads[pre + "wuv"] += t["lat_all"].reshape(-1, self.dkv).T @ dv_f.reshape(-1, d)
         dlat_all = dkn_f @ P[pre + "wuk"].T + dv_f @ P[pre + "wuv"].T
-        grads[pre + "wdkv"] += hf.T @ dlat_all.reshape(-1, self.dkv)
-        grads[pre + "wkr"] += hf.T @ dkr.reshape(-1, dr)
+        leader = t["leader_pre"]
+        if leader is not None:
+            # 跨层共享 KV：lat/kr 由组长层的 hn 产生，与本层 hn 无关 → 本层 dh 不含压缩器路径，
+            # 梯度累加到组长层，由组长层统一回传。
+            self._group_dlat[leader] = self._group_dlat.get(leader, 0.0) + dlat_all
+            self._group_dkr[leader] = self._group_dkr.get(leader, 0.0) + dkr
+            dh_lat = 0.0
+        else:
+            ex_lat = self._group_dlat.pop(pre, None)
+            ex_kr = self._group_dkr.pop(pre, None)
+            tot_lat = dlat_all if ex_lat is None else dlat_all + ex_lat
+            tot_kr = dkr if ex_kr is None else dkr + ex_kr
+            grads[pre + "wdkv"] += hf.T @ tot_lat.reshape(-1, self.dkv)
+            grads[pre + "wkr"] += hf.T @ tot_kr.reshape(-1, dr)
+            dh_lat = tot_lat @ P[pre + "wdkv"].T + tot_kr @ P[pre + "wkr"].T
         if dqn_q is not None:
             grads[pre + "qn_q"] += dqn_q
         if dqn_k is not None:
             grads[pre + "qn_k"] += dqn_k
-        dh = (dq_f @ P[pre + "wq"].T + dqr_f @ P[pre + "wqr"].T
-              + dlat_all @ P[pre + "wdkv"].T + dkr @ P[pre + "wkr"].T)
+        dh = (dq_f @ P[pre + "wq"].T + dqr_f @ P[pre + "wqr"].T + dh_lat)
         # ---- 稀疏索引器辅助训练：索引分布向（停梯度的）平均注意力分布对齐 ----
         ix = t["idx"]
         lam = self._idx_scale
         if ix is not None and lam > 0:
             hi, di = c["index_heads"], c["index_dim"]
             p_t = t["p"].mean(axis=1)                       # (B,T,Tk) 停梯度目标
+            blk0 = ix.get("blk", 1)
+            if blk0 > 1:
+                nb0 = ix["nb"]
+                pad0 = nb0 * blk0 - p_t.shape[-1]
+                pt_pad = (np.concatenate([p_t, np.zeros((*p_t.shape[:-1], pad0))], axis=-1)
+                          if pad0 else p_t)
+                p_t = pt_pad.reshape(*p_t.shape[:-1], nb0, blk0).sum(axis=-1) / ix["counts"]
             pi = _softmax(ix["I"], axis=-1)
             n = B * T
             dI = (pi - p_t) * (lam / n)   # 选择掩码离散停梯度；KL 对 I 的梯度在全域有效
@@ -277,11 +427,24 @@ class LatentMoELM:
             dki = _rope_backward(np.einsum("bjts,bjtd->bjsd", ddot, ix["qi"]),
                                  self.cosi, self.sini, 0).sum(axis=1)   # 共享键：对索引头求和
             grads[pre + "wqi"] += hf.T @ dqi.transpose(0, 2, 1, 3).reshape(-1, hi * di)
-            grads[pre + "wki"] += t["lat_all"].reshape(-1, self.dkv).T @ dki.reshape(-1, di)
+            blk = ix.get("blk", 1)
+            if blk > 1:
+                grads[pre + "wki"] += ix["lat_b"].reshape(-1, self.dkv).T @ dki.reshape(-1, di)
+                dkb = (dki @ P[pre + "wki"].T) / ix["counts"][None, :, None]
+                dki_lat = np.repeat(dkb, blk, axis=1)[:, :Tk, :]
+            else:
+                grads[pre + "wki"] += t["lat_all"].reshape(-1, self.dkv).T @ dki.reshape(-1, di)
+                dki_lat = dki @ P[pre + "wki"].T
             grads[pre + "wwi"] += hf.T @ dwi.reshape(-1, hi)
-            dh = dh + (dqi.transpose(0, 2, 1, 3).reshape(B, T, hi * di) @ P[pre + "wqi"].T
-                       + dwi @ P[pre + "wwi"].T
-                       + dki @ P[pre + "wki"].T @ P[pre + "wdkv"].T)
+            if leader is not None:
+                self._group_dlat[leader] = self._group_dlat.get(leader, 0.0) + dki_lat
+                dh = dh + (dqi.transpose(0, 2, 1, 3).reshape(B, T, hi * di) @ P[pre + "wqi"].T
+                           + dwi @ P[pre + "wwi"].T)
+            else:
+                grads[pre + "wdkv"] += hf.T @ dki_lat.reshape(-1, self.dkv)
+                dh = dh + (dqi.transpose(0, 2, 1, 3).reshape(B, T, hi * di) @ P[pre + "wqi"].T
+                           + dwi @ P[pre + "wwi"].T
+                           + dki_lat @ P[pre + "wdkv"].T)
         return dh
 
     # ------------------------------------------------------------------ MoE FFN
@@ -289,13 +452,30 @@ class LatentMoELM:
         c, P = self.cfg, self.params
         d = c["d_model"]
         Nr, K = c["n_routed_experts"], c["top_k_experts"]
-        s = _sigmoid(h2 @ P[pre + "wr"])
-        idx = np.argsort(-(s + self.expert_bias[None, None, :]), axis=-1)[..., :K]
+        z = h2 @ P[pre + "wr"]
+        s = _sigmoid(z)
+        if c["modality_balance"] and self._mod_ids is not None:
+            bias = self.expert_bias[self._mod_ids]                      # (B,T,Nr)
+        elif self.expert_bias.ndim == 2:
+            bias = self.expert_bias[0][None, None, :]
+        else:
+            bias = self.expert_bias[None, None, :]
+        idx = np.argsort(-(s + bias), axis=-1)[..., :K]
         gs = np.take_along_axis(s, idx, axis=-1)
         gsum = np.maximum(gs.sum(axis=-1, keepdims=True), 1e-9)
-        gates = gs / gsum
-        load = np.zeros(Nr, dtype=np.float64)
-        np.add.at(load, idx.reshape(-1), 1.0)
+        if c["gate_mode"] == "softmax_topk":
+            zs = np.take_along_axis(z, idx, axis=-1)
+            gates = _softmax(zs, axis=-1)
+        else:
+            zs = None
+            gates = gs / gsum
+        if c["modality_balance"] and self._mod_ids is not None:
+            load = np.zeros((3, Nr), dtype=np.float64)
+            mods = np.broadcast_to(self._mod_ids[..., None], idx.shape).reshape(-1)
+            np.add.at(load, (mods, idx.reshape(-1)), 1.0)
+        else:
+            load = np.zeros(Nr, dtype=np.float64)
+            np.add.at(load, idx.reshape(-1), 1.0)
         self.last_load = load
         out = np.zeros_like(h2)
         ex = []
@@ -319,7 +499,7 @@ class LatentMoELM:
             sh.append({"a": a, "u": u})
         if tape is not None:
             tape.update({"s": s, "idx": idx, "gates": gates, "gsum": gsum, "ex": ex,
-                         "sh": sh, "h2": h2})
+                         "sh": sh, "h2": h2, "gate_mode": c["gate_mode"]})
         return out
 
     def _ffn_bwd(self, pre, t, dout, B, T, grads):
@@ -347,20 +527,28 @@ class LatentMoELM:
             bt, tt, kk = np.nonzero(et["mask"])
             dg[bt, tt, kk] = dw
         gsum = t["gsum"]
-        dgs = dg / gsum - (np.sum(dg * t["gates"], axis=-1, keepdims=True) / gsum)
-        ds = np.zeros_like(t["s"])
-        np.add.at(ds, (np.arange(B)[:, None, None], np.arange(T)[None, :, None], t["idx"]), dgs)
-        dlogits = ds * t["s"] * (1 - t["s"])
+        if t.get("gate_mode") == "softmax_topk":
+            # softmax-over-selected 门控：梯度直接落在被选中的 router logits 上
+            dzs = t["gates"] * (dg - np.sum(dg * t["gates"], axis=-1, keepdims=True))
+            dlogits = np.zeros_like(t["s"])
+            np.add.at(dlogits, (np.arange(B)[:, None, None], np.arange(T)[None, :, None],
+                                t["idx"]), dzs)
+        else:
+            dgs = dg / gsum - (np.sum(dg * t["gates"], axis=-1, keepdims=True) / gsum)
+            ds = np.zeros_like(t["s"])
+            np.add.at(ds, (np.arange(B)[:, None, None], np.arange(T)[None, :, None], t["idx"]), dgs)
+            dlogits = ds * t["s"] * (1 - t["s"])
         grads[pre + "wr"] += h2.reshape(-1, d).T @ dlogits.reshape(-1, c["n_routed_experts"])
         dh2 += dlogits @ P[pre + "wr"].T
         return dh2
 
     # ------------------------------------------------------------------ 层
-    def _layer_fwd(self, pre, x, B, T, start_pos, cache, tape):
+    def _layer_fwd(self, pre, x, B, T, start_pos, cache, tape, shared=None, leader_pre=None):
         P, eps = self.params, self.cfg["eps"]
         h, ln1c = _rmsnorm(x, P[pre + "ln1"], eps)
         at = {} if tape is not None else None
-        ctx = self._attn_fwd(pre, h, B, T, start_pos, cache, at)
+        ctx = self._attn_fwd(pre, h, B, T, start_pos, cache, at,
+                             shared=shared, leader_pre=leader_pre)
         x_mid = x + ctx @ P[pre + "wo"]
         h2, ln2c = _rmsnorm(x_mid, P[pre + "ln2"], eps)
         ft = {} if tape is not None else None
@@ -382,16 +570,31 @@ class LatentMoELM:
         return dx_mid + dxprev
 
     # ------------------------------------------------------------------ 前向 / 损失
-    def forward(self, ids, *, cache=None, start_pos: int = 0, tape=None):
+    def forward(self, ids, *, cache=None, start_pos: int = 0, tape=None, modality_ids=None):
         ids = np.asarray(ids, dtype=np.int64)
         if ids.ndim == 1:
             ids = ids[None, :]
         B, T = ids.shape
         c, P = self.cfg, self.params
+        if modality_ids is not None:
+            self._mod_ids = np.broadcast_to(np.asarray(modality_ids, dtype=np.int64), (B, T))
+        elif c["modality_balance"]:
+            self._mod_ids = np.zeros((B, T), dtype=np.int64)
+        else:
+            self._mod_ids = None
         x = P["wte"][ids]
+        g = max(1, int(c["kv_share_group"]))
         for li in range(c["n_layers"]):
-            x = self._layer_fwd(f"l{li}.", x, B, T, start_pos,
-                                cache[li] if cache is not None else None, tape)
+            leader = (li // g) * g
+            shared, leader_pre = None, None
+            if g > 1 and li != leader:
+                shared = self._shared_kv.get(f"l{leader}.")
+                leader_pre = f"l{leader}."
+            cc = None
+            if cache is not None:
+                cc = cache[leader] if g > 1 else cache[li]
+            x = self._layer_fwd(f"l{li}.", x, B, T, start_pos, cc, tape,
+                                shared=shared, leader_pre=leader_pre)
         xf, lnfc = _rmsnorm(x, P["ln_f"], c["eps"])
         logits = xf @ P["wte"].T
         if tape is not None:
@@ -416,7 +619,7 @@ class LatentMoELM:
         d[valid] = dl
         return loss, d.reshape(logits.shape), n
 
-    def loss_and_grads(self, ids, targets) -> tuple[float, dict]:
+    def loss_and_grads(self, ids, targets, *, modality_ids=None) -> tuple[float, dict]:
         ids = np.asarray(ids, dtype=np.int64)
         targets = np.asarray(targets, dtype=np.int64)
         if ids.ndim == 1:
@@ -424,8 +627,11 @@ class LatentMoELM:
         B, T = ids.shape
         c, P = self.cfg, self.params
         d, V = c["d_model"], c["vocab_size"]
+        self._group_dlat = {}
+        self._group_dkr = {}
+        self._shared_kv = {}
         tape: list = []
-        logits = self.forward(ids, tape=tape)
+        logits = self.forward(ids, tape=tape, modality_ids=modality_ids)
         final = tape[-1]
         loss, dlogits, n = self._ce(logits, targets)
         grads = {k: np.zeros_like(v) for k, v in P.items()}
@@ -471,6 +677,13 @@ class LatentMoELM:
             if ix is None:
                 continue
             p_t = rec["at"]["p"].mean(axis=1)
+            blk = ix.get("blk", 1)
+            if blk > 1:
+                nb = ix["nb"]
+                pad = nb * blk - p_t.shape[-1]
+                pt_pad = (np.concatenate([p_t, np.zeros((*p_t.shape[:-1], pad))], axis=-1)
+                          if pad else p_t)
+                p_t = pt_pad.reshape(*p_t.shape[:-1], nb, blk).sum(axis=-1) / ix["counts"]
             pi = _softmax(ix["I"], axis=-1)
             kl = np.sum(p_t * (np.log(np.maximum(p_t, 1e-12))
                                - np.log(np.maximum(pi, 1e-12))), axis=-1)
@@ -511,17 +724,35 @@ class LatentMoELM:
         if self.last_load is None:
             return
         g = self.cfg["bias_update_speed"] if gamma is None else gamma
+        quantile = self.cfg.get("balance_mode", "mean") == "quantile"
         load = self.last_load
-        self.expert_bias += np.where(load > load.mean(), -g, g)
-        self.expert_bias -= self.expert_bias.mean()
+        if load.ndim == 2:
+            for m in range(load.shape[0]):
+                lm = load[m]
+                if lm.sum() <= 0:
+                    continue
+                thr = np.median(lm) if quantile else lm.mean()
+                self.expert_bias[m] += np.where(lm > thr, -g, g)
+                self.expert_bias[m] -= self.expert_bias[m].mean()
+        else:
+            thr = np.median(load) if quantile else load.mean()
+            self.expert_bias += np.where(load > thr, -g, g)
+            self.expert_bias -= self.expert_bias.mean()
         self.last_load = None
 
     # ------------------------------------------------------------------ 推理 / 存档
     def _new_cache(self, batch: int = 1):
         c = self.cfg
-        return [[np.zeros((batch, c["max_seq"], self.dkv), dtype=self.dtype),
-                 np.zeros((batch, c["max_seq"], self.dr), dtype=self.dtype)]
-                for _ in range(c["n_layers"])]
+        bits = int(c["cache_bits"])
+        def mk(dim):
+            if bits == 4:
+                return (np.zeros((batch, c["max_seq"], (dim + 1) // 2), dtype=np.uint8),
+                        np.zeros((batch, c["max_seq"], 1), dtype=np.float32))
+            if bits:
+                return (np.zeros((batch, c["max_seq"], dim), dtype=np.int8),
+                        np.zeros((batch, c["max_seq"], 1), dtype=np.float32))
+            return np.zeros((batch, c["max_seq"], dim), dtype=self.dtype)
+        return [[mk(self.dkv), mk(self.dr)] for _ in range(c["n_layers"])]
 
     def generate(self, prompt_ids, *, max_new_tokens: int = 32, temperature: float = 0.0,
                  top_k: int = 1, seed: Optional[int] = None) -> dict:
@@ -545,6 +776,65 @@ class LatentMoELM:
             logits = self.forward(np.array([[nxt]]), cache=cache, start_pos=pos)
             pos += 1
         return {"ids": ids, "new_ids": out, "prompt_tokens": len(prompt_ids)}
+
+    def generate_speculative(self, prompt_ids, *, max_new_tokens: int = 32) -> dict:
+        """投机解码（DSpark / MTP-drafter 思想，clean-room 自研）。
+
+        主核一次前向验证全部 draft，接受最长匹配前缀并纠正首个分歧；
+        输出与贪心 generate 逐 token 完全一致（由 tests 校验）。
+        """
+        c, P = self.cfg, self.params
+        D = int(c["mtp_depth"])
+        if D <= 0:
+            return self.generate(prompt_ids, max_new_tokens=max_new_tokens)
+        ids = [int(i) for i in prompt_ids] or [0]
+        cache = self._new_cache(1)
+        logits = self.forward(np.array([ids]), cache=cache, start_pos=0)
+        pos = len(ids)
+        out: list = []
+        pending = int(np.argmax(logits[0, -1]))
+        stats = {"drafted": 0, "accepted": 0, "verify_forwards": 0}
+        while len(out) < max_new_tokens and pos < c["max_seq"]:
+            tape: list = []
+            lg0 = self.forward(np.array([[pending]]), cache=cache, start_pos=pos, tape=tape)
+            pos += 1
+            out.append(pending)
+            if len(out) >= max_new_tokens or pos >= c["max_seq"]:
+                break
+            h_prev = tape[-1]["x_final"][:, -1:, :]
+            tok = pending
+            drafts: list = []
+            for k in range(D):
+                pre = f"m{k}."
+                emb = P["wte"][tok][None, None, :]
+                concat = np.concatenate([h_prev, emb], axis=-1)
+                u = concat @ P[pre + "wproj"]
+                hn, _ = _rmsnorm(u, P[pre + "lnp"], c["eps"])
+                hl = self._layer_fwd(pre + "b.", hn, 1, 1, 0, None, None)
+                hlf, _ = _rmsnorm(hl, P["ln_f"], c["eps"])
+                tok = int(np.argmax((hlf @ P["wte"].T)[0, -1]))
+                drafts.append(tok)
+                h_prev = hl
+            stats["drafted"] += D
+            lv = self.forward(np.array([drafts]), cache=cache, start_pos=pos)
+            stats["verify_forwards"] += 1
+            greedy0 = int(np.argmax(lg0[0, -1]))
+            if greedy0 != drafts[0]:
+                take = [greedy0]
+            else:
+                a = 0
+                while a < D - 1 and int(np.argmax(lv[0, a])) == drafts[a + 1]:
+                    a += 1
+                corr = int(np.argmax(lv[0, a]))
+                take = drafts[:a + 1] + [corr]
+            take = take[:max_new_tokens - len(out)]
+            out.extend(take)
+            ids.extend(take)
+            stats["accepted"] += max(0, len(take) - 1)
+            pos = min(pos + max(0, len(take) - 1), c["max_seq"])
+            pending = take[-1]
+        return {"ids": ids, "new_ids": out, "prompt_tokens": len(prompt_ids),
+                "spec_stats": stats}
 
     def save(self, path, *, extra_meta=None) -> str:
         import json

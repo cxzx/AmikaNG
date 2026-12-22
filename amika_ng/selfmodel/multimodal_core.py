@@ -18,6 +18,7 @@ from typing import Dict, Optional, Tuple
 import numpy as np
 
 from . import nn
+from .mm_lite import ChunkProjectorAudio, PatchProjectorVision
 
 
 class VisionEncoder(nn.Module):
@@ -87,6 +88,8 @@ class MultimodalTransformerLM(nn.Module):
                  max_image_tokens: int = 64, max_audio_tokens: int = 64,
                  image_channels: int = 3, audio_channels: int = 1,
                  dropout: float = 0.0, tie_weights: bool = True,
+                 encoder_free: bool = False, patch_unshuffle: int = 2,
+                 audio_chunk: int = 640,
                  rng: Optional[np.random.Generator] = None) -> None:
         super().__init__()
         rng = rng or np.random.default_rng(0)
@@ -98,10 +101,20 @@ class MultimodalTransformerLM(nn.Module):
         self.image_channels, self.audio_channels = int(image_channels), int(audio_channels)
         self.dropout_rate = float(dropout)
         self.tie_weights = bool(tie_weights)
+        self.encoder_free = bool(encoder_free)
+        self.patch_unshuffle = int(patch_unshuffle)
+        self.audio_chunk = int(audio_chunk)
 
         self.token_emb = nn.Embedding(vocab_size, d_model, rng, std=0.02)
-        self.vision = VisionEncoder(image_channels, d_model, rng)
-        self.audio = AudioEncoder(audio_channels, d_model, rng)
+        if self.encoder_free:
+            self.vision = PatchProjectorVision(image_channels, d_model,
+                                               unshuffle=self.patch_unshuffle,
+                                               max_tokens=self.max_image_tokens, rng=rng)
+            self.audio = ChunkProjectorAudio(audio_channels, d_model,
+                                             chunk=self.audio_chunk, rng=rng)
+        else:
+            self.vision = VisionEncoder(image_channels, d_model, rng)
+            self.audio = AudioEncoder(audio_channels, d_model, rng)
         self.blocks = [nn.TransformerBlock(d_model, num_heads, ffn_dim, rng)
                        for _ in range(num_layers)]
         self.ln_f = nn.RMSNorm(d_model)
@@ -142,6 +155,8 @@ class MultimodalTransformerLM(nn.Module):
             "image_channels": self.image_channels,
             "audio_channels": self.audio_channels,
             "dropout": self.dropout_rate, "tie_weights": self.tie_weights,
+            "encoder_free": self.encoder_free, "patch_unshuffle": self.patch_unshuffle,
+            "audio_chunk": self.audio_chunk,
         }
 
     def num_parameters(self) -> int:

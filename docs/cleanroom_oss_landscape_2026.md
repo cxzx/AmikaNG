@@ -1,0 +1,78 @@
+# 2026 开源旗舰思想登记与部署借鉴（clean-room）
+
+> 约束：只学习公开论文/模型卡/博客中的**思想与概念**，**不复制、不引用、不依赖**任何第三方源码或权重。
+> 本文所有落地实现均为本仓库手写 NumPy（`amika_ng/selfmodel/`），并以有限差分梯度校验闭合。
+> 登记日期：2026-12-22。
+
+## 1. 阵营与最新最强版本（公开信息）
+
+| 阵营 | 最新版本 | 公开的关键思想 | 来源 |
+|---|---|---|---|
+| DeepSeek | V4 / V4.1-Flash | mHC 双随机残差混合；CSA2 跨层复用全局 KV+indexer；CED 编码-解码使 prefill 近减半；FP4 训练期 KV；DSpark 独立训练投机模块；Engram 条件记忆；模态专属负载均衡；3×3 pixel-unshuffle 视觉投影 | https://puiching-memory.github.io/TAAC_2026/papers/deepseek-v4/ ；http://www.shturl.cc/d3f8caf3278ee0827437602f50f52752 ；http://raw.githubusercontent.com/DotsIsDev/condiments/HEAD/research/DeepSeek_V41_Tech_Report.md |
+| Google | Gemma 4（E2B/E4B/12B/31B/26B-A4B） | 12B encoder-free：48×48 patch 单 matmul + 2D 坐标嵌入；音频 40ms chunk 直投；MTP drafter cross-attend 主 KV 免 prefill；int8 KV；p-RoPE(p=0.25)；局部组 KV sharing；视觉 token 档位 70/140/280/560/1120 | https://arxiv.org/html/2607.02770 ；https://aiwiki.ai/wiki/gemma ；https://yiwei-chen.github.io/paper-digest/summaries/en/2026-gemma4.html |
+| OpenAI | gpt-oss-120b / 20b（Apache-2.0） | MoE top-4 + **softmax-over-selected** 门控；SwiGLU 带 clamp；**交替 banded(128)/dense 注意力**；GQA 8 KV 头；**每头可学习 softmax 分母偏置（attention sink / off-by-one）**；YaRN 扩到 131k；**MXFP4（4.25 bit/param）只量化 MoE 权重**→120b 单 80GB、20b 16GB；harmony 响应格式 + o200k_harmony tokenizer；多运行时参考实现（PyTorch/Metal/vLLM/Ollama/llama.cpp/LM Studio） | http://www.shturl.cc/14ef75d32ec739a8ba430b17e82401de ；http://www.shturl.cc/8c79c344e152a903b1654d74dd2f5251 ；https://pypi.org/project/gpt-oss/ ；https://huggingface.co/blog/zh/welcome-openai-gpt-oss |
+| Moonshot | Kimi K3（2.8T/A104B，1M ctx，原生视觉） | KDA 线性注意力 + 周期 Gated MLA；**Attention Residuals（跨层选择性残差）**；Stable LatentMoE 896 专家激活 16；**Quantile Balancing**、SiTU-GLU；MXFP4 专家权重；EAGLE3 投机验证；专家并行完美均衡 + 持久 rollout/sandbox 的百万 token agentic RL | https://arxiv.org/html/2607.24653v1 ；https://www.amd.com/en/developer/resources/technical-articles/2026/kimi-k3-on-amd-instinct-gpus-with-tokenspeed.html |
+| Alibaba | Qwen3.8 / 3.8-Flash-Next（2.4T/A95B） | **GDN+Attention 3:1 混合**；**QSA micro-block 级轻量 indexer**（块级重要性→块级 top-k，独立于跨层共享）；1M ctx 下 prefill 7.6×/decode 4.9×；90% 前缀缓存命中时 8.6× prefill 吞吐 | https://qwen.ai/blog?id=qwen3.8-flash-next ；https://www.julien.org/blog/industry-perspectives/2026-10-04_eight-changes-to-transformer-attention-and-what-each-costs/ |
+| Z.AI | GLM-5.3 / 5.3-Flash | 5.2 基座上的后训练改进、常开推理；Flash 为 34 线性层+11 稀疏层（预算 2048）——**稀疏层不要误读为 full attn** | https://sungeuns.github.io/foundation-model-engineering/chapter-4/various-llm-architectures/ ；https://www.julien.org/blog/industry-perspectives/2026-10-04_eight-changes-to-transformer-attention-and-what-each-costs/ |
+| Mistral | Large 4（preview/API-only，1T/A52B 多模态 MoE） | 仅发布帖信息，权重与技术细节未公开 → **只登记不借鉴实现** | https://sungeuns.github.io/foundation-model-engineering/chapter-4/various-llm-architectures/ |
+| Microsoft | Phi-4 / Phi-4-mini | 端侧小模型路线（数据质量优先）；本文仅作选型参照 | 截图阵营清单 |
+| 视觉/生图 | Qwen-VL、Flux 3、Stable Diffusion | 多模态理解与开放权重生图路线；本工程多模态走 encoder-free 投影而非扩散 | 截图阵营清单 |
+| Meta | Llama 4 Scout/Maverick（Behemoth 教师未释放） | **early-fusion 原生多模态**（文本+图像同 backbone）；**iRoPE：交替有/无 RoPE 层**；MoE **top-1 dropless + 共享专家**、交替稠密 FFN 块；Scout 10M ctx（训练 256K）；**on-the-fly int4/int8** 单 H100；Maverick FP8；**MetaShuffling：按专家 ID 排序 token→GroupedGEMM，无 padding/无主机同步** | https://ai.meta.com/opensourceai/cn/ ；http://www.shturl.cc/20db2cbffb06f3a9d28952f9a1bf5b02 ；https://pytorch.org/blog/metashuffling-accelerating-llama-4-moe-inference/ ；https://sekunde.github.io/data/llama4.pdf |
+| Meta 部署栈 | llama-stack（2026 末更名 OGX）/ TorchTitan / TorchAO+ExecuTorch | **统一 API 层（Inference/RAG/Agents/Tools/Safety/Evals/Telemetry）+ 可插拔 provider + 预打包 distributions**，同一 API 跨 local/on-prem/cloud/mobile；OpenAI/Anthropic/GenAI 三兼容 HTTP 表面；**TorchTitan 自称 clean-room、5D 并行（FSDP/TP/PP/CP/EP）可组合、TitanRL 训练与 vLLM 生成同核且 batch-invariant 位级可复现**；TorchAO QAT/PTQ→ExecuTorch **静态内存规划**端侧量化内核 | https://ai.meta.com/opensourceai/cn/（理念/社区页，无技术细节）；https://pypi.org/project/llama-stack/0.5.2/ ；https://pyshine.com/llama-stack/ ；https://pytorch.org/blog/torchtitan-update-new-sota-models-performance-at-scale-titanrl/ ；https://arxiv.org/pdf/2507.16099 |
+| Anthropic | Claude Opus 5.6 / Sonnet 5.6（2026-12-21，闭源权重） | **不借鉴权重/架构源码**，只借鉴工程与治理思想：Agent SDK（permission modes / hooks / subagents / sessions 可恢复可 fork / skills 以文件版本化 / MCP）；**gather-context→act→verify** 循环；system card 式部署前七域评测报告；safeguard 触发时**路由到较早模型**；Constitution v2（CC0）：**多 agent 协作规则、AI 研发中立性（不得为保留自身特征而引导训练、不得偏袒自身副本/后继）** | https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6 ；https://primo.ai/wiki/Claude ；https://dataist.ai/news/anthropic-cuts-opus-5-6-pricing-and-launches-claude-3d-builds/ ；https://www.anthropic.com/claude-fable-5-2-mythos-5-2-system-card |
+
+OpenAI 组织侧（github.com/openai）可借鉴的**工程思想**（不取其源码）：
+- `gpt-oss`：参考推理 + Responses API serve + 多后端可插拔（vllm/transformers/metal）→ 映射本工程 gateway 的"后端可插拔 + 显存不足自动降级"。
+- `evals` / simple-evals 传统：**注册表式评测 + 样例级明细 + grader 组合**；注意 hosted Evals API 已关停（2026），开源 repo 仍 MIT 可用思想 → 映射 `experiments/eval_harness.py`。
+- `openai-agents-python` / trace grading 思想：**对整条 agent trace 评分**而非单回复 → 映射本工程 agent 工程红线（证据闭合、写操作对账）。
+- `harmony` / `tiktoken`：**渲染器与 tokenizer 分离、通道化消息格式** → 映射本工程多模态 token 通道标记（text/image/audio modality ids）。
+
+## 2. 已落地自研实现（本仓库，全部手写 NumPy + gradcheck）
+
+| 思想来源 | 自研落地点 | 配置开关 | 校验 |
+|---|---|---|---|
+| MLA 潜变量 KV + 解耦 RoPE（DeepSeek） | `latent_moe.py` LatentMoELM | 默认 | tests/test_latent_moe.py |
+| 细粒度 MoE + 共享专家 + 无辅助损失均衡 | 同上 | 默认 | 同上 |
+| 顺序 MTP | 同上 | mtp_depth | 同上 |
+| DSA lightning indexer + KL 辅助 | 同上 | index_topk | 同上 |
+| Gemma3 局部/全局 5:1 + 双基频 + QK-norm | 同上 | local_window/local_every | 同上 |
+| CSA2/Gemma4 跨层共享 KV | 组长层压缩、组员复用；梯度累加回组长 | kv_share_group | test_latent_moe_v2.py |
+| p-RoPE（Gemma4） | 全局层只旋转前 p 比例头维 | rope_partial | 同上 |
+| FP4-KV / int8 KV（V4/Gemma4） | 逐 token 对称量化，int4 两值打包一字节 | cache_bits=4/8 | 同上（内存比断言） |
+| DSpark / MTP-drafter 投机解码 | 主核一次验证最长匹配前缀，输出与贪心逐 token 一致 | generate_speculative | 同上（等价性断言） |
+| V4.1 模态专属负载均衡 | 每模态独立 expert_bias 与负载统计 | modality_balance | 同上 |
+| Gemma4/DeepSeek-ViT encoder-free 多模态 | `mm_lite.py`：pixel-unshuffle→档位池化→单线性投影→2D 坐标嵌入；音频 chunk 直投 | multimodal_core encoder_free=True | tests/test_mm_lite.py |
+| gpt-oss attention sink | 每头可学习 softmax 分母偏置（"可以不关注任何 token"） | attn_sink | tests/test_latent_moe_v3.py |
+| gpt-oss softmax-over-selected 门控 | top-k 内 softmax 门控（与 sigmoid 归一化可切换） | gate_mode="softmax_topk" | 同上 |
+| Kimi K3 Quantile Balancing | 偏置更新阈值用中位数替代均值 | balance_mode="quantile" | 同上 |
+| Qwen3.8 QSA micro-block indexer | 块级重要性→块级 top-k→展开 token 掩码；KL 目标块级聚合 | index_block | 同上 |
+| YaRN/NTK 长上下文外推 | 全局基频 NTK 式缩放 | rope_yarn | 同上 |
+| Meta Llama4 iRoPE | 部分全局层完全不用 RoPE（与有 RoPE 层交替） | nope_every | tests/test_latent_moe_v3.py |
+| Meta early-fusion 原生多模态 | 文本/图像/音频 token 同 backbone + modality ids（已有） | multimodal_core | tests/test_mm_lite.py |
+
+**未落地（登记为后续方向，诚实标注未实现）**：mHC 双随机残差混合、Attention Residuals 跨层选择性残差、GDN 线性注意力混合层、Engram 条件记忆、MXFP4 权重量化（当前仅 KV 量化）、harmony 式通道渲染器、SiTU-GLU。
+
+## 3. 部署方式借鉴（思想→本工程映射）
+
+| 公开做法 | 本工程映射 |
+|---|---|
+| gpt-oss：MXFP4 只量化 MoE 权重→单卡/16GB 可跑 | 本机 runtime：KV int4/int8 + 后续专家权重块量化；显存不足自动切 CPU/混合（gateway 已具备） |
+| gpt-oss：多运行时参考实现 + Responses API serve | gateway OpenAI/Ollama 兼容 + 后端可插拔；Kaggle/Colab/AutoDL 接力训练与本机推理分离 |
+| DeepInfer/DeepEP/3FS/FlashMLA/DeepJIT/DualPipe（DeepSeek 基础设施思想） | 接力训练：检查点分片上传/下载、专家并行→本工程"按层分片接力"、prefill/decode 分离→CED 思想登记 |
+| Kimi K3：持久 rollout/sandbox 的 agentic RL、EAGLE3 验证 | agent 工程：长任务状态持久化 + 投机式"草稿-验证"写操作对账（先对账再重试） |
+| Qwen3.8：90% 前缀缓存命中提升 prefill 吞吐 | 本机 gateway 会话级 KV 前缀复用（kv_share_group + cache 量化降低命中成本） |
+| Gemma4：独立发布 MTP drafter | 本工程 draft 与主核同 checkpoint 外挂（generate_speculative），可单独训练 MTP 头 |
+| Meta MetaShuffling：按专家排序 token→GroupedGEMM | 本工程 MoE 目前逐专家布尔掩码循环（CPU 生成 0.54× 的代价已登记）；后续向量化方向=排序分组连续切片，思想登记未实现 |
+| Meta on-the-fly int4/int8 单卡部署 | 本机 runtime KV int4/int8 已落地；专家权重块量化登记为后续 |
+| Claude safeguard 路由到较早模型 | gateway 显存/能力不足自动降级到 CPU/混合或较早 checkpoint（已有降级路径） |
+| Claude Agent SDK：hooks/permission modes/sessions fork/skills 文件化 | 本工程 agent 工程：写操作先对账再重试、工具白名单、会话可恢复；skills 以 SKILL.md 版本化（已有） |
+| Claude Constitution v2 多 agent 中立性 | 自进化/评测中立性门槛：不得为保留自身特征引导训练、不得偏袒自身副本；eval_harness 显式登记 eval_neutrality  gate |
+| Meta llama-stack/OGX 统一 API + provider 插件 + 三兼容 HTTP | gateway 已具备 OpenAI/Ollama 兼容 + 后端可插拔；登记方向：把 Evals/Safety/Telemetry 也做成统一 API 层（eval_harness 即 Evals 层雏形） |
+| Meta TorchTitan batch-invariant 位级可复现 | 评测体系同种子/同批顺序确定性复跑（配对统计的前提）；接力训练检查点位级一致校验登记为后续 |
+| Meta TorchAO→ExecuTorch 静态内存规划端侧部署 | 本机 runtime：KV 量化 + 后续专家权重块量化 + 静态缓存预分配（_new_cache 已按 max_seq 预分配） |
+
+## 4. 评测体系与 agent 工程红线（已落地）
+
+- `experiments/eval_harness.py`：样例级明细 + 同源汇总 + (seed,sample) 配对 bootstrap CI + 红线门槛（gradcheck / 禁外部 ML / 回归）+ 显式准出结论；未执行项标未执行。
+- 红线不被综合分抵消：任一红线失败 → release_ok=False，即使配对收益显著。
+- agent 工程：核心需求门、证据分级、ambiguous 写操作先对账再重试（与本工程 git push 重试策略一致）。
