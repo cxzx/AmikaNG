@@ -104,8 +104,8 @@ def cmd_triage():
         prompt = ("你是 AmikaNG 仓库的维护助手。请用中文简短回复这条 issue，"
                   "给出可能原因与下一步排查建议，不要承诺未验证的修复。issue 标题：%s 正文：%s"
                   % (i["title"], (i.get("body") or "")[:1500]))
-        p = subprocess.run([PY, "-m", "amika_ng", "selfmodel", "chat", "--raw", "--greedy",
-                            "--max-tokens", "120", prompt], cwd=str(RUN),
+        p = subprocess.run([PY, "-m", "amika_ng", "selfmodel", "chat", prompt,
+                            "--raw", "--greedy", "--max-tokens", "120"], cwd=str(RUN),
                            capture_output=True, text=True, timeout=240)
         draft = (p.stdout or "").strip()[-800:] or "已收到，维护者会尽快复现与跟进。"
         j = req("POST", API + "/issues/%d/comments" % i["number"], {"body": BOT + draft})

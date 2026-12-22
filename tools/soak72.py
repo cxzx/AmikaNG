@@ -82,7 +82,7 @@ def main():
         rec["self_status"] = {"rc": st["rc"], "val_loss": bk.get("val_loss"),
                               "steps": bk.get("steps"), "params": bk.get("params"),
                               "errors": (bk.get("stats") or {}).get("errors")}
-        tr = run(["selfmodel", "supertrain", "--json"], timeout=1800)
+        tr = run(["selfmodel", "supertrain", "--json"], timeout=3600)
         rec["supertrain"] = {"rc": tr["rc"], "secs": tr["secs"], "err": tr["err"][-500:]}
         tj = jload(tr["out"])
         val = ((tj.get("best") or {}).get("val_loss")) or tj.get("new_val") or tj.get("val_loss")
@@ -93,7 +93,7 @@ def main():
             crash_streak += 1
         else:
             crash_streak = 0
-        ch = run(["selfmodel", "chat", "--raw", "--greedy", "--max-tokens", "24", "你好，报一下你的状态"], timeout=180)
+        ch = run(["selfmodel", "chat", "你好，报一下你的状态", "--raw", "--greedy", "--max-tokens", "24"], timeout=180)
         rec["chat"] = {"rc": ch["rc"], "reply": (ch["out"] or "").strip()[-200:]}
         mm = run(["memory", "add", "soak72 心跳 round=%d" % rnd], timeout=120)
         mq = run(["memory", "search", "soak72 心跳"], timeout=120)
