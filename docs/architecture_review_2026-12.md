@@ -134,8 +134,15 @@ graph TD
   - `export_training_jsonl(corpus, out)`：读本地论文语料 JSONL → 去重写出训练问答 JSONL（默认 `data/supermodel/paper_corpus/paper_pairs.jsonl`）；
   - `training_data.collect_text_pairs(..., include_papers=True)` 自动并入 `paper_pairs.jsonl`（文件不存在时为空，不影响既有语料）；`text_data_summary` 新增 `paper_pairs / paper_file`；
   - CLI：`amika portal 深度学习 --pages 3 --corpus data/paper_corpus.jsonl --qa-out <论文问答.jsonl>` 一步完成"检索→语料→训练问答"；`amika portal --export-qa [--corpus 文件]` 可把已有语料整体转问答；
-  - 测试：`tests/test_portal_training_bridge.py` 3 例 + `tests/test_selfmodel_training_data.py` 6 passed（既有语料汇总不受影响）。
+  - 测试：`tests/test_portal_training_bridge.py` 4 例 + `tests/test_selfmodel_training_data.py` 6 passed（既有语料汇总不受影响）。
   - 诚实边界：论文元数据只能支撑"文献事实/推荐"类问答，不等于学会论文正文知识；正文级训练需先取得原文全文（受门户签名/CNKI 风控限制，未做）。
+- **第四轮：论文问答真正接入训练主入口（`train_from_config`）**：
+  - 发现衔接断点：`train_from_config` 自己拼 `种子 + 扩展 + 真实对话 + 额外传入`，并未读 `paper_pairs.jsonl`；
+  - 修复：抽出 `train.collect_train_pairs(paths, conversations=, extra_pairs=, use_extended=)`，在末尾并入
+    `<store>/paper_corpus/paper_pairs.jsonl`（文件不存在则为空，不影响既有训练；损坏行由加载器跳过），
+    `train_from_config` 改用该函数；训练日志与 meta/summary 新增 `paper_pairs` 计数；
+  - 测试：`tests/test_portal_training_bridge.py` 增至 4 例（含"空库不退化"与"train_from_config 必须调用 collect_train_pairs"源码回归断言），19 passed。
+  - 后果：`amika portal … --export-qa` 产出的论文问答无需任何手工搬移，下一次自研训练自动消化。
 - 后果：+ 检索/语料能力可编程、可缓存、可兜底、可离线复现；− 仍受第三方站点可用性影响（已用缓存+OpenAlex 缓解），
   上游改版时 `parse_grid` 需同步更新（已有 fixture 测试锁住结构）。
 

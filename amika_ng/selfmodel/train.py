@@ -194,6 +194,34 @@ def _load_any(path):
     return SelfLM.load(path)
 
 
+def collect_train_pairs(paths: dict, *, conversations=None, extra_pairs=None, use_extended: bool = True):
+    """训练语料汇总：种子 + 扩展 + 真实对话 + 论文问答（<store>/paper_corpus/paper_pairs.jsonl）+ 额外传入。
+
+    论文问答由 `amika portal --export-qa`（或 `--qa-out`）产出；文件不存在时为空，不影响既有训练。
+    返回 (pairs, n_conv, n_paper, n_ext)。
+    """
+    ext_pairs = corpus_ext_mod.extended_pairs() if use_extended else []
+    seed_pairs = list(corpus_mod.SEED_DIALOGUES) + list(ext_pairs)
+    try:
+        conv_pairs = corpus_mod.load_conversations(paths["conversations"]) if paths["conversations"].exists() else []
+    except Exception:
+        conv_pairs = []
+    paper_pairs: list[tuple[str, str]] = []
+    store_dir = paths.get("dir")
+    if store_dir is not None:
+        paper_path = Path(store_dir) / "paper_corpus" / "paper_pairs.jsonl"
+        if paper_path.exists():
+            from .training_data import load_text_jsonl_pairs
+            paper_pairs = load_text_jsonl_pairs(paper_path)
+    extra_all: list[tuple[str, str]] = []
+    if conversations:
+        extra_all += [(str(u), str(a)) for u, a in conversations if u and a]
+    if extra_pairs:
+        extra_all += [(str(u), str(a)) for u, a in extra_pairs if u and a]
+    pairs = seed_pairs + conv_pairs + paper_pairs + extra_all
+    return pairs, len(conv_pairs), len(paper_pairs), len(ext_pairs)
+
+
 def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: Optional[float] = None,
                       batch: Optional[int] = None, conversations: Optional[list] = None,
                       store_dir=None, fresh: bool = False, seed: Optional[int] = None,
@@ -227,18 +255,11 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
     B = int(batch if batch is not None else tr["batch"])
     rng = np.random.default_rng(int(seed if seed is not None else tr["seed"]))
 
-    # 1) 语料：种子语料 + 0.22.0 扩展多语言/多模态/领域语料 + 已收集的真实对话 + 额外传入
+    # 1) 语料：种子语料 + 0.22.0 扩展多语言/多模态/领域语料 + 已收集的真实对话 + 论文问答 + 额外传入
     use_extended = bool(tr.get("use_extended_corpus", True))
-    ext_pairs = corpus_ext_mod.extended_pairs() if use_extended else []
-    seed_pairs = list(corpus_mod.SEED_DIALOGUES) + list(ext_pairs)
-    conv_pairs = corpus_mod.load_conversations(paths["conversations"]) if paths["conversations"].exists() else []
-    extra_all: list[tuple[str, str]] = []
-    if conversations:
-        extra_all += [(str(u), str(a)) for u, a in conversations if u and a]
-    if extra_pairs:
-        extra_all += [(str(u), str(a)) for u, a in extra_pairs if u and a]
-    pairs = seed_pairs + conv_pairs + extra_all
-    n_conv = len(conv_pairs)
+    pairs, n_conv, n_paper, n_ext = collect_train_pairs(paths, conversations=conversations, extra_pairs=extra_pairs,
+                                                        use_extended=use_extended)
+    ext_pairs = [None] * n_ext  # 仅用于日志/元数据里的计数（保持既有字段名）
 
     # 2) 分词器：续训且已有分词器时直接复用；全新训练则在当前语料上学习 BPE 合并
     all_pairs = pairs
@@ -287,7 +308,7 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
     prev = dict(model.meta or {})
     t0 = time.time()
     opt = AdamW(model.params, lr=lr0)
-    log(f"[selfmodel] 开始训练: 参数={model.n_params} 词表={tok.vocab_size} 对话={len(pairs)}（扩展语料 {len(ext_pairs)}，真实收集 {n_conv}） "
+    log(f"[selfmodel] 开始训练: 参数={model.n_params} 词表={tok.vocab_size} 对话={len(pairs)}（扩展语料 {len(ext_pairs)}，真实收集 {n_conv}，论文问答 {n_paper}） "
         f"训练样本={len(train_pairs)} 验证样本={len(val_pairs)} steps={total_steps} batch={B} lr={lr0} 多模态={use_extended}")
     if base_val is not None:
         log(f"[selfmodel] 续训前验证损失: {base_val:.4f}")
@@ -367,6 +388,7 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
         "val_loss": val_loss,
         "corpus_pairs": len(pairs),
         "collected_pairs": n_conv,
+        "paper_pairs": n_paper,
         "extended_pairs": len(ext_pairs),
         "multimodal": use_extended,
         "modalities": ["text", "image_condition"] if use_extended else ["text"],
@@ -384,6 +406,7 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
         "steps_total": total_steps_done, "train_loss": train_loss, "val_loss": val_loss,
         "val_loss_before": base_val, "pairs": len(pairs), "train_pairs": len(train_pairs), "val_pairs": len(val_pairs),
         "collected_pairs": n_conv,
+        "paper_pairs": n_paper,
         "extended_pairs": len(ext_pairs), "multimodal": use_extended,
         "modalities": ["text", "image_condition"] if use_extended else ["text"],
         "corpus_stats": corpus_ext_mod.corpus_stats() if use_extended else {},

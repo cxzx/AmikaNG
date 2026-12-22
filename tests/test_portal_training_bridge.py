@@ -79,6 +79,29 @@ class PortalTrainingBridgeTests(unittest.TestCase):
         self.assertEqual(summ["paper_pairs"], 4)
         self.assertIn("paper_file", summ)
 
+    def test_train_pairs_include_paper_qa(self):
+        from amika_ng.selfmodel import train as tr
+        import inspect
+        store = Path(self.td.name) / "store2"
+        corpus = Path(self.td.name) / "papers2.jsonl"
+        corpus.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in RECS), encoding="utf-8")
+        ap.export_training_jsonl(corpus, store / "paper_corpus" / "paper_pairs.jsonl")
+        paths = {"dir": store, "conversations": store / "conversations.jsonl"}
+        pairs, n_conv, n_paper, n_ext = tr.collect_train_pairs(paths, use_extended=False)
+        self.assertEqual(n_paper, 4)
+        self.assertEqual(n_conv, 0)
+        paper_qs = [u for u, _ in pairs if "论文《" in u or "相关的论文有哪些" in u]
+        self.assertEqual(len(paper_qs), 4)
+        self.assertTrue(any("医学图像分割综述" in u for u, _ in pairs))
+        # 空库时不影响：论文问答为 0、仍有种子语料
+        empty = Path(self.td.name) / "empty"
+        pairs2, _, n_paper2, _ = tr.collect_train_pairs({"dir": empty, "conversations": empty / "c.jsonl"},
+                                                        use_extended=False)
+        self.assertEqual(n_paper2, 0)
+        self.assertGreater(len(pairs2), 0)
+        # train_from_config 必须走 collect_train_pairs，保证论文问答真的进训练主入口
+        self.assertIn("collect_train_pairs(", inspect.getsource(tr.train_from_config))
+
     def test_export_accepts_portal_records_with_source_field(self):
         corpus = Path(self.td.name) / "p2.jsonl"
         corpus.write_text(json.dumps({"title": "T1", "authors": ["A"], "source": "某期刊", "date": "2025",
