@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dev deps
+        run: pip install -r requirements-dev.txt
+      - name: Compile check
+        run: python -m compileall -q amika_ng tools
+      - name: Architecture gate (main-core file count)
+        run: python -m pytest tests/test_architecture_audit.py -q
+      - name: Self-model regression
+        run: python -m pytest tests/test_selfmodel_011.py -q

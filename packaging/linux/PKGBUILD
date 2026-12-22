@@ -1,0 +1,33 @@
+# Arch Linux / Manjaro / EndeavourOS / Garuda / CachyOS 打包脚本（纯 Python，arch=any，x86_64/ARM 通用）
+# 构建步骤：
+#   1) 先运行 packaging/linux/build_tarball.sh 生成 dist/AmikaNG-0.21.0-universal.tar.gz
+#   2) 把本文件和该 tar.gz 放进同一个空目录
+#   3) 执行 makepkg -si
+pkgname=amika-ng
+pkgver=0.21.0
+pkgrel=1
+pkgdesc="AmikaNG 本地优先 AI 桌面助手（跨平台纯 Python：对话/办公生成/商业顾问/本机软件/DSH技能镜像）"
+arch=('any')
+url="https://github.com/AmikaNG/AmikaNG"
+license=('custom')
+depends=('python')
+optdepends=('tk: 图形窗口模式（amika-ng ui）' 'xdg-utils: 打开文件与链接')
+options=('!strip')
+source=("AmikaNG-${pkgver}-universal.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  local appdir="${pkgdir}/opt/amika-ng"
+  install -d "${appdir}" "${pkgdir}/usr/bin" "${pkgdir}/usr/share/applications" \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps"
+  cp -a "${srcdir}/AmikaNG-${pkgver}/amika_ng" "${appdir}/"
+  cp -a "${srcdir}/AmikaNG-${pkgver}/packaging" "${appdir}/"
+  [ -f "${srcdir}/AmikaNG-${pkgver}/README.md" ] && install -m644 "${srcdir}/AmikaNG-${pkgver}/README.md" "${appdir}/"
+  [ -f "${srcdir}/AmikaNG-${pkgver}/config.example.json" ] && install -m644 "${srcdir}/AmikaNG-${pkgver}/config.example.json" "${appdir}/"
+  find "${appdir}" -name '__pycache__' -type d -prune -exec rm -rf {} +
+  install -m755 "${srcdir}/AmikaNG-${pkgver}/packaging/linux/amika-ng-wrapper" "${pkgdir}/usr/bin/amika-ng"
+  printf '#!/bin/sh\nexec amika-ng ui "$@"\n' > "${pkgdir}/usr/bin/amika-ng-gui"
+  chmod 755 "${pkgdir}/usr/bin/amika-ng-gui"
+  sed 's|@BIN@|/usr/bin/amika-ng|g' "${srcdir}/AmikaNG-${pkgver}/packaging/linux/amika-ng.desktop" > "${pkgdir}/usr/share/applications/amika-ng.desktop"
+  install -m644 "${srcdir}/AmikaNG-${pkgver}/packaging/linux/amika-ng.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/amika-ng.svg"
+}

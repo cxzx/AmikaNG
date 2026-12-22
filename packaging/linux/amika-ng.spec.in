@@ -1,0 +1,51 @@
+Name:           amika-ng
+Version:        @VERSION@
+Release:        1%{?dist}
+Summary:        AmikaNG local-first AI desktop assistant
+License:        Proprietary
+BuildArch:      noarch
+Source0:        %{name}-%{version}.tar.gz
+Requires:       python3 >= 3.9
+Recommends:     python3-tkinter
+Recommends:     xdg-utils
+Suggests:       libreoffice, ffmpeg, git
+
+%description
+AmikaNG is a pure-Python local-first AI desktop assistant with built-in office
+document generation (DOCX/XLSX/PPTX/PDF/SVG), business consulting tools, DSH
+skill hub mirror, local app discovery/launch/install and disk-aware storage.
+Runs on Fedora / RHEL / CentOS / Rocky / Alma / openSUSE and all Python 3.9+
+systems.
+
+%prep
+%setup -q
+
+%build
+# pure Python, nothing to compile
+
+%install
+mkdir -p %{buildroot}/opt/amika-ng %{buildroot}/usr/bin %{buildroot}/usr/share/applications %{buildroot}/usr/share/icons/hicolor/scalable/apps
+cp -a amika_ng packaging %{buildroot}/opt/amika-ng/
+[ -f README.md ] && cp README.md %{buildroot}/opt/amika-ng/
+[ -f config.example.json ] && cp config.example.json %{buildroot}/opt/amika-ng/
+find %{buildroot}/opt/amika-ng -name '__pycache__' -type d -prune -exec rm -rf {} +
+install -m 755 packaging/linux/amika-ng-wrapper %{buildroot}/usr/bin/amika-ng
+printf '#!/bin/sh\nexec amika-ng ui "$@"\n' > %{buildroot}/usr/bin/amika-ng-gui
+chmod 755 %{buildroot}/usr/bin/amika-ng-gui
+sed 's|@BIN@|/usr/bin/amika-ng|g' packaging/linux/amika-ng.desktop > %{buildroot}/usr/share/applications/amika-ng.desktop
+install -m 644 packaging/linux/amika-ng.svg %{buildroot}/usr/share/icons/hicolor/scalable/apps/amika-ng.svg
+
+%post
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database /usr/share/applications >/dev/null 2>&1 || :
+echo "AmikaNG 已安装：终端运行 amika-ng ui --console ，图形运行 amika-ng ui 。"
+
+%files
+/opt/amika-ng
+/usr/bin/amika-ng
+/usr/bin/amika-ng-gui
+/usr/share/applications/amika-ng.desktop
+/usr/share/icons/hicolor/scalable/apps/amika-ng.svg
+
+%changelog
+* Sat Dec 20 2026 AmikaNG <amika-ng@localhost> - @VERSION@-1
+- Cross-platform release: all Linux distros, macOS (Intel/Apple Silicon), Android Termux, ARM, Windows 11 Store (MSIX)

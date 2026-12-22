@@ -1,0 +1,20 @@
+{
+  "model": "amika_lm.bin",
+  "tokenizer": "amika_tok.bin",
+  "config": {
+    "vocab_size": 860,
+    "d_model": 96,
+    "n_layers": 2,
+    "n_heads": 4,
+    "d_ff": 240,
+    "max_seq": 160,
+    "rope_base": 10000.0,
+    "eps": 1e-05
+  },
+  "merges": 600,
+  "model_bytes": 995752,
+  "tokenizer_bytes": 2412,
+  "model_sha256": "938a5c58bd298a6bfbbfcb477ecde0cfa343ba5fdc870db77326126b1ba93f84",
+  "tokenizer_sha256": "c83f8f3b0f25c8280a534895cdc523402fa4dfd642a59bb6f3f068992928e34e",
+  "format": "AMKLM01/AMKTOK1 little-endian float32/uint16"
+}

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "policy": "program_dir_first_no_mixed_reload",
+  "description": "AmikaNG 运行时依赖统一清单：所有包只安装/释放到程序目录 runtime/pydeps，由 amika_ng.runtime_deps 挂载并由程序统一 import。",
+  "packages": [
+    {"name": "numpy", "module": "numpy", "spec": "numpy>=1.26", "platform": "all", "required": true},
+    {"name": "onnxruntime-directml", "module": "onnxruntime", "spec": "onnxruntime-directml>=1.20", "platform": "win32", "required": true},
+    {"name": "onnxruntime", "module": "onnxruntime", "spec": "onnxruntime>=1.20", "platform": "non-win32", "required": true},
+    {"name": "sounddevice", "module": "sounddevice", "spec": "sounddevice>=0.5", "platform": "all", "required": true},
+    {"name": "soundcard", "module": "soundcard", "spec": "soundcard>=0.4", "platform": "all", "required": true},
+    {"name": "python-docx", "module": "docx", "spec": "python-docx>=1.1", "platform": "all", "required": true},
+    {"name": "lxml", "module": "lxml", "spec": "lxml>=5.0", "platform": "all", "required": true},
+    {"name": "pypdf", "module": "pypdf", "spec": "pypdf>=3.0", "platform": "all", "required": true},
+    {"name": "opencv-python-headless", "module": "cv2", "spec": "opencv-python-headless>=4.8", "platform": "all", "required": true},
+    {"name": "reportlab", "module": "reportlab", "spec": "reportlab>=4.0", "platform": "all", "required": true},
+    {"name": "python-pptx", "module": "pptx", "spec": "python-pptx>=1.0", "platform": "all", "required": true},
+    {"name": "openpyxl", "module": "openpyxl", "spec": "openpyxl>=3.1", "platform": "all", "required": true},
+    {"name": "pillow", "module": "PIL", "spec": "pillow>=10.0", "platform": "all", "required": true},
+    {"name": "psutil", "module": "psutil", "spec": "psutil>=5.9", "platform": "all", "required": true},
+    {"name": "cffi", "module": "cffi", "spec": "cffi>=1.16", "platform": "all", "required": true},
+    {"name": "typing-extensions", "module": "typing_extensions", "spec": "typing-extensions>=4.5", "platform": "all", "required": true}
+  ]
+}

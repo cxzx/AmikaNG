@@ -1,0 +1,604 @@
+{
+  "summary": {
+    "name": "AmikaNG 离线同传校准集 v1（中/英/俄 · 清晰合成语音）",
+    "manifest": "samples\\calibration.json",
+    "mode": "high_precision",
+    "target": 0.98,
+    "cases": 6,
+    "asr_accuracy": 0.9672,
+    "translation_fidelity": 0.9337,
+    "score": 0.9505,
+    "min_case_score": 0.75,
+    "worst_asr_case": "en-hotwords",
+    "worst_translation_case": "zh-hotwords",
+    "uncertain_segments": 3,
+    "passed": false,
+    "gap_to_target": 0.0295
+  },
+  "results": [
+    {
+      "id": "en-budget",
+      "audio": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\samples\\demo_en.wav",
+      "lang": "en",
+      "target_lang": "zh-CN",
+      "reference": "Good morning everyone. Today we will review the budget. The total amount is $1,200, and the deadline is December 20, 2026. Please finish the report before Friday. Thank you.",
+      "mode": "high_precision",
+      "errors": [],
+      "detected_language": "en",
+      "hypothesis": "Good morning everyone. Today we will review the budget. The total amount is $1,200, and the deadline is December 20, 2026. Please finish the report before Friday. Thank you.",
+      "asr_model": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\runtime\\asr\\models\\ggml-large-v3-turbo-q5_0.bin",
+      "asr": {
+        "metric": "WER",
+        "distance": 0,
+        "ref_len": 30,
+        "hyp_len": 30,
+        "rate": 0.0,
+        "accuracy": 1.0
+      },
+      "translation_fidelity": 1.0,
+      "translation_details": [
+        {
+          "sentence": "Good morning everyone.",
+          "checks": [],
+          "hits": 0,
+          "total": 0,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "Today we will review the budget.",
+          "checks": [
+            {
+              "kind": "glossary",
+              "token": "budget=>预算",
+              "ok": true
+            }
+          ],
+          "hits": 1,
+          "total": 1,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "The total amount is $1,200, and the deadline is December 20, 2026.",
+          "checks": [
+            {
+              "kind": "protected",
+              "token": "$1,200",
+              "ok": true
+            },
+            {
+              "kind": "protected",
+              "token": "December 20, 2026",
+              "ok": true
+            }
+          ],
+          "hits": 2,
+          "total": 2,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "Please finish the report before Friday.",
+          "checks": [],
+          "hits": 0,
+          "total": 0,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "Thank you.",
+          "checks": [],
+          "hits": 0,
+          "total": 0,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "（整条用例译文）",
+          "checks": [
+            {
+              "kind": "must_keep",
+              "token": "预算",
+              "ok": true
+            }
+          ],
+          "hits": 1,
+          "total": 1,
+          "fidelity": 1.0
+        }
+      ],
+      "translations": [
+        {
+          "sentence": "Good morning everyone.",
+          "translation": "早上好，大家好。",
+          "confidence": 1.0,
+          "uncertain": false
+        },
+        {
+          "sentence": "Today we will review the budget.",
+          "translation": "今天我们将会回顾预算.",
+          "confidence": 1.0,
+          "uncertain": false
+        },
+        {
+          "sentence": "The total amount is $1,200, and the deadline is December 20, 2026.",
+          "translation": "总金额为$1,200, 期限为December 20, 2026。",
+          "confidence": 1.0,
+          "uncertain": false
+        },
+        {
+          "sentence": "Please finish the report before Friday.",
+          "translation": "请在周五之前完成报告。",
+          "confidence": 1.0,
+          "uncertain": false
+        },
+        {
+          "sentence": "Thank you.",
+          "translation": "谢谢。",
+          "confidence": 1.0,
+          "uncertain": false
+        }
+      ],
+      "score": 1.0
+    },
+    {
+      "id": "zh-progress",
+      "audio": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\samples\\demo_zh.wav",
+      "lang": "zh",
+      "target_lang": "en-US",
+      "reference": "大家好，今天我们来讨论项目进度。总金额是1200元，截止日期是2026年12月20日。请在周五之前完成报告。",
+      "mode": "high_precision",
+      "errors": [],
+      "detected_language": "zh",
+      "hypothesis": "大家好,今天我们来讨论项目进度。 总金额是1200元,截止日期是2026年12月20日。 请在周五之前完成报告。",
+      "asr_model": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\runtime\\asr\\models\\ggml-large-v3-turbo-q5_0.bin",
+      "asr": {
+        "metric": "CER",
+        "distance": 0,
+        "ref_len": 49,
+        "hyp_len": 49,
+        "rate": 0.0,
+        "accuracy": 1.0
+      },
+      "translation_fidelity": 1.0,
+      "translation_details": [
+        {
+          "sentence": "大家好，今天我们来讨论项目进度。",
+          "checks": [
+            {
+              "kind": "glossary",
+              "token": "项目进度=>project progress",
+              "ok": true
+            }
+          ],
+          "hits": 1,
+          "total": 1,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "总金额是1200元，截止日期是2026年12月20日。",
+          "checks": [
+            {
+              "kind": "protected",
+              "token": "1200元",
+              "ok": true
+            },
+            {
+              "kind": "protected",
+              "token": "2026年12月20日",
+              "ok": true
+            }
+          ],
+          "hits": 2,
+          "total": 2,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "请在周五之前完成报告。",
+          "checks": [],
+          "hits": 0,
+          "total": 0,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "（整条用例译文）",
+          "checks": [
+            {
+              "kind": "must_keep",
+              "token": "project progress",
+              "ok": true
+            }
+          ],
+          "hits": 1,
+          "total": 1,
+          "fidelity": 1.0
+        }
+      ],
+      "translations": [
+        {
+          "sentence": "大家好，今天我们来讨论项目进度。",
+          "translation": "Hello everyone, today we're discussing project progress.",
+          "confidence": 1.0,
+          "uncertain": false
+        },
+        {
+          "sentence": "总金额是1200元，截止日期是2026年12月20日。",
+          "translation": "Total amount is 1200元, deadline is 2026年12月20日.",
+          "confidence": 1.0,
+          "uncertain": false
+        },
+        {
+          "sentence": "请在周五之前完成报告。",
+          "translation": "Please complete the report before Friday.",
+          "confidence": 1.0,
+          "uncertain": false
+        }
+      ],
+      "score": 1.0
+    },
+    {
+      "id": "ru-visa",
+      "audio": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\samples\\demo_ru.wav",
+      "lang": "ru",
+      "target_lang": "zh-CN",
+      "reference": "Доброе утро. Сегодня мы обсудим проект. Нужно продлить ВНЖ до 20 декабря 2026 года. Пожалуйста, подготовьте документы.",
+      "mode": "high_precision",
+      "errors": [],
+      "detected_language": "ru",
+      "hypothesis": "Доброе утро. Сегодня мы обсудим проект. Нужно продлить ВНЖ до 20 декабря 2026 года. Пожалуйста, подготовьте документы.",
+      "asr_model": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\runtime\\asr\\models\\ggml-large-v3-turbo-q5_0.bin",
+      "asr": {
+        "metric": "WER",
+        "distance": 0,
+        "ref_len": 17,
+        "hyp_len": 17,
+        "rate": 0.0,
+        "accuracy": 1.0
+      },
+      "translation_fidelity": 1.0,
+      "translation_details": [
+        {
+          "sentence": "Доброе утро.",
+          "checks": [],
+          "hits": 0,
+          "total": 0,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "Сегодня мы обсудим проект.",
+          "checks": [],
+          "hits": 0,
+          "total": 0,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "Нужно продлить ВНЖ до 20 декабря 2026 года.",
+          "checks": [
+            {
+              "kind": "protected",
+              "token": "20 декабря 2026 года",
+              "ok": true
+            },
+            {
+              "kind": "glossary",
+              "token": "ВНЖ=>居留许可",
+              "ok": true
+            }
+          ],
+          "hits": 2,
+          "total": 2,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "Пожалуйста, подготовьте документы.",
+          "checks": [
+            {
+              "kind": "glossary",
+              "token": "документы=>文件",
+              "ok": true
+            }
+          ],
+          "hits": 1,
+          "total": 1,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "（整条用例译文）",
+          "checks": [
+            {
+              "kind": "must_keep",
+              "token": "居留许可",
+              "ok": true
+            },
+            {
+              "kind": "must_keep",
+              "token": "文件",
+              "ok": true
+            }
+          ],
+          "hits": 2,
+          "total": 2,
+          "fidelity": 1.0
+        }
+      ],
+      "translations": [
+        {
+          "sentence": "Доброе утро.",
+          "translation": "早上好。",
+          "confidence": 1.0,
+          "uncertain": false
+        },
+        {
+          "sentence": "Сегодня мы обсудим проект.",
+          "translation": "今天我们将讨论项目。",
+          "confidence": 1.0,
+          "uncertain": false
+        },
+        {
+          "sentence": "Нужно продлить ВНЖ до 20 декабря 2026 года.",
+          "translation": "需要延长居留许可到20 декабря 2026 года。",
+          "confidence": 1.0,
+          "uncertain": false
+        },
+        {
+          "sentence": "Пожалуйста, подготовьте документы.",
+          "translation": "请准备好文件.",
+          "confidence": 1.0,
+          "uncertain": false
+        }
+      ],
+      "score": 1.0
+    },
+    {
+      "id": "zh-hotwords",
+      "audio": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\samples\\calib\\hot_zh.wav",
+      "lang": "zh",
+      "target_lang": "en-US",
+      "reference": "张伟负责阿米卡项目，请在星期五之前提交预算报告。会议地点是第三会议室。",
+      "mode": "high_precision",
+      "errors": [],
+      "detected_language": "zh",
+      "hypothesis": "张伟负责阿米卡项目,请在星期五之前提交预算报告。 会议地点是第三会议室。",
+      "asr_model": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\runtime\\asr\\models\\ggml-large-v3-turbo-q5_0.bin",
+      "asr": {
+        "metric": "CER",
+        "distance": 0,
+        "ref_len": 32,
+        "hyp_len": 32,
+        "rate": 0.0,
+        "accuracy": 1.0
+      },
+      "translation_fidelity": 0.5,
+      "translation_details": [
+        {
+          "sentence": "张伟负责阿米卡项目，请在星期五之前提交预算报告。",
+          "checks": [
+            {
+              "kind": "glossary",
+              "token": "阿米卡=>Amika",
+              "ok": true
+            },
+            {
+              "kind": "glossary",
+              "token": "张伟=>Zhang Wei",
+              "ok": false
+            }
+          ],
+          "hits": 1,
+          "total": 2,
+          "fidelity": 0.5
+        },
+        {
+          "sentence": "会议地点是第三会议室。",
+          "checks": [],
+          "hits": 0,
+          "total": 0,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "（整条用例译文）",
+          "checks": [
+            {
+              "kind": "must_keep",
+              "token": "Amika",
+              "ok": true
+            },
+            {
+              "kind": "must_keep",
+              "token": "Zhang Wei",
+              "ok": false
+            }
+          ],
+          "hits": 1,
+          "total": 2,
+          "fidelity": 0.5
+        }
+      ],
+      "translations": [
+        {
+          "sentence": "张伟负责阿米卡项目，请在星期五之前提交预算报告。",
+          "translation": "[Amika] is responsible for the project. The budget report must be submitted before Friday.",
+          "confidence": 0.76,
+          "uncertain": true
+        },
+        {
+          "sentence": "会议地点是第三会议室。",
+          "translation": "The meeting is held in the third conference room.",
+          "confidence": 1.0,
+          "uncertain": false
+        }
+      ],
+      "score": 0.75
+    },
+    {
+      "id": "en-hotwords",
+      "audio": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\samples\\calib\\hot_en.wav",
+      "lang": "en",
+      "target_lang": "zh-CN",
+      "reference": "Alice will present the Amika project in Meeting Room Three on Friday. Please bring the budget report.",
+      "mode": "high_precision",
+      "errors": [],
+      "detected_language": "en",
+      "hypothesis": "Alice will present the Amica project in Meeting Room 3 on Friday. Please bring the budget report.",
+      "asr_model": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\runtime\\asr\\models\\ggml-large-v3-turbo-q5_0.bin",
+      "asr": {
+        "metric": "WER",
+        "distance": 2,
+        "ref_len": 17,
+        "hyp_len": 17,
+        "rate": 0.1176,
+        "accuracy": 0.8824
+      },
+      "translation_fidelity": 0.8,
+      "translation_details": [
+        {
+          "sentence": "Alice will present the Amika project in Meeting Room Three on Friday.",
+          "checks": [
+            {
+              "kind": "glossary",
+              "token": "Amika=>阿米卡",
+              "ok": true
+            },
+            {
+              "kind": "glossary",
+              "token": "Alice=>爱丽丝",
+              "ok": false
+            }
+          ],
+          "hits": 1,
+          "total": 2,
+          "fidelity": 0.5
+        },
+        {
+          "sentence": "Please bring the budget report.",
+          "checks": [
+            {
+              "kind": "glossary",
+              "token": "budget=>预算",
+              "ok": true
+            }
+          ],
+          "hits": 1,
+          "total": 1,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "（整条用例译文）",
+          "checks": [
+            {
+              "kind": "must_keep",
+              "token": "阿米卡",
+              "ok": true
+            },
+            {
+              "kind": "must_keep",
+              "token": "预算",
+              "ok": true
+            }
+          ],
+          "hits": 2,
+          "total": 2,
+          "fidelity": 1.0
+        }
+      ],
+      "translations": [
+        {
+          "sentence": "Alice will present the Amika project in Meeting Room Three on Friday.",
+          "translation": "阿米卡将在周五在会议室三上报告项目阿米卡.",
+          "confidence": 0.88,
+          "uncertain": true
+        },
+        {
+          "sentence": "Please bring the budget report.",
+          "translation": "请带来预算报告。",
+          "confidence": 1.0,
+          "uncertain": false
+        }
+      ],
+      "score": 0.8412
+    },
+    {
+      "id": "ru-hotwords",
+      "audio": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\samples\\calib\\hot_ru.wav",
+      "lang": "ru",
+      "target_lang": "zh-CN",
+      "reference": "Иван подготовит документы для проекта Амика до пятницы. Встреча начнётся в десять часов.",
+      "mode": "high_precision",
+      "errors": [],
+      "detected_language": "ru",
+      "hypothesis": "Иван подготовит документы для проекта Амика до пятницы Встреча начнётся в 10 часов",
+      "asr_model": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\runtime\\asr\\models\\ggml-large-v3-turbo-q5_0.bin",
+      "asr": {
+        "metric": "WER",
+        "distance": 1,
+        "ref_len": 13,
+        "hyp_len": 13,
+        "rate": 0.0769,
+        "accuracy": 0.9231
+      },
+      "translation_fidelity": 1.0,
+      "translation_details": [
+        {
+          "sentence": "Иван подготовит документы для проекта Амика до пятницы.",
+          "checks": [
+            {
+              "kind": "glossary",
+              "token": "Амика=>阿米卡",
+              "ok": true
+            },
+            {
+              "kind": "glossary",
+              "token": "Иван=>伊万",
+              "ok": true
+            },
+            {
+              "kind": "glossary",
+              "token": "документы=>文件",
+              "ok": true
+            }
+          ],
+          "hits": 3,
+          "total": 3,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "Встреча начнётся в десять часов.",
+          "checks": [],
+          "hits": 0,
+          "total": 0,
+          "fidelity": 1.0
+        },
+        {
+          "sentence": "（整条用例译文）",
+          "checks": [
+            {
+              "kind": "must_keep",
+              "token": "阿米卡",
+              "ok": true
+            },
+            {
+              "kind": "must_keep",
+              "token": "文件",
+              "ok": true
+            }
+          ],
+          "hits": 2,
+          "total": 2,
+          "fidelity": 1.0
+        }
+      ],
+      "translations": [
+        {
+          "sentence": "Иван подготовит документы для проекта Амика до пятницы.",
+          "translation": "伊万将为项目阿米卡准备文件到周五。",
+          "confidence": 0.88,
+          "uncertain": true
+        },
+        {
+          "sentence": "Встреча начнётся в десять часов.",
+          "translation": "会议将在十点开始。",
+          "confidence": 1.0,
+          "uncertain": false
+        }
+      ],
+      "score": 0.9616
+    }
+  ],
+  "generated_at": "2026-12-20 04:13:01"
+}

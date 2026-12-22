@@ -1,0 +1,62 @@
+{
+  "model_path": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\build\\selfmodel_022\\model.npz",
+  "tokenizer_path": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\build\\selfmodel_022\\tokenizer.json",
+  "params": 248928,
+  "vocab_size": 860,
+  "steps": 1000,
+  "steps_total": 1000,
+  "train_loss": 0.6588289894163608,
+  "val_loss": 0.4042265713214874,
+  "val_loss_before": null,
+  "pairs": 434,
+  "train_pairs": 670,
+  "val_pairs": 180,
+  "collected_pairs": 0,
+  "extended_pairs": 301,
+  "multimodal": true,
+  "modalities": [
+    "text",
+    "image_condition"
+  ],
+  "corpus_stats": {
+    "seed_pairs": 133,
+    "multilingual_pairs": 160,
+    "multimodal_pairs": 98,
+    "domain_pairs": 43,
+    "extended_total": 301,
+    "languages": [
+      "ar",
+      "de",
+      "en",
+      "es",
+      "fr",
+      "hi",
+      "ja",
+      "ko",
+      "pt",
+      "ru",
+      "th",
+      "tr",
+      "uk",
+      "vi",
+      "zh"
+    ],
+    "multimodal_kinds": [
+      "blank",
+      "text",
+      "drawing",
+      "photo"
+    ]
+  },
+  "elapsed_s": 517.3,
+  "config": {
+    "vocab_size": 860,
+    "d_model": 96,
+    "n_layers": 2,
+    "n_heads": 4,
+    "d_ff": 240,
+    "max_seq": 160,
+    "rope_base": 10000.0,
+    "eps": 1e-05
+  }
+}

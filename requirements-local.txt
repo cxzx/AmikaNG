@@ -1,0 +1,28 @@
+# 本地 GGUF 推理依赖（可选：只用远端 API 时不需要）
+# 安装方式见 README.md：
+#   NVIDIA：CUDA 预编译 wheel（用带 GPU 的 llama-cpp-python 构建才可把层放到独显）
+#   AMD / 通用：Vulkan 预编译 wheel（A/N 卡都可用 Vulkan；本机实测 0.3.38 Vulkan 正常）
+#   AMD 也可用 HIP/ROCm 版；无 GPU / 只验证流程：CPU 构建
+#
+# Vulkan 预编译轮子（Windows，已实测含 ggml-vulkan.dll，能枚举 Vulkan 设备）：
+#   py -3.11 -m pip install --no-deps --index-url https://abetlen.github.io/llama-cpp-python/whl/vulkan llama-cpp-python==0.3.38
+#
+# CPU 轮子（Windows）：
+#   py -3.11 -m pip install --index-url https://abetlen.github.io/llama-cpp-python/whl/cpu llama-cpp-python==0.3.22
+# 注意：本机（i5-9300H）实测 0.3.30 / 0.3.38 的 CPU 轮子加载模型报 0xc000001d（非法指令），
+#      CPU 构建固定 0.3.22；Vulkan 轮子 0.3.38 在本机正常。
+llama-cpp-python>=0.2.90
+
+# 数值计算（记忆向量、音频帧转换）
+numpy>=1.26
+
+# 实时同传采集：麦克风（sounddevice/PortAudio）+ Windows WASAPI 系统内录（soundcard）
+#   py -3.11 -m pip install sounddevice soundcard
+sounddevice>=0.5
+soundcard>=0.4
+
+# 托盘控制端：已使用自研原生实现（selfwin.py + tray.py），无需 pystray / Pillow
+
+# Word 导出（可选）
+#   py -3.11 -m pip install python-docx
+python-docx>=1.1

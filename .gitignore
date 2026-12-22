@@ -1,0 +1,27 @@
+# 构建产物与重型二进制不入库（GitHub 单文件 100MB 限制）
+build/
+amika_ng.egg-info/
+installer/dist/
+installer/build/
+runtime/
+data/
+models/
+rescue/
+AmikaNG-0.35.0-native/
+*.exe
+*.zip
+*.mp4
+*.gguf
+*.img
+*.pyc
+__pycache__/
+.pytest_cache/
+*.log
+*.dll
+*.pyd
+*.onnx
+*.bin
+vmlinuz*
+busybox*
+amika-ai-rescue
+AmikaNG-Setup-*.exe

@@ -1,0 +1,85 @@
+{
+  "name": "AmikaNG 离线同传校准集 v1（中/英/俄 · 清晰合成语音）",
+  "description": "6 条清晰语音用例：3 条会议常用句（金额/日期/待办） + 3 条含人名、项目名、术语的热词用例。口径：识别 CER(CJK)/WER(其它)，翻译看关键信息保真（受保护片段、术语表译法、must_keep）。综合 = 0.5*识别准确率 + 0.5*关键信息保真率。",
+  "target": 0.98,
+  "cases": [
+    {
+      "id": "en-budget",
+      "audio": "samples/demo_en.wav",
+      "lang": "en",
+      "source_lang": "en",
+      "target_lang": "zh-CN",
+      "reference": "Good morning everyone. Today we will review the budget. The total amount is $1,200, and the deadline is December 20, 2026. Please finish the report before Friday. Thank you.",
+      "glossary": [
+        {"term": "budget", "translation": "预算"}
+      ],
+      "must_keep": ["预算"]
+    },
+    {
+      "id": "zh-progress",
+      "audio": "samples/demo_zh.wav",
+      "lang": "zh",
+      "source_lang": "zh",
+      "target_lang": "en-US",
+      "reference": "大家好，今天我们来讨论项目进度。总金额是1200元，截止日期是2026年12月20日。请在周五之前完成报告。",
+      "glossary": [
+        {"term": "项目进度", "translation": "project progress"}
+      ],
+      "must_keep": ["project progress"]
+    },
+    {
+      "id": "ru-visa",
+      "audio": "samples/demo_ru.wav",
+      "lang": "ru",
+      "source_lang": "ru",
+      "target_lang": "zh-CN",
+      "reference": "Доброе утро. Сегодня мы обсудим проект. Нужно продлить ВНЖ до 20 декабря 2026 года. Пожалуйста, подготовьте документы.",
+      "glossary": [
+        {"term": "ВНЖ", "translation": "居留许可"},
+        {"term": "документы", "translation": "文件"}
+      ],
+      "must_keep": ["居留许可", "文件"]
+    },
+    {
+      "id": "zh-hotwords",
+      "audio": "samples/calib/hot_zh.wav",
+      "lang": "zh",
+      "source_lang": "zh",
+      "target_lang": "en-US",
+      "reference": "张伟负责阿米卡项目，请在星期五之前提交预算报告。会议地点是第三会议室。",
+      "glossary": [
+        {"term": "阿米卡", "translation": "Amika"},
+        {"term": "张伟", "translation": "Zhang Wei"}
+      ],
+      "must_keep": ["Amika", "Zhang Wei"]
+    },
+    {
+      "id": "en-hotwords",
+      "audio": "samples/calib/hot_en.wav",
+      "lang": "en",
+      "source_lang": "en",
+      "target_lang": "zh-CN",
+      "reference": "Alice will present the Amika project in Meeting Room Three on Friday. Please bring the budget report.",
+      "glossary": [
+        {"term": "Amika", "translation": "阿米卡"},
+        {"term": "Alice", "translation": "爱丽丝"},
+        {"term": "budget", "translation": "预算"}
+      ],
+      "must_keep": ["阿米卡", "预算"]
+    },
+    {
+      "id": "ru-hotwords",
+      "audio": "samples/calib/hot_ru.wav",
+      "lang": "ru",
+      "source_lang": "ru",
+      "target_lang": "zh-CN",
+      "reference": "Иван подготовит документы для проекта Амика до пятницы. Встреча начнётся в десять часов.",
+      "glossary": [
+        {"term": "Амика", "translation": "阿米卡"},
+        {"term": "Иван", "translation": "伊万"},
+        {"term": "документы", "translation": "文件"}
+      ],
+      "must_keep": ["阿米卡", "文件"]
+    }
+  ]
+}

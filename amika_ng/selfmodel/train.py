@@ -1,0 +1,354 @@
+"""自研模型训练：分词器学习 → 采样批次 → 反向传播 → AdamW 更新 → 验证集评估 → 保存权重。"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import shutil
+import time
+from pathlib import Path
+from typing import Callable, Optional
+
+import numpy as np
+
+from . import corpus as corpus_mod
+from . import corpus_ext as corpus_ext_mod
+from .model import DEFAULT_MODEL_CONFIG, IGNORE_INDEX, AdamW, SelfLM
+from .tokenizer import END_ID, SelfTokenizer
+
+MODEL_FILE = "model.npz"
+TOKENIZER_FILE = "tokenizer.json"
+META_FILE = "meta.json"
+CONVERSATIONS_FILE = "conversations.jsonl"
+
+DEFAULT_TRAIN = {
+    "steps": 500,
+    "batch": 8,
+    "lr": 3e-3,
+    "warmup": 30,
+    "min_lr_ratio": 0.1,
+    "seed": 20261220,
+    "val_ratio": 0.08,
+    "log_every": 25,
+    "grad_clip": 1.0,
+    "merges": 420,
+}
+
+
+def selfmodel_dir(cfg: Optional[dict] = None) -> Path:
+    """自研模型数据目录：config.selfmodel.store_dir（相对配置文件目录）或默认 data/selfmodel。
+    经磁盘守卫（storage.resolve_dir）：目标盘剩余空间不足时自动切换到其它盘保存。"""
+    raw = ((cfg or {}).get("selfmodel") or {}).get("store_dir") or "data/selfmodel"
+    p = Path(str(raw)).expanduser()
+    if not p.is_absolute():
+        base = None
+        if cfg and cfg.get("_config_path"):
+            base = Path(str(cfg["_config_path"])).resolve().parent
+        p = ((base or Path.cwd()) / p).resolve()
+    try:
+        from .. import storage
+        return storage.resolve_dir(cfg, p, purpose="selfmodel", create=True)
+    except Exception:
+        return p
+
+
+def model_paths(cfg: Optional[dict] = None, store_dir=None) -> dict:
+    d = Path(store_dir) if store_dir is not None else selfmodel_dir(cfg)
+    return {
+        "dir": d,
+        "model": d / MODEL_FILE,
+        "tokenizer": d / TOKENIZER_FILE,
+        "meta": d / META_FILE,
+        "conversations": d / CONVERSATIONS_FILE,
+    }
+
+
+def builtin_dir() -> Optional[Path]:
+    """随程序分发的预训练自研模型目录（环境变量 AMIKA_SELFMODEL_BUILTIN 可覆盖；设为 off/none/空 可禁用）。"""
+    raw = os.environ.get("AMIKA_SELFMODEL_BUILTIN")
+    if raw is not None:
+        raw = raw.strip()
+        if raw.lower() in ("", "0", "off", "none", "false"):
+            return None
+        return Path(raw)
+    return Path(__file__).resolve().parent / "builtin"
+
+
+def _readable_dir(d: Optional[Path]) -> bool:
+    return bool(d) and (d / MODEL_FILE).is_file() and (d / TOKENIZER_FILE).is_file()
+
+
+def resolve_read_dir(cfg: Optional[dict] = None, store_dir=None) -> Optional[Path]:
+    """读取模型时真正使用的目录：配置的数据目录里有模型就用它；否则回退到随程序附带的预训练模型。"""
+    d = model_paths(cfg, store_dir)["dir"]
+    if _readable_dir(d):
+        return d
+    b = builtin_dir()
+    if _readable_dir(b):
+        return b
+    return None
+
+
+def model_exists(cfg: Optional[dict] = None, store_dir=None) -> bool:
+    return resolve_read_dir(cfg, store_dir) is not None
+
+
+def seed_from_builtin(cfg: Optional[dict] = None, store_dir=None) -> bool:
+    """数据目录里还没有模型、但程序自带预训练模型时，把它复制进数据目录（之后续训/进化都写这份副本）。"""
+    paths = model_paths(cfg, store_dir)
+    if _readable_dir(paths["dir"]):
+        return False
+    b = builtin_dir()
+    if not _readable_dir(b):
+        return False
+    paths["dir"].mkdir(parents=True, exist_ok=True)
+    for key, name in (("model", MODEL_FILE), ("tokenizer", TOKENIZER_FILE), ("meta", META_FILE)):
+        src = b / name
+        if src.is_file():
+            shutil.copy2(src, paths["dir"] / name)
+    return _readable_dir(paths["dir"])
+
+
+# ---------------------------------------------------------------------------- 批处理
+def _make_batch(tok: SelfTokenizer, pairs: list[tuple[str, str]], idx: np.ndarray, max_seq: int):
+    rows_ids, rows_tg = [], []
+    for i in idx:
+        u, a = pairs[int(i) % len(pairs)]
+        ids, tg = corpus_mod.encode_sample(tok, u, a, max_seq)
+        rows_ids.append(ids)
+        rows_tg.append(tg)
+    T = max(len(r) for r in rows_ids)
+    B = len(rows_ids)
+    ids_arr = np.full((B, T), END_ID, dtype=np.int64)
+    tg_arr = np.full((B, T), IGNORE_INDEX, dtype=np.int64)
+    for b, (r, t) in enumerate(zip(rows_ids, rows_tg)):
+        ids_arr[b, : len(r)] = r
+        tg_arr[b, : len(t)] = t
+    return ids_arr, tg_arr
+
+
+def evaluate(model: SelfLM, tok: SelfTokenizer, pairs: list[tuple[str, str]], max_seq: int) -> float:
+    """在给定对话集合上的平均交叉熵（每 token 平均）。
+
+    0.41.15 修复：原先一次性把全部样本做成一个大 batch（样本数×seq×hidden），
+    语料上千条时直接 MemoryError（实测 1477×159×240 float32 ≈215MiB 分配失败）。
+    改为分块小批评估 + 按有效 token 数加权平均；遇 MemoryError 自动减半块大小。
+    """
+    if not pairs:
+        return float("nan")
+    total_loss = 0.0
+    total_tok = 0
+    chunk = 32
+    s = 0
+    n = len(pairs)
+    while s < n:
+        e = min(s + chunk, n)
+        idx = np.arange(s, e)
+        try:
+            ids_arr, tg_arr = _make_batch(tok, pairs, idx, max_seq)
+            ntok = int(np.sum(tg_arr != IGNORE_INDEX))
+            if ntok == 0:
+                s = e
+                continue
+            loss, _ = model.loss_and_grads(ids_arr, tg_arr)
+        except MemoryError:
+            if chunk <= 1:
+                raise
+            chunk = max(1, chunk // 2)
+            continue
+        total_loss += float(loss) * ntok
+        total_tok += ntok
+        s = e
+    return float(total_loss / total_tok) if total_tok else float("nan")
+
+
+def grad_norm(grads: dict) -> float:
+    total = 0.0
+    for g in grads.values():
+        total += float(np.sum(np.square(g.astype(np.float64))))
+    return math.sqrt(total)
+
+
+def _clip_grads(grads: dict, max_norm: float) -> float:
+    norm = grad_norm(grads)
+    if max_norm and norm > max_norm:
+        scale = max_norm / (norm + 1e-12)
+        for k in grads:
+            grads[k] *= scale
+    return norm
+
+
+# ---------------------------------------------------------------------------- 训练主入口
+def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: Optional[float] = None,
+                      batch: Optional[int] = None, conversations: Optional[list] = None,
+                      store_dir=None, fresh: bool = False, seed: Optional[int] = None,
+                      verbose: bool = True, log_fn: Optional[Callable[[str], None]] = None,
+                      extra_pairs: Optional[list] = None) -> dict:
+    sc = dict((cfg or {}).get("selfmodel") or {})
+    tr = dict(DEFAULT_TRAIN)
+    tr.update({k: v for k, v in (sc.get("train") or {}).items() if v is not None})
+    mc = dict(DEFAULT_MODEL_CONFIG)
+    mc.update({k: v for k, v in (sc.get("model") or {}).items() if v is not None})
+    paths = model_paths(cfg, store_dir)
+    paths["dir"].mkdir(parents=True, exist_ok=True)
+    if not fresh:
+        try:
+            seed_from_builtin(cfg, store_dir)
+        except Exception:
+            pass
+
+    def log(msg: str) -> None:
+        if verbose:
+            if log_fn is not None:
+                log_fn(msg)
+            else:
+                print(msg, flush=True)
+
+    total_steps = int(steps if steps is not None else tr["steps"])
+    lr0 = float(lr if lr is not None else tr["lr"])
+    B = int(batch if batch is not None else tr["batch"])
+    rng = np.random.default_rng(int(seed if seed is not None else tr["seed"]))
+
+    # 1) 语料：种子语料 + 0.22.0 扩展多语言/多模态/领域语料 + 已收集的真实对话 + 额外传入
+    use_extended = bool(tr.get("use_extended_corpus", True))
+    ext_pairs = corpus_ext_mod.extended_pairs() if use_extended else []
+    seed_pairs = list(corpus_mod.SEED_DIALOGUES) + list(ext_pairs)
+    conv_pairs = corpus_mod.load_conversations(paths["conversations"]) if paths["conversations"].exists() else []
+    extra_all: list[tuple[str, str]] = []
+    if conversations:
+        extra_all += [(str(u), str(a)) for u, a in conversations if u and a]
+    if extra_pairs:
+        extra_all += [(str(u), str(a)) for u, a in extra_pairs if u and a]
+    pairs = seed_pairs + conv_pairs + extra_all
+    n_conv = len(conv_pairs)
+
+    # 2) 分词器：续训且已有分词器时直接复用；全新训练则在当前语料上学习 BPE 合并
+    all_pairs = pairs
+    extra_var_train, extra_var_val = corpus_mod.split_augmented(all_pairs, n_variants=3)
+    aug_pairs = extra_var_train + extra_var_val
+    if (not fresh) and paths["tokenizer"].is_file() and paths["model"].is_file():
+        tok = SelfTokenizer.load(paths["tokenizer"])
+        tok_learned = False
+    else:
+        merges = int(tr.get("merges") or 420)
+        tok = SelfTokenizer().train(corpus_mod.dialogues_as_text(pairs + aug_pairs), vocab_size=260 + merges, min_pair_count=2)
+        tok_learned = True
+    max_seq = int(mc.get("max_seq") or 128)
+
+    # 3) 固定留出验证集：每条对话的「最后一种新问法」永远不进训练（答案本身在训练集里见过），
+    #    验证损失衡量的就是「换个问法还认不认得」。每次训练的验证集完全相同，
+    #    所以可以在不同训练轮次/不同语料规模之间直接比较，早停与自动回滚才有意义。
+    val_pairs = list(extra_var_val)
+    train_pairs = list(all_pairs) + list(extra_var_train)
+
+    # 4) 模型：续训则加载旧权重（要求配置一致），否则新建
+    base_val = None
+    if (not fresh) and paths["model"].is_file() and (not tok_learned):
+        model = SelfLM.load(paths["model"])
+        if (model.cfg["vocab_size"] != tok.vocab_size or model.cfg["max_seq"] != max_seq):
+            model = SelfLM({**mc, "vocab_size": tok.vocab_size}, seed=int(tr["seed"]))
+        else:
+            base_val = evaluate(model, tok, val_pairs, max_seq - 1)
+    else:
+        model = SelfLM({**mc, "vocab_size": tok.vocab_size}, seed=int(tr["seed"]))
+    prev = dict(model.meta or {})
+    t0 = time.time()
+    opt = AdamW(model.params, lr=lr0)
+    log(f"[selfmodel] 开始训练: 参数={model.n_params} 词表={tok.vocab_size} 对话={len(pairs)}（扩展语料 {len(ext_pairs)}，真实收集 {n_conv}） "
+        f"训练样本={len(train_pairs)} 验证样本={len(val_pairs)} steps={total_steps} batch={B} lr={lr0} 多模态={use_extended}")
+    if base_val is not None:
+        log(f"[selfmodel] 续训前验证损失: {base_val:.4f}")
+
+    history = list(prev.get("history") or [])
+    losses: list[float] = []
+    warmup = max(1, int(tr["warmup"]))
+    val_every = max(1, int(tr.get("val_every") or 25))
+    best_val = base_val if base_val is not None else float("inf")
+    best_params = {k: v.copy() for k, v in model.params.items()} if base_val is not None else None
+    best_steps = int(prev.get("steps") or 0)
+    for step in range(1, total_steps + 1):
+        # 学习率：线性预热 + 余弦退火
+        if step <= warmup:
+            lr = lr0 * step / warmup
+        else:
+            frac = (step - warmup) / max(1, total_steps - warmup)
+            lr = lr0 * (float(tr["min_lr_ratio"]) + (1.0 - float(tr["min_lr_ratio"])) * 0.5 * (1.0 + math.cos(math.pi * frac)))
+        idx = rng.integers(0, len(train_pairs), size=B)
+        ids_arr, tg_arr = _make_batch(tok, train_pairs, idx, max_seq - 1)
+        loss, grads = model.loss_and_grads(ids_arr, tg_arr)
+        _clip_grads(grads, float(tr["grad_clip"]))
+        opt.step(model.params, grads, lr=lr)
+        losses.append(float(loss))
+        log_now = (step % max(1, int(tr["log_every"])) == 0 or step == 1 or step == total_steps)
+        if log_now:
+            avg = float(np.mean(losses[-max(1, int(tr["log_every"])):]))
+            log(f"[selfmodel] step {step}/{total_steps} loss={loss:.4f} avg={avg:.4f} lr={lr:.5f} ({time.time() - t0:.1f}s)")
+        # 验证 + 早停：只保留验证损失最优的权重，避免小语料上过拟合把验证集背坏
+        if val_every and (step % val_every == 0 or step == total_steps):
+            cur_val = evaluate(model, tok, val_pairs, max_seq - 1)
+            if cur_val < best_val - 1e-4:
+                best_val = cur_val
+                best_params = {k: v.copy() for k, v in model.params.items()}
+                best_steps = int(prev.get("steps") or 0) + step
+            if log_now:
+                log(f"[selfmodel]   val_loss={cur_val:.4f} best={best_val:.4f}")
+    if best_params is not None and best_val < float("inf"):
+        model.params = best_params
+    cur_val_after = evaluate(model, tok, val_pairs, max_seq - 1)
+
+    val_loss = cur_val_after
+    train_loss = float(np.mean(losses[-max(1, min(50, len(losses))):])) if losses else float("nan")
+    total_steps_done = best_steps if best_params is not None else int(prev.get("steps") or 0) + total_steps
+    model.meta = {
+        **prev,
+        "version": "1.0",
+        "steps": total_steps_done,
+        "best_val": best_val,
+        "trained_at": time.time(),
+        "train_loss": train_loss,
+        "val_loss": val_loss,
+        "corpus_pairs": len(pairs),
+        "collected_pairs": n_conv,
+        "extended_pairs": len(ext_pairs),
+        "multimodal": use_extended,
+        "modalities": ["text", "image_condition"] if use_extended else ["text"],
+        "corpus_stats": corpus_ext_mod.corpus_stats() if use_extended else {},
+        "vocab_size": tok.vocab_size,
+        "arch": "amika-self-transformer-v1",
+        "origin": "original numpy implementation",
+        "history": (history + [{"ts": time.time(), "steps": total_steps, "train_loss": train_loss, "val_loss": val_loss, "pairs": len(pairs)}])[-20:],
+    }
+    model.save(paths["model"])
+    tok.save(paths["tokenizer"])
+    summary = {
+        "model_path": str(paths["model"]), "tokenizer_path": str(paths["tokenizer"]),
+        "params": model.n_params, "vocab_size": tok.vocab_size, "steps": total_steps,
+        "steps_total": total_steps_done, "train_loss": train_loss, "val_loss": val_loss,
+        "val_loss_before": base_val, "pairs": len(pairs), "train_pairs": len(train_pairs), "val_pairs": len(val_pairs),
+        "collected_pairs": n_conv,
+        "extended_pairs": len(ext_pairs), "multimodal": use_extended,
+        "modalities": ["text", "image_condition"] if use_extended else ["text"],
+        "corpus_stats": corpus_ext_mod.corpus_stats() if use_extended else {},
+        "elapsed_s": round(time.time() - t0, 1), "config": {**mc, "vocab_size": tok.vocab_size},
+    }
+    paths["meta"].write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    log(f"[selfmodel] 完成: 验证损失={val_loss:.4f} 用时={summary['elapsed_s']}s 权重={paths['model']}")
+    return summary
+
+
+def load_model(cfg_or_dir=None, *, store_dir=None):
+    """按配置或目录加载 (model, tokenizer)；不存在返回 None。"""
+    if isinstance(cfg_or_dir, (str, Path)):
+        paths = model_paths(None, cfg_or_dir)
+        active = paths["dir"] if _readable_dir(paths["dir"]) else None
+    else:
+        paths = model_paths(cfg_or_dir, store_dir)
+        active = resolve_read_dir(cfg_or_dir, store_dir)
+    if active is None:
+        return None
+    paths = model_paths(None, active)
+    model = SelfLM.load(paths["model"])
+    tok = SelfTokenizer.load(paths["tokenizer"])
+    if tok.vocab_size != model.cfg["vocab_size"]:
+        raise ValueError(f"分词器词表({tok.vocab_size})与模型({model.cfg['vocab_size']})不一致，请重新训练")
+    return model, tok

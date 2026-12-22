@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "version": "0.25.0-stage2",
+  "weights": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\amika_ng\\selfmodel\\builtin\\speech.npz",
+  "created_at": "2026-12-20 21:35:35",
+  "seed": 20261220,
+  "epochs": 300,
+  "samples": 309,
+  "units_in_corpus": 309,
+  "input_dim": 32,
+  "hidden": 48,
+  "acoustic_dim": 12,
+  "voc_hidden": 32,
+  "harmonics": 24,
+  "noise_bands": 4,
+  "params": 3512,
+  "loss_acoustic": 9.7e-05,
+  "loss_vocoder": 0.002154,
+  "sr": 16000,
+  "engine": "amika-self-speech-neural",
+  "architecture": "Pinyin/multilingual features (32) -> Acoustic MLP -> Neural harmonic/noise vocoder -> source-filter waveform",
+  "boundary": "阶段2原型：拼音/多语言音素映射 + 32维特征 + 自研声学头与微型声码器；音质为机器人原型级，非真人级。"
+}

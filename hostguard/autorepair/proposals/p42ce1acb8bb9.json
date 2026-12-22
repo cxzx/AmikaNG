@@ -1,0 +1,14 @@
+{
+  "id": "p42ce1acb8bb9",
+  "target": "demo.py",
+  "target_abs": "C:\\Users\\Terry\\AppData\\Local\\Temp\\tmplrngjywc\\amika_ng\\demo.py",
+  "reason": "bad",
+  "created_at": 1797787807,
+  "source": "def broken(:\n",
+  "sha256": "e5c39b5d9e483c96898f2970978fee4d8e5a3814e685d9ab37365a5aa333b5ad",
+  "syntax_ok": false,
+  "validation_error": "语法错误: 第 1 行: invalid syntax",
+  "diff": "--- old/demo.py\n+++ new/demo.py\n@@ -1,2 +1 @@\n-def answer():\n-    return 1\n+def broken(:\n",
+  "diff_lines": 6,
+  "status": "proposed"
+}

@@ -1,0 +1,7 @@
+PackageIdentifier: AmikaNG.AmikaNG
+PackageVersion: 0.21.0
+PackageLocale: zh-CN
+Description: AmikaNG 本地优先 AI 桌面助手：对话、办公文档生成、商业顾问、本机软件管理、DSH 技能镜像、跨平台安装。
+ShortDescription: 本地优先 AI 桌面助手
+ManifestType: locale
+ManifestVersion: 1.6.0

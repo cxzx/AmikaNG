@@ -1,0 +1,36 @@
+# Alpine Linux / postmarketOS / Wolfi 打包脚本（abuild，arch=noarch，x86_64/aarch64/armv7/riscv64 通用）
+# 构建步骤：
+#   1) 先运行 packaging/linux/build_tarball.sh 生成 dist/AmikaNG-0.21.0-universal.tar.gz
+#   2) 把本文件 (重命名为 APKBUILD) 和该 tar.gz 放进同一个目录（目录需有 abuild 密钥：abuild-keygen -a -i）
+#   3) 执行 abuild -r    （产物在 ~/packages/.../amika-ng-0.21.0-r0.apk）
+# 安装：sudo apk add --allow-untrusted ~/packages/.../amika-ng-0.21.0-r0.apk
+pkgname=amika-ng
+pkgver=0.21.0
+pkgrel=0
+pkgdesc="AmikaNG local-first AI desktop assistant (pure Python)"
+url="https://github.com/AmikaNG/AmikaNG"
+arch="noarch"
+license="custom"
+depends="python3"
+options="!check !strip !tracedeps"
+source="AmikaNG-${pkgver}-universal.tar.gz"
+
+build() {
+  return 0
+}
+
+package() {
+  local appdir="${pkgdir}/opt/amika-ng"
+  mkdir -p "${appdir}" "${pkgdir}/usr/bin" "${pkgdir}/usr/share/applications" \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps"
+  cp -a "${srcdir}/AmikaNG-${pkgver}/amika_ng" "${appdir}/"
+  cp -a "${srcdir}/AmikaNG-${pkgver}/packaging" "${appdir}/"
+  [ -f "${srcdir}/AmikaNG-${pkgver}/README.md" ] && cp "${srcdir}/AmikaNG-${pkgver}/README.md" "${appdir}/"
+  [ -f "${srcdir}/AmikaNG-${pkgver}/config.example.json" ] && cp "${srcdir}/AmikaNG-${pkgver}/config.example.json" "${appdir}/"
+  find "${appdir}" -name '__pycache__' -type d -prune -exec rm -rf {} +
+  install -m755 "${srcdir}/AmikaNG-${pkgver}/packaging/linux/amika-ng-wrapper" "${pkgdir}/usr/bin/amika-ng"
+  printf '#!/bin/sh\nexec amika-ng ui "$@"\n' > "${pkgdir}/usr/bin/amika-ng-gui"
+  chmod 755 "${pkgdir}/usr/bin/amika-ng-gui"
+  sed 's|@BIN@|/usr/bin/amika-ng|g' "${srcdir}/AmikaNG-${pkgver}/packaging/linux/amika-ng.desktop" > "${pkgdir}/usr/share/applications/amika-ng.desktop"
+  install -m644 "${srcdir}/AmikaNG-${pkgver}/packaging/linux/amika-ng.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/amika-ng.svg"
+}

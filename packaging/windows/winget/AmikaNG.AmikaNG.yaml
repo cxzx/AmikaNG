@@ -1,0 +1,15 @@
+# WinGet 版本清单模板（可选分发渠道：`winget install AmikaNG`）
+# 提交方式：安装 wingetcreate，准备一个 HTTPS 下载地址（AmikaNG-Setup-0.21.0.exe），运行：
+#   wingetcreate submit --token <GitHubToken> --urls <https://.../AmikaNG-Setup-0.21.0.exe>
+# 或把本目录三个 yaml 改成真实 URL/SHA256 后放到 microsoft/winget-pkgs 提 PR。
+PackageIdentifier: AmikaNG.AmikaNG
+PackageVersion: 0.21.0
+PackageLocale: en-US
+Publisher: AmikaNG
+PublisherUrl: https://github.com/AmikaNG/AmikaNG
+PackageName: AmikaNG
+License: Proprietary
+ShortDescription: Local-first AI desktop assistant (office maker, business tools, local apps, DSH skill hub)
+Tags: [ai, assistant, office, business, desktop]
+ManifestType: version
+ManifestVersion: 1.6.0

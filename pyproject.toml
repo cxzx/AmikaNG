@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "amika-ng"
+version = "0.41.15"
+description = "AmikaNG：本地优先 AI 桌面助手（跨平台：Windows / macOS / Linux 全发行版 / Android Termux / ARM）"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{ name = "AmikaNG" }]
+keywords = ["ai", "assistant", "desktop", "cross-platform", "arm", "linux", "macos", "android"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Environment :: Console",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# 全部为可选：核心只用 Python 标准库；需要 PDF 时自动安装 reportlab
+pdf = ["reportlab"]
+parsers = ["pypdf", "python-docx", "python-pptx", "openpyxl"]
+
+[project.scripts]
+amika-ng = "amika_ng.cli:main"
+
+[tool.setuptools]
+include-package-data = true
+zip-safe = false
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["amika_ng*"]
+
+[tool.setuptools.package-data]
+"*" = ["*.json", "*.md", "*.txt", "*.html", "*.css", "*.js", "*.svg", "*.png", "*.wav", "*.npz", "*.wasm"]
+amika_ng = ["locales/**/*", "locales/*", "coding_skills_pack/**/*", "coding_skills_pack/*", "assets/*", "assets/**/*", "selfmodel/builtin/*", "selfmodel/builtin/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = [".git", "build", "dist", "runtime", "data", "models", "native", "__pycache__"]
+markers = [
+  "fast: 快速单元测试（默认回归门禁）",
+  "integration: 跨模块集成测试",
+  "slow: 慢速/长时程测试（独立门禁）",
+]

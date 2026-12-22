@@ -1,0 +1,4 @@
+#!/bin/sh
+# AmikaNG 命令入口（系统级安装）：等价于 python3 -m amika_ng.cli
+export PYTHONPATH="/opt/amika-ng${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m amika_ng.cli "$@"

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=AmikaNG
+Name[zh_CN]=AmikaNG 本地AI助手
+GenericName=AI Assistant
+Comment=Local-first AI desktop assistant (chat, office maker, business, local apps)
+Comment[zh_CN]=本地优先 AI 桌面助手：对话、办公生成、商业顾问、本机软件探测
+Exec=@BIN@ ui
+TryExec=@BIN@
+Icon=amika-ng
+Terminal=false
+Categories=Utility;Office;Development;
+Keywords=AI;Assistant;Amika;Office;Business;
+StartupNotify=true
+X-GNOME-UsesNotifications=false

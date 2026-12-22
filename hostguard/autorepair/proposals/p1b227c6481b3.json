@@ -1,0 +1,16 @@
+{
+  "id": "p1b227c6481b3",
+  "target": "demo.py",
+  "target_abs": "C:\\Users\\Terry\\AppData\\Local\\Temp\\tmpnwhpbzoc\\amika_ng\\demo.py",
+  "reason": "fix answer",
+  "created_at": 1797882211,
+  "source": "def answer():\n    return 42\n",
+  "sha256": "aecc013c518523ca22b7e3780f87002f5cae13fabc369f2f59a1faf7058f8c76",
+  "syntax_ok": true,
+  "validation_error": null,
+  "diff": "--- old/demo.py\n+++ new/demo.py\n@@ -1,2 +1,2 @@\n def answer():\n-    return 1\n+    return 42\n",
+  "diff_lines": 6,
+  "status": "applied",
+  "applied_at": 1797882211,
+  "backup": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\hostguard\\autorepair\\backups\\1797882211_demo.py.bak"
+}

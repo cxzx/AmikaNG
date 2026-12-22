@@ -1,0 +1,8 @@
+[package]
+name = "amika_ops"
+version = "0.38.0"
+edition = "2021"
+
+[lib]
+name = "amika_ops"
+crate-type = ["cdylib"]

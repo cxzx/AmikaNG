@@ -1,0 +1,269 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 5800
+  },
+  "local": {
+    "enabled": false,
+    "engine": "auto",
+    "model_dir": "models",
+    "model_path": "",
+    "model_id": "",
+    "active_model": "",
+    "n_ctx": 4096,
+    "n_threads": 0,
+    "n_batch": 512,
+    "kv_cache_type": "f16",
+    "vram_reserve_mb": 600,
+    "compute_overhead_mb": 256,
+    "max_gpu_layers": null
+  },
+  "providers": [
+    {
+      "name": "amika-super",
+      "type": "amika_super",
+      "enabled": true,
+      "model_id": "amika-super-1"
+    },
+    {
+      "name": "local",
+      "type": "local_llama",
+      "enabled": false
+    },
+    {
+      "name": "deepseek",
+      "type": "openai",
+      "enabled": false,
+      "base_url": "https://api.deepseek.com/v1",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "model": "deepseek-chat",
+      "timeout_s": 120
+    },
+    {
+      "name": "copilot",
+      "type": "copilot",
+      "enabled": false,
+      "url": "https://copilot.com/",
+      "profile_dir": "data/copilot",
+      "account": "",
+      "response_timeout_s": 180,
+      "model": "auto",
+      "scenario": "",
+      "license_type": "",
+      "thinking_level": ""
+    },
+    {
+      "name": "deepseek-web",
+      "type": "deepseek_web",
+      "enabled": false,
+      "model": "deepseek-web-chat",
+      "token_env": "DEEPSEEK_WEB_TOKEN",
+      "timeout_s": 180,
+      "auto_delete": true
+    }
+  ],
+  "memory": {
+    "enabled": true,
+    "db_path": "data/amika_ng.db",
+    "embedding": {
+      "engine": "hashing",
+      "dim": 256
+    }
+  },
+  "interpret": {
+    "enabled": true,
+    "mode": "standard",
+    "source_lang": "auto",
+    "target_lang": "zh-CN",
+    "back_check": true,
+    "asr": {
+      "engine": "whisper_cpp",
+      "binary": "runtime/asr/whisper-cli.exe",
+      "model": "runtime/asr/models/ggml-base-q5_1.bin",
+      "model_high": "runtime/asr/models/ggml-large-v3-turbo-q5_0.bin",
+      "language": "auto",
+      "threads": 0,
+      "timeout_s": 900,
+      "prompt": "",
+      "auto_download_high": false,
+      "hotwords": []
+    },
+    "vad": {
+      "engine": "auto",
+      "model": "runtime/asr/models/silero_vad.onnx",
+      "threshold": 0.015,
+      "min_silence_ms": 450,
+      "min_speech_ms": 250,
+      "max_segment_s": 15.0,
+      "pad_ms": 120,
+      "pre_roll_ms": 300,
+      "threshold_silero": 0.5
+    },
+    "audio": {
+      "mic": "auto",
+      "loopback": "auto",
+      "block_ms": 100
+    },
+    "subtitle": {
+      "enabled": true,
+      "width": 980,
+      "height": 150,
+      "alpha": 0.85,
+      "font_size": 22,
+      "duration_ms": 8000,
+      "topmost": true
+    },
+    "tts": {
+      "enabled": false,
+      "binary": "runtime/tts/piper.exe",
+      "voices": {
+        "zh-CN": "runtime/tts/voices/zh_CN-huayan-medium.onnx",
+        "en-US": "runtime/tts/voices/en_US-amy-medium.onnx",
+        "ru-RU": "runtime/tts/voices/ru_RU-irina-medium.onnx"
+      }
+    },
+    "meeting": {
+      "export_dir": "output/meetings",
+      "write_memory": true,
+      "minutes_max_tokens": 1500
+    },
+    "hybrid": {
+      "online_enhance": false,
+      "low_confidence": 0.75
+    },
+    "verify": true,
+    "verify_retries": 1,
+    "domain_memory": true,
+    "hotwords": []
+  },
+  "vision": {
+    "enabled": false,
+    "device": "integrated",
+    "backend": "auto",
+    "model": "smolvlm2-500m",
+    "ocr_langs": [],
+    "multimodal": true
+  },
+  "npu": {
+    "enabled": true,
+    "runtime": "auto"
+  },
+  "ui": {
+    "locale": "auto",
+    "winml_provider": "auto",
+    "character": "longnv"
+  },
+  "smarthome": {
+    "enabled": true,
+    "ha_url": "",
+    "ha_token": "",
+    "hue": {
+      "bridge": "",
+      "username": ""
+    },
+    "devices": [],
+    "scan": {
+      "enabled": false,
+      "subnet": "",
+      "timeout_ms": 250,
+      "ports": [
+        80,
+        443,
+        8080,
+        8123,
+        5000,
+        55443
+      ]
+    }
+  },
+  "update": {
+    "feed_url": "",
+    "signing_key": "",
+    "channel": "stable"
+  },
+  "selfmaint": {
+    "state_dir": "",
+    "auto_check_updates": false
+  },
+  "selfcode": {
+    "state_dir": "",
+    "max_pages": 4
+  },
+  "webui": {
+    "enabled": false
+  },
+  "supermode": {
+    "enabled": true,
+    "model_id": "amika-super-1",
+    "tier": "",
+    "engine": "",
+    "auto_detect": true,
+    "store_dir": "data/supermodel"
+  },
+  "superbody": {
+    "enabled": true,
+    "brain": "self",
+    "asr_backend": "self",
+    "asr_model_dir": "data/speech_multi/pro_asr",
+    "tts_backend": "self",
+    "tts_voice": "longnv",
+    "camera_enabled": true,
+    "memory_enabled": true,
+    "body_enabled": true,
+    "auto_emotion": true,
+    "realtime_seconds": 5.0,
+    "auto_tools": true,
+    "tool_rounds": 1,
+    "allow_dangerous_auto": false,
+    "control_tokens": true,
+    "inject_protocol": true,
+    "vad_enabled": true,
+    "vad_threshold": 0.012,
+    "vad_min_speech_ms": 250,
+    "vad_min_silence_ms": 350,
+    "wakeword_enabled": true,
+    "wakeword_dir": "data/superbody/wakeword",
+    "wakeword_threshold": 0.22,
+    "human_chat": true,
+    "subtitle_lang": "zh-CN",
+    "meeting_dir": "data/meetings",
+    "low_spec": "auto",
+    "low_spec_ram_gb": 4.0,
+    "compress_artifacts": false,
+    "artifact_min_bytes": 2048,
+    "compact_on_close": false
+  },
+  "selfmodel": {
+    "enabled": true,
+    "mode": "own",
+    "provider_name": "amika-super",
+    "model_id": "amika-super-1",
+    "store_dir": "data/supermodel",
+    "multimodal": true,
+    "train": {
+      "use_extended_corpus": true
+    }
+  },
+  "latex": {
+    "enabled": true,
+    "out_dir": "data/latex",
+    "font_size": 20.0
+  },
+  "business": {
+    "proactive": {
+      "enabled": true,
+      "auto_restock": false,
+      "low_stock_threshold": 5.0,
+      "stale_customer_days": 21,
+      "restock_cover_days": 14,
+      "plan_dir": "data/business/proactive"
+    }
+  },
+  "live2d": {
+    "style": "real",
+    "roam": false,
+    "width": 430,
+    "height": 640,
+    "topmost": true
+  }
+}

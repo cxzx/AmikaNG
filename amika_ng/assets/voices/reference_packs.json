@@ -1,0 +1,92 @@
+[
+  {
+    "ok": true,
+    "pack": "pack2",
+    "names_found": 110,
+    "audio_files": 0,
+    "remote_wavs": 20,
+    "opaque_dat": 3,
+    "created": [
+      {
+        "id": "moli_mengwa",
+        "name": "萌娃 · 童声(语音包映射)",
+        "source": "pack_inspired"
+      },
+      {
+        "id": "moli_zhongying",
+        "name": "中英 · 自然女声(语音包映射)",
+        "source": "pack_inspired"
+      },
+      {
+        "id": "moli_pack_yujie",
+        "name": "茉莉 · 御姐(语音包映射)",
+        "source": "pack_inspired"
+      },
+      {
+        "id": "moli_pack_zhixing",
+        "name": "茉莉 · 知性(语音包映射)",
+        "source": "pack_inspired"
+      },
+      {
+        "id": "moli_pack_huoli",
+        "name": "茉莉 · 活力(语音包映射)",
+        "source": "pack_inspired"
+      },
+      {
+        "id": "moli_pack_rouhe",
+        "name": "茉莉 · 柔和(语音包映射)",
+        "source": "pack_inspired"
+      },
+      {
+        "id": "moli_pack_tianmei",
+        "name": "茉莉 · 甜声(语音包映射)",
+        "source": "pack_inspired"
+      }
+    ],
+    "mapping": [
+      {
+        "source": "儿童节",
+        "voice_id": "moli_mengwa",
+        "name": "萌娃 · 童声(语音包映射)",
+        "status": "mapped"
+      },
+      {
+        "source": "客户端内置主语音包",
+        "voice_id": "moli_zhongying",
+        "name": "中英 · 自然女声(语音包映射)",
+        "status": "mapped"
+      },
+      {
+        "source": "御女茉莉1:1简",
+        "voice_id": "moli_pack_yujie",
+        "name": "茉莉 · 御姐(语音包映射)",
+        "status": "mapped"
+      },
+      {
+        "source": "茉莉高阶定制哥版",
+        "voice_id": "moli_pack_zhixing",
+        "name": "茉莉 · 知性(语音包映射)",
+        "status": "mapped"
+      },
+      {
+        "source": "茉莉高阶定制定制",
+        "voice_id": "moli_pack_huoli",
+        "name": "茉莉 · 活力(语音包映射)",
+        "status": "mapped"
+      },
+      {
+        "source": "茉莉高阶定制定制",
+        "voice_id": "moli_pack_rouhe",
+        "name": "茉莉 · 柔和(语音包映射)",
+        "status": "mapped"
+      },
+      {
+        "source": "茉莉定制抖音原版",
+        "voice_id": "moli_pack_tianmei",
+        "name": "茉莉 · 甜声(语音包映射)",
+        "status": "mapped"
+      }
+    ],
+    "note": "仅编译自研参数与参考特征；第三方专有音频数据未复制、未解码、未改写为可播放音频。"
+  }
+]

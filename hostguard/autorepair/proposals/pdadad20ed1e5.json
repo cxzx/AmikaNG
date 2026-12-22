@@ -1,0 +1,14 @@
+{
+  "id": "pdadad20ed1e5",
+  "target": "demo.py",
+  "target_abs": "C:\\Users\\Terry\\AppData\\Local\\Temp\\tmpohqo8d3s\\amika_ng\\demo.py",
+  "reason": "",
+  "created_at": 1797866288,
+  "source": "def f():\n    return eval('1')\n",
+  "sha256": "07bd24621a912f22eb4253c8dcaa43cb066f07d58cf102fcf80e3e99bc996de1",
+  "syntax_ok": false,
+  "validation_error": "禁止调用 eval()",
+  "diff": "--- old/demo.py\n+++ new/demo.py\n@@ -1,2 +1,2 @@\n-def answer():\n-    return 1\n+def f():\n+    return eval('1')\n",
+  "diff_lines": 7,
+  "status": "proposed"
+}
