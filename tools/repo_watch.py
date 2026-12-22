@@ -5,6 +5,7 @@
 产物只写 data/repo_watch/；不改动主核文件数。
 """
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -14,7 +15,7 @@ SRC = Path(r"C:\Users\Terry\DoubaoWork\chats\2026-12-20\new-chat\AmikaNG")
 PY = r"C:\Users\Terry\AppData\Local\Programs\Python\Python311\python.exe"
 OUT = RUN / "data" / "repo_watch"
 OUT.mkdir(parents=True, exist_ok=True)
-DEADLINE = time.time() + 72 * 3600
+DEADLINE = time.time() + float(os.environ.get("WATCH_HOURS", "72")) * 3600
 ROUND_S = 1800
 
 
