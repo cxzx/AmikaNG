@@ -3858,6 +3858,12 @@ def build_parser() -> argparse.ArgumentParser:
                       help="把结果/语料转成自研模型训练问答对 JSONL（默认 data/supermodel/paper_corpus/paper_pairs.jsonl，会被训练语料自动并入）")
     p_pt.add_argument("--export-qa", dest="export_qa", action="store_true",
                       help="不检索，直接把本地论文语料（--corpus 或默认语料）转成训练问答对")
+    p_pt.add_argument("--fulltext", action="store_true",
+                      help="正文级采集（自研）：对 --corpus 或本次检索结果抓开放获取 PDF（arXiv/OpenAlex OA），抽正文生成训练问答")
+    p_pt.add_argument("--max-papers", dest="max_papers", type=int, default=None, help="--fulltext 最多尝试的论文篇数（默认 3）")
+    p_pt.add_argument("--fulltext-dir", dest="fulltext_dir", default=None, help="正文 txt 保存目录（默认 ~/.amika/portal_corpus/fulltext）")
+    p_pt.add_argument("--fulltext-out", dest="fulltext_out", default=None,
+                      help="正文级训练问答输出（默认 <store>/paper_corpus/fulltext_pairs.jsonl，训练自动并入）")
     p_pt.add_argument("--offline", action="store_true", help="只读本地缓存（站点失效时仍可查旧结果）")
     p_pt.add_argument("--save-cred", nargs=2, metavar=("CARD", "PWD"), default=None,
                       help="把卡密写入本机 ~/.amika/academic_portal.json（不入仓库）")

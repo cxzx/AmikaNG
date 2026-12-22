@@ -135,6 +135,7 @@ def collect_text_pairs(store_dir=None, *, include_builtin: bool = True,
         groups.append(load_text_jsonl_pairs(store / "web_corpus" / "web_pairs.jsonl"))
     if include_papers:
         groups.append(load_text_jsonl_pairs(store / "paper_corpus" / "paper_pairs.jsonl"))
+        groups.append(load_text_jsonl_pairs(store / "paper_corpus" / "fulltext_pairs.jsonl"))
     if include_benchmark:
         groups.append(load_eval_pairs(store))
     out: list[tuple[str, str]] = []
@@ -153,6 +154,7 @@ def text_data_summary(store_dir=None) -> dict:
     conv = len(load_text_jsonl_pairs(store / "conversations.jsonl"))
     web = len(load_text_jsonl_pairs(store / "web_corpus" / "web_pairs.jsonl"))
     papers = len(load_text_jsonl_pairs(store / "paper_corpus" / "paper_pairs.jsonl"))
+    fulltext = len(load_text_jsonl_pairs(store / "paper_corpus" / "fulltext_pairs.jsonl"))
     bench = len(load_eval_pairs(store))
     builtin = len(builtin_text_pairs())
     merged = len(collect_text_pairs(store))
@@ -161,12 +163,14 @@ def text_data_summary(store_dir=None) -> dict:
         "conversations_pairs": conv,
         "web_pairs": web,
         "paper_pairs": papers,
+        "fulltext_pairs": fulltext,
         "benchmark_pairs": bench,
         "merged_text_pairs": merged,
         "store_dir": str(store),
         "conversations_file": str(store / "conversations.jsonl"),
         "web_file": str(store / "web_corpus" / "web_pairs.jsonl"),
         "paper_file": str(store / "paper_corpus" / "paper_pairs.jsonl"),
+        "fulltext_file": str(store / "paper_corpus" / "fulltext_pairs.jsonl"),
         "benchmark_file": str(store / "eval_benchmark.json"),
     }
 

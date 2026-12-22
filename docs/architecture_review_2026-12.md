@@ -143,6 +143,20 @@ graph TD
     `train_from_config` 改用该函数；训练日志与 meta/summary 新增 `paper_pairs` 计数；
   - 测试：`tests/test_portal_training_bridge.py` 增至 4 例（含"空库不退化"与"train_from_config 必须调用 collect_train_pairs"源码回归断言），19 passed。
   - 后果：`amika portal … --export-qa` 产出的论文问答无需任何手工搬移，下一次自研训练自动消化。
+- **第五轮：正文级训练（自研解决，只走公开开放获取，不碰风控）**：
+  - 边界：门户 `/doDownload` 的 `ddata` 签名 + CNKI TrackRisk 令牌仍不伪造、不绕过；改为自研"OA 全文通道"——
+    只抓 arXiv PDF、OpenAlex 给出的 OA `pdf_url`/`oa_url`、记录自带直链 `.pdf`，无 OA 的中文记录直接跳过记 `no_oa_fulltext`；
+  - 新模块 `amika_ng/paper_fulltext.py`（纯 stdlib + 可选 pypdf）：
+    `fulltext_candidates`（显式 pdf_url → arXiv abs→pdf → DOI→OpenAlex OA 解析）、`fetch_pdf`（仅 http/https、仅 `%PDF` 开头、限 30 MB）、
+    `extract_pdf_text`（优先 pypdf；缺失/失败时退回自研最小 PDF 解析器：`FlateDecode` 解压 + `Tj/TJ/'/"` 文本串 + `Td/T*` 换行）、
+    `chunk_text`（段落/句子切 160–700 字片段）、`fulltext_to_qa`（1 条摘要问答 + 段落续写对）、
+    `harvest_fulltext`（txt 落 `~/.amika/portal_corpus/fulltext/`，问答落 `<store>/paper_corpus/fulltext_pairs.jsonl`，跨轮去重）；
+  - CLI：`amika portal --fulltext [<检索词> | --corpus 语料.jsonl] [--max-papers N] [--fulltext-dir 目录] [--fulltext-out 文件]`；
+  - 训练并入：`training_data.collect_text_pairs(include_papers=True)` 同时读 `fulltext_pairs.jsonl`，`text_data_summary` 加 `fulltext_pairs/fulltext_file`；
+    `train.collect_train_pairs` 返回 5 元组（多出 `n_fulltext`），日志与 meta/summary 加 `fulltext_pairs`；
+  - 测试：新增 `tests/test_paper_fulltext.py` 6 例（自造最小 FlateDecode PDF 测内置解析、pypdf/内置自动、转义、候选、HTML/超限/非 http 拒绝、摘要+续写问答、采集→训练并入与二次去重），
+    与 `test_portal_training_bridge.py` 合计 10 passed；门户+训练数据回归 21 passed。
+  - 诚实边界：正文级对=摘要问答+段落续写（续写对刻画论文行文，不等于"学会推理"）；无 OA 全文的中文论文仍只有元数据级问答；pypdf 缺失时内置解析器对 CID 中文字体不可靠（诚实降级，不假装成功）。
 - 后果：+ 检索/语料能力可编程、可缓存、可兜底、可离线复现；− 仍受第三方站点可用性影响（已用缓存+OpenAlex 缓解），
   上游改版时 `parse_grid` 需同步更新（已有 fixture 测试锁住结构）。
 

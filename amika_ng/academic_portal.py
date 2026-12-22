@@ -739,6 +739,9 @@ def cmd_portal(args) -> int:
         p = save_credentials(args.save_cred[0], args.save_cred[1])
         print(f"卡密已写入本机：{p}（不入仓库）")
         return 0
+    if getattr(args, "fulltext", False):
+        from .paper_fulltext import run_fulltext_cli
+        return run_fulltext_cli(args)
     if getattr(args, "export_qa", False):
         try:
             st = export_training_jsonl(getattr(args, "corpus", None), getattr(args, "qa_out", None))
