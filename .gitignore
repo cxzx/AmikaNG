@@ -25,3 +25,6 @@ vmlinuz*
 busybox*
 amika-ai-rescue
 AmikaNG-Setup-*.exe
+# 评测训练检查点/中间产物与 hostguard 自动修复噪声不入库
+experiments/eval_runs/
+hostguard/autorepair/

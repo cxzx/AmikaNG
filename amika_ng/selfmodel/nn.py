@@ -449,11 +449,18 @@ class MultiHeadAttention(Module):
 
 
 class SwiGLU(Module):
-    """SwiGLU 前馈层：silu(x Wg) * (x Wu) -> Wd，现代大模型常用 FFN 结构。"""
+    """SwiGLU 前馈层：silu(x Wg) * (x Wu) -> Wd，现代大模型常用 FFN 结构。
 
-    def __init__(self, dim: int, hidden_dim: int, rng: Optional[np.random.Generator] = None) -> None:
+    clamp_limit（可选，clean-room 借鉴 gpt-oss SwiGLU 限幅思想，自研实现）：
+    门控支路上限幅、线性支路 ±限幅，抑制极端预激活 destabilize 训练；
+    限幅区外梯度为 0。默认 None = 不限幅（行为与旧版完全一致）。
+    """
+
+    def __init__(self, dim: int, hidden_dim: int, rng: Optional[np.random.Generator] = None,
+                 clamp_limit: Optional[float] = None) -> None:
         super().__init__()
         self.dim, self.hidden_dim = dim, hidden_dim
+        self.clamp_limit = float(clamp_limit) if clamp_limit else None
         rng = rng or np.random.default_rng(0)
         self.Wg = Param(xavier_uniform((dim, hidden_dim), rng), "Wg")
         self.Wu = Param(xavier_uniform((dim, hidden_dim), rng), "Wu")
@@ -467,23 +474,34 @@ class SwiGLU(Module):
         x = np.asarray(x, dtype=np.float64)
         old_shape = x.shape
         x2 = x.reshape(-1, self.dim)
-        gate = x2 @ self.Wg.data
-        up = x2 @ self.Wu.data
+        gate_raw = x2 @ self.Wg.data
+        up_raw = x2 @ self.Wu.data
+        lim = self.clamp_limit
+        if lim is not None:
+            gate = np.minimum(gate_raw, lim)
+            up = np.clip(up_raw, -lim, lim)
+            mg = (gate_raw < lim).astype(np.float64)
+            mu = (np.abs(up_raw) < lim).astype(np.float64)
+        else:
+            gate, up, mg, mu = gate_raw, up_raw, None, None
         sig = 1.0 / (1.0 + np.exp(-gate))
         silu = gate * sig
         h = silu * up
         y = h @ self.Wd.data
-        self._cache = (x2, old_shape, gate, up, sig, silu, h)
+        self._cache = (x2, old_shape, gate, up, sig, silu, h, mg, mu)
         return y.reshape(old_shape[:-1] + (self.dim,))
 
     def backward(self, dout: np.ndarray) -> np.ndarray:
-        x2, old_shape, gate, up, sig, silu, h = self._cache
+        x2, old_shape, gate, up, sig, silu, h, mg, mu = self._cache
         d2 = np.asarray(dout, dtype=np.float64).reshape(-1, self.dim)
         self.Wd.grad += h.T @ d2
         dh = d2 @ self.Wd.data.T
         dsilu = dh * up
         dup = dh * silu
         dgate = dsilu * sig * (1.0 + gate * (1.0 - sig))
+        if mg is not None:
+            dgate = dgate * mg
+            dup = dup * mu
         self.Wg.grad += x2.T @ dgate
         self.Wu.grad += x2.T @ dup
         dx = dgate @ self.Wg.data.T + dup @ self.Wu.data.T
@@ -1496,7 +1514,8 @@ class TransformerBlock(Module):
     """Pre-Norm Transformer 块：RMSNorm + 多头因果注意力 + 残差；RMSNorm + SwiGLU + 残差。"""
 
     def __init__(self, d_model: int, num_heads: int, ffn_dim: int,
-                 rng: Optional[np.random.Generator] = None) -> None:
+                 rng: Optional[np.random.Generator] = None,
+                 swiglu_limit: Optional[float] = None) -> None:
         super().__init__()
         rng = rng or np.random.default_rng(0)
         self.d_model = d_model
@@ -1505,7 +1524,7 @@ class TransformerBlock(Module):
         self.ln1 = RMSNorm(d_model)
         self.attn = MultiHeadAttention(d_model, num_heads, rng)
         self.ln2 = RMSNorm(d_model)
-        self.ffn = SwiGLU(d_model, ffn_dim, rng)
+        self.ffn = SwiGLU(d_model, ffn_dim, rng, clamp_limit=swiglu_limit)
         self._modules = [self.ln1, self.attn, self.ln2, self.ffn]
         self._x = None
 
@@ -1533,7 +1552,8 @@ class TransformerLM(Module):
     def __init__(self, vocab_size: int, d_model: int = 64, num_layers: int = 2,
                  num_heads: int = 4, ffn_dim: int = 160, max_seq: int = 128,
                  dropout: float = 0.0, tie_weights: bool = True,
-                 rng: Optional[np.random.Generator] = None) -> None:
+                 rng: Optional[np.random.Generator] = None,
+                 swiglu_limit: Optional[float] = None) -> None:
         super().__init__()
         rng = rng or np.random.default_rng(0)
         self.vocab_size, self.d_model = int(vocab_size), int(d_model)
@@ -1542,7 +1562,8 @@ class TransformerLM(Module):
         self.tie_weights = bool(tie_weights)
         self.token_emb = Embedding(vocab_size, d_model, rng, std=0.02)
         self.pos_emb = Param(rng.normal(0.0, 0.02, size=(max_seq, d_model)), "pos_emb")
-        self.blocks = [TransformerBlock(d_model, num_heads, ffn_dim, rng) for _ in range(num_layers)]
+        self.blocks = [TransformerBlock(d_model, num_heads, ffn_dim, rng, swiglu_limit=swiglu_limit)
+                       for _ in range(num_layers)]
         self.ln_f = RMSNorm(d_model)
         self.drop = Dropout(dropout, rng)
         self.head = None if tie_weights else Param(xavier_uniform((d_model, vocab_size), rng), "head")

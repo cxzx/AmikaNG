@@ -157,6 +157,7 @@ class SuperBodyModuleTests(unittest.TestCase):
                 "enabled": True, "memory_enabled": True, "body_enabled": True, "auto_emotion": True,
                 "frame_dir": str(self.dir / "frames"), "audio_dir": str(self.dir / "audio"),
                 "vad_enabled": False,
+                "chat_casual_selfchat": False,  # 本文件验证大脑直连接线，闲聊快路径另有专测
             },
         }
 
@@ -334,10 +335,19 @@ class SuperBodyModuleTests(unittest.TestCase):
     def test_pet_assistant_uses_superbody_for_chat_camera_and_status(self):
         cfg = json.loads(json.dumps(self.base_cfg))
         cfg["superbody"]["memory_enabled"] = False
+        cfg["superbody"]["chat_fallback"] = False  # 接线测试：关闭质量门，避免随机回退干扰 source 断言
+        cfg["superbody"]["chat_casual_selfchat"] = False  # 接线测试：关闭闲聊快路径，验证大脑直连
         comp = _Companion()
         mem = _Mem()
         a = PetAssistant(cfg, companion=comp, memory=mem, auto_speak=False)
         a.superbody._vision = _Vision(self.ppm)
+
+        class _WiringBrain:  # 确定性大脑：本测试验证接线，不依赖真实大脑输出质量
+            def chat(self, messages, **kw):
+                from amika_ng.backends.base import ChatResult
+                return ChatResult(content="你好呀，艾米卡在。", model="amika-super-1",
+                                  raw={"source": "amika_super"})
+        a.superbody._brain = _WiringBrain()
         r = a.handle("看下摄像头")
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["kind"], "look")

@@ -43,6 +43,7 @@ DEFAULT_LM_CONFIG = {
     # 2026 开源阵营思想（gpt-oss / Kimi K3 / Qwen3.8-Flash-Next，clean-room 自研）：
     # 注意力_sink（softmax 分母可学习偏置）、top-k softmax 门控、分位数均衡、micro-block 索引器、NTK 位置缩放
     "attn_sink": False, "gate_mode": "sigmoid_norm", "balance_mode": "mean",
+    "act_limit": 0.0,   # FFN 预激活限幅（clean-room 借鉴 gpt-oss SwiGLU clamp 思想，0=关闭）
     "index_block": 1, "rope_yarn": 1.0,
     # Meta Llama4 iRoPE 思想：部分全局层完全不用 RoPE（0=关闭）
     "nope_every": 0,
@@ -486,17 +487,21 @@ class LatentMoELM:
             if not sel.any():
                 ex.append(None)
                 continue
-            a = h2[sel] @ P[pre + f"e{e}.w1"]
+            a_raw = h2[sel] @ P[pre + f"e{e}.w1"]
+            lim = float(c.get("act_limit") or 0.0)
+            a = np.clip(a_raw, -lim, lim) if lim > 0 else a_raw
             u = _gelu(a)
             ye = u @ P[pre + f"e{e}.w2"]
             out[sel] += w[sel][:, None] * ye
-            ex.append({"sel": sel, "w": w, "a": a, "u": u, "ye": ye, "mask": mask})
+            ex.append({"sel": sel, "w": w, "a": a, "a_raw": a_raw, "u": u, "ye": ye, "mask": mask})
         sh = []
         for si in range(c["n_shared_experts"]):
-            a = h2 @ P[pre + f"s{si}.w1"]
+            a_raw = h2 @ P[pre + f"s{si}.w1"]
+            lim = float(c.get("act_limit") or 0.0)
+            a = np.clip(a_raw, -lim, lim) if lim > 0 else a_raw
             u = _gelu(a)
             out = out + u @ P[pre + f"s{si}.w2"]
-            sh.append({"a": a, "u": u})
+            sh.append({"a": a, "a_raw": a_raw, "u": u})
         if tape is not None:
             tape.update({"s": s, "idx": idx, "gates": gates, "gsum": gsum, "ex": ex,
                          "sh": sh, "h2": h2, "gate_mode": c["gate_mode"]})
@@ -505,11 +510,14 @@ class LatentMoELM:
     def _ffn_bwd(self, pre, t, dout, B, T, grads):
         c, P = self.cfg, self.params
         d, fe = c["d_model"], max(4, c["d_ff"] // c["expert_seg"])
+        lim = float(c.get("act_limit") or 0.0)
         h2 = t["h2"]
         dh2 = np.zeros_like(h2)
         for si, st in enumerate(t["sh"]):
             grads[pre + f"s{si}.w2"] += st["u"].reshape(-1, c["d_ff"]).T @ dout.reshape(-1, d)
             da = _gelu_backward(st["a"], dout @ P[pre + f"s{si}.w2"].T)
+            if lim > 0:
+                da = da * (np.abs(st["a_raw"]) < lim)
             grads[pre + f"s{si}.w1"] += h2.reshape(-1, d).T @ da.reshape(-1, c["d_ff"])
             dh2 += da @ P[pre + f"s{si}.w1"].T
         dg = np.zeros_like(t["gates"])                      # (B,T,K)
@@ -520,6 +528,8 @@ class LatentMoELM:
             dye = dout[sel] * w[sel][:, None]
             grads[pre + f"e{e}.w2"] += et["u"].T @ dye
             da = _gelu_backward(et["a"], dye @ P[pre + f"e{e}.w2"].T)
+            if lim > 0:
+                da = da * (np.abs(et["a_raw"]) < lim)
             grads[pre + f"e{e}.w1"] += h2[sel].T @ da
             dh2[sel] += da @ P[pre + f"e{e}.w1"].T
             dw = np.sum(dout[sel] * et["ye"], axis=-1)

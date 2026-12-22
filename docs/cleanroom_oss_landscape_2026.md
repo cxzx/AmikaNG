@@ -49,6 +49,7 @@ OpenAI 组织侧（github.com/openai）可借鉴的**工程思想**（不取其�
 | YaRN/NTK 长上下文外推 | 全局基频 NTK 式缩放 | rope_yarn | 同上 |
 | Meta Llama4 iRoPE | 部分全局层完全不用 RoPE（与有 RoPE 层交替） | nope_every | tests/test_latent_moe_v3.py |
 | Meta early-fusion 原生多模态 | 文本/图像/音频 token 同 backbone + modality ids（已有） | multimodal_core | tests/test_mm_lite.py |
+| gpt-oss SwiGLU 预激活限幅（第二轮源码研读） | GELU FFN 前置 ±限幅 + nn.SwiGLU clamp_limit；限幅区外梯度 0 | act_limit / swiglu_limit（默认 0/None 关闭） | tests/test_act_limit.py（gradcheck） |
 
 **未落地（登记为后续方向，诚实标注未实现）**：mHC 双随机残差混合、Attention Residuals 跨层选择性残差、GDN 线性注意力混合层、Engram 条件记忆、MXFP4 权重量化（当前仅 KV 量化）、harmony 式通道渲染器、SiTU-GLU。
 
@@ -76,3 +77,30 @@ OpenAI 组织侧（github.com/openai）可借鉴的**工程思想**（不取其�
 - `experiments/eval_harness.py`：样例级明细 + 同源汇总 + (seed,sample) 配对 bootstrap CI + 红线门槛（gradcheck / 禁外部 ML / 回归）+ 显式准出结论；未执行项标未执行。
 - 红线不被综合分抵消：任一红线失败 → release_ok=False，即使配对收益显著。
 - agent 工程：核心需求门、证据分级、ambiguous 写操作先对账再重试（与本工程 git push 重试策略一致）。
+
+## 5. 第二轮开源旗舰源码研读（2026-12-22，只读研读，未复制源码）
+
+调取对象：gpt-oss 官方参考实现 `gpt_oss/torch/model.py`
+（https://raw.githubusercontent.com/openai/gpt-oss/main/gpt_oss/torch/model.py）。
+github.com blob 页被合规拦截、`gpt_oss/pytorch/` 为死链，正确路径为 `gpt_oss/torch/`。
+
+研读到的公开思想（仅学思想，自研落码）：
+- attention sink：每头可学习 softmax 分母偏置（"可以不关注任何 token"）——**第一轮已落地**（attn_sink）。
+- softmax-over-selected 门控（top-k 内 softmax）——**已落地**（gate_mode="softmax_topk"）。
+- 交替 sliding_window（layer_idx%2==0 层 128 带窗）——与本工程 local_every 局部/全局同族，登记为配置变体。
+- **SwiGLU 预激活限幅**：门控支路上限幅、线性支路 ±限幅（limit=7.0，alpha=1.702），抑制极端预激活、稳定大规模训练——**本轮新落地**。
+
+本轮自研落地（clean-room，全部手写 NumPy + 有限差分梯度校验）：
+- `nn.SwiGLU(clamp_limit=...)`：门控 min(gate,limit)、线性 clip(±limit)，限幅区外梯度 0。
+- `SelfLM` / `LatentMoELM` 配置 `act_limit`：GELU 前置 ±限幅（本工程 FFN 为 GELU，思想适配而非照搬 SwiGLU 结构），路由/共享专家同等待遇。
+- 默认 0/None 关闭 → 零行为变化；tests/test_act_limit.py 6 例 gradcheck + 关闭等价断言通过。
+
+诚实 A/B（experiments/act_limit_ab.py，3 种子×200 步，同 eval_harness A 臂配方）：
+- 当前 d64 规模预激活幅值实测 ≤0.77，limit=7.0 不触发 → 与基线逐位一致（val/eval/top1 差值 0，CI[0,0]，不显著）。
+  结论：该机制是面向更大规模/更长训练的稳定性保护，**当前规模不宣称收益**。
+- 紧限幅 0.5（真实触发限幅）对照：val_loss +0.067、eval_loss +0.082、top1 −0.016，配对 CI 均显著（变差）。
+  说明机制确实接入训练路径，且在小规模下紧限幅会限制容量；故默认关闭，面向更大规模稳定性而非当前收益。
+  详见 experiments/act_limit_ab_tight_results.json。
+
+后续思想路线（未实现，登记）：mHC 双随机残差混合、Attention Residuals 跨层选择性残差、GDN 线性注意力、
+Engram 条件记忆、MXFP4 权重量化、harmony 通道渲染器、SiTU-GLU。

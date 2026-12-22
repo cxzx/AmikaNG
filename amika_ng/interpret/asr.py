@@ -41,8 +41,11 @@ def _resample_pcm16(data: bytes, from_rate: int, to_rate: int) -> bytes:
 
 
 def ensure_wav_16k_mono(path: str | Path, out_dir: Optional[str | Path] = None) -> Path:
-    """确保输入是 16kHz 单声道 16 位 WAV；必要时转换到临时文件。"""
-    src = Path(path)
+    """确保输入是 16kHz 单声道 16 位 WAV；必要时转换到临时文件。
+
+    始终返回绝对路径：whisper-cli 以 binary 所在目录为 cwd 运行，相对路径会找不到输入。
+    """
+    src = Path(path).resolve()
     if not src.is_file():
         raise AsrError(f"音频文件不存在：{src}")
     try:
@@ -75,7 +78,7 @@ def ensure_wav_16k_mono(path: str | Path, out_dir: Optional[str | Path] = None) 
         wav.setsampwidth(2)
         wav.setframerate(16000)
         wav.writeframes(pcm)
-    return out
+    return out.resolve()
 
 
 def _parse_whisper_timestamp(value: str) -> float:

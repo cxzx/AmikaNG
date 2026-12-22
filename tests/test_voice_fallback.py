@@ -52,6 +52,15 @@ class DegenerateTextTests(unittest.TestCase):
         for good in ("你好，今天天气很好", "hello world", "Привет", "打扰了二位"):
             self.assertTrue(sbm._asr_text_usable(good, None), good)
 
+    def test_asr_mixed_script_gibberish_rejected(self):
+        # 真实人声实测：原型 ASR 的多文字家族混排乱码必须判不可用（zh 与 auto 均然）
+        for bad in ("иs是alrerrlelimкamecyr", "rleo吗eоniorнesevaeedнài",
+                    "оerte모jiiociuuaoseiealhsмelala사anyう"):
+            self.assertFalse(sbm._asr_text_usable(bad, "zh"), bad)
+            self.assertFalse(sbm._asr_text_usable(bad, None), bad)
+        self.assertTrue(sbm._asr_text_usable("Привет как дела", None))   # 纯俄语仍可用
+        self.assertFalse(sbm._asr_text_usable("你好привет", "zh"))       # 汉混西里尔
+
 
 class AsrFallbackTests(unittest.TestCase):
     def setUp(self):
@@ -100,7 +109,7 @@ class ChatFallbackTests(unittest.TestCase):
         self.cfg = {"superbody": {
             "enabled": True, "memory_enabled": False, "remember_messages": False,
             "anthropomorphic": False, "human_chat": False, "auto_emotion": False,
-            "control_tokens": False, "inject_protocol": False, "auto_tools": False,
+            "control_tokens": False, "inject_protocol": False, "auto_tools": False, "chat_casual_selfchat": False,
         }}
 
     def test_degenerate_reply_falls_back_to_selfchat(self):
@@ -133,7 +142,7 @@ class FluencyGateTests(unittest.TestCase):
         self.cfg = {"superbody": {
             "enabled": True, "memory_enabled": False, "remember_messages": False,
             "anthropomorphic": False, "human_chat": False, "auto_emotion": False,
-            "control_tokens": False, "inject_protocol": False, "auto_tools": False,
+            "control_tokens": False, "inject_protocol": False, "auto_tools": False, "chat_casual_selfchat": False,
         }}
 
     def test_load_and_score_on_fixture_corpus(self):
@@ -186,6 +195,70 @@ class FluencyGateTests(unittest.TestCase):
             out = body.chat("打扰了，我有一事相求", lang="zh-CN")
         self.assertTrue(out["fallback"])
 
+    def test_low_coverage_gibberish_falls_back(self):
+        # 探针实测：无重复/无生僻字的纯汉字乱码，二元组覆盖率 0.357 < 0.4 → 相对门（0 边际）
+        body = sbm.SuperBody(self.cfg, brain=_Router("高败或发货清的留你保留一下来法。"))
+        out = body.chat("打扰了，我有一事相求", lang="zh-CN")
+        self.assertTrue(out["fallback"])
+        self.assertEqual(out["source"], "selfchat_fallback")
+
+    def test_coverage_helper(self):
+        model = ({"你好": 1, "好呀": 1, "呀吗": 1}, {"你": 1, "好": 1, "呀": 1, "吗": 1})
+        self.assertEqual(sbm._bigram_coverage("你好呀吗", model), 1.0)
+        self.assertIsNone(sbm._bigram_coverage("你好呀", model))  # 二元组不足不判
+        self.assertIsNone(sbm._bigram_coverage("你好呀吗", None))
+
+    def test_structural_gibberish_falls_back(self):
+        # 探针实测漏网变体：符号/拉丁噪声与协议括号泄漏、汉字占比过低
+        for bad in ("[{} SRTMT y-10]", "月通过的变先确任全成把文本1] inpudi:200000}]"):
+            body = sbm.SuperBody(self.cfg, brain=_Router(bad))
+            out = body.chat("你好呀", lang="zh-CN")
+            self.assertTrue(out["fallback"], bad)
+            self.assertEqual(out["source"], "selfchat_fallback")
+
+    def test_zh_reply_with_numbers_or_english_kept(self):
+        # 隔离结构门：通顺度分数置为高于下限，只验证数字/英文混排不被误杀
+        with mock.patch.object(sbm, "_fluency_score", return_value=-6.0):
+            for good in ("建议每天走30分钟，坚持一个月。", "用Python写个脚本就行"):
+                body = sbm.SuperBody(self.cfg, brain=_Router(good))
+                out = body.chat("给我个建议", lang="zh-CN")
+                self.assertFalse(out["fallback"], good)
+                self.assertEqual(out["text"], good)
+
+    def test_nonadjacent_repeat_triggers_gate_but_reduplication_kept(self):
+        # "保留你保留"=非相邻重复（退化）；"考虑考虑"=相邻动词重叠（合法）
+        with mock.patch.object(sbm, "_load_fluency_model", return_value=({}, {})), \
+             mock.patch.object(sbm, "_fluency_score",
+                               side_effect=lambda t, m: -7.45 if "保留你保留" in t else -6.4):
+            body = sbm.SuperBody(self.cfg, brain=_Router("高败或发通会保留你保留水。"))
+            out = body.chat("打扰了，我有一事相求", lang="zh-CN")
+        self.assertTrue(out["fallback"])
+        with mock.patch.object(sbm, "_fluency_score", return_value=-6.0):
+            body = sbm.SuperBody(self.cfg, brain=_Router("让我考虑考虑再答复你。"))
+            out = body.chat("这事怎么办", lang="zh-CN")
+        self.assertFalse(out["fallback"])
+
+    def test_oov_char_triggers_relative_gate_above_floor(self):
+        # 实测漏网变体含语料外生僻字"袃"：即使分数高于下限，OOV 也进入相对门（margin=0）
+        reply = "高败或效通过的权袃号安全，避。"
+        uni = {c: 1 for c in reply if "\u4e00" <= c <= "\u9fff" and c != "袃"}
+        with mock.patch.object(sbm, "_load_fluency_model", return_value=({}, uni)), \
+             mock.patch.object(sbm, "_fluency_score",
+                               side_effect=lambda t, m: -6.8 if t == reply else -6.4):
+            body = sbm.SuperBody(self.cfg, brain=_Router(reply))
+            out = body.chat("打扰了，我有一事相求", lang="zh-CN")
+        self.assertTrue(out["fallback"])
+
+    def test_no_oov_above_floor_keeps_reply(self):
+        reply = "我觉得这个想法不错，可以试试看。"
+        uni = {c: 1 for c in reply if "\u4e00" <= c <= "\u9fff"}
+        with mock.patch.object(sbm, "_load_fluency_model", return_value=({}, uni)), \
+             mock.patch.object(sbm, "_fluency_score", return_value=-6.8):
+            body = sbm.SuperBody(self.cfg, brain=_Router(reply))
+            out = body.chat("你觉得这个方案行吗", lang="zh-CN")
+        self.assertFalse(out["fallback"])
+        self.assertEqual(out["text"], reply)
+
     def test_relative_gate_keeps_comparable_reply(self):
         with mock.patch.object(sbm, "_load_fluency_model", return_value=({"x": 1}, {"x": 1})), \
              mock.patch.object(sbm, "_fluency_score", return_value=-7.2):
@@ -195,5 +268,85 @@ class FluencyGateTests(unittest.TestCase):
         self.assertEqual(out["text"], "我觉得这个想法不错，可以试试看。")
 
 
+class CasualRouteTests(unittest.TestCase):
+    """闲聊快路径：明确意图直接走自研聊天器；开放问题仍交给超模型。"""
+
+    def setUp(self):
+        self.cfg = {"superbody": {
+            "enabled": True, "memory_enabled": False, "remember_messages": False,
+            "anthropomorphic": False, "human_chat": False, "auto_emotion": False,
+            "control_tokens": False, "inject_protocol": False, "auto_tools": False,
+        }}
+
+    def test_casual_intent_skips_brain(self):
+        body = sbm.SuperBody(self.cfg, brain=_Router("高败或发货清求果影除日。"))
+        with mock.patch.object(body, "_call_brain", side_effect=AssertionError("闲聊不应调用大脑")):
+            out = body.chat("你好呀", lang="zh-CN")
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["source"], "selfchat_casual")
+        self.assertFalse(sbm._degenerate_text(out["text"]))
+
+    def test_open_query_uses_brain(self):
+        cfg = {"superbody": dict(self.cfg["superbody"], chat_fluency_gate=False)}
+        body = sbm.SuperBody(cfg, brain=_Router("量子纠缠是两粒子状态关联的现象。"))
+        out = body.chat("量子纠缠是什么", lang="zh-CN")
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["text"], "量子纠缠是两粒子状态关联的现象。")
+
+    def test_casual_disabled_uses_brain(self):
+        cfg = {"superbody": dict(self.cfg["superbody"], chat_casual_selfchat=False)}
+        body = sbm.SuperBody(cfg, brain=_Router("你好呀，我在呢。"))
+        out = body.chat("你好呀", lang="zh-CN")
+        self.assertEqual(out["text"], "你好呀，我在呢。")
+
+
+class WavPathTests(unittest.TestCase):
+    def test_ensure_wav_returns_absolute_path(self):
+        # whisper-cli 以 binary 目录为 cwd 运行，相对输入路径会退出码2（实测根因）
+        from amika_ng.interpret.asr import ensure_wav_16k_mono
+        with tempfile.TemporaryDirectory() as td:
+            wav = _write_wav(Path(td) / "abs.wav")
+            out = ensure_wav_16k_mono(wav)
+            self.assertTrue(out.is_absolute())
+            rel = Path("data") / "diag_voice" / "rel_probe.wav"
+            rel.parent.mkdir(parents=True, exist_ok=True)
+            _write_wav(rel)
+            try:
+                out2 = ensure_wav_16k_mono(rel)
+                self.assertTrue(out2.is_absolute())
+            finally:
+                rel.unlink(missing_ok=True)
+
+
+class GateContractRegressionTests(unittest.TestCase):
+    """全量回归暴露的两处契约修复：人格追踪不被闲聊快路径绕过；数字事实回复不被统计门误替换。"""
+
+    def setUp(self):
+        self.cfg = {"superbody": {
+            "enabled": True, "memory_enabled": False, "remember_messages": False,
+            "human_chat": False, "auto_emotion": False,
+            "control_tokens": False, "inject_protocol": False, "auto_tools": False,
+        }}
+
+    def test_casual_does_not_bypass_persona_tracking(self):
+        # anthropomorphic 默认 True：人格/情绪注入须走大脑，闲聊快路径不得绕过
+        body = sbm.SuperBody(self.cfg, brain=_Router("你好呀，我在呢。"))
+        out = body.chat("你好呀", lang="zh-CN")
+        self.assertEqual(out["text"], "你好呀，我在呢。")
+        self.assertNotEqual(out["source"], "selfchat_casual")
+
+    def test_numeric_factual_reply_kept_despite_low_coverage(self):
+        cfg = {"superbody": dict(self.cfg["superbody"], anthropomorphic=False)}
+        reply = "保本点是 34 件，也就是营业额 1700 元。"
+        with mock.patch.object(sbm, "_load_fluency_model", return_value=({"x": 1}, {"x": 1})), \
+             mock.patch.object(sbm, "_fluency_score", return_value=-6.0), \
+             mock.patch.object(sbm, "_bigram_coverage", return_value=0.1):
+            body = sbm.SuperBody(cfg, brain=_Router(reply))
+            out = body.chat("卖多少钱才能回本？", lang="zh-CN")
+        self.assertFalse(out["fallback"])
+        self.assertEqual(out["text"], reply)
+
+
 if __name__ == "__main__":
     unittest.main()
+

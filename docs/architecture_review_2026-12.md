@@ -1,0 +1,98 @@
+# AmikaNG 架构质量审查与设计优化（2026-12-22）
+
+范围：AI 助手程序全层（CLI / 桌宠助手 / agent / 设置 UI / WebUI / 编排层 superbody）+ 自研超模核心
+（selfmodel：nn / model / latent_moe / train / eval_harness）。方法：只读审查 + 体量统计 + 全量回归
+（修复后 1271 passed / 14 skipped；失败 3 项均非本轮引入：2 存量 + 1 环境顺序 flaky；本轮发现的 2 处回归已修复）+ 配对 A/B 实测。
+
+方向口径：开发方向对标华智冰项目的能力成长路线；产品实体仅为东方青龙（龙女）。
+clean-room 约束：只研读开源旗舰公开思想/源码，绝不复制/引用第三方源码进仓库，全部自研 NumPy 实现并梯度校验。
+
+## 1. 高层架构（现状）
+
+```mermaid
+graph TD
+    CLI["cli.py 入口/命令路由"] --> SB["superbody 编排层"]
+    PET["pet_assistant 桌宠助手"] --> SB
+    AGENT["agent 工具编排"] --> SB
+    SET["settings_ui 设置界面"] --> CFG["config 配置"]
+    WEB["webui 网页界面"] --> SB
+    CFG --> SB
+    SB --> BRAIN["selfmodel 超模大脑"]
+    SB --> SC["selfchat 拟人聊天器"]
+    SB --> RQ["reply_quality 质量门纯函数"]
+    SB --> ASR["interpret.asr 语音识别"]
+    SB --> TTS["interpret.tts 语音合成"]
+    SB --> CAP["capabilities 能力中枢/工具"]
+    BRAIN --> NN["nn.py 算子库"]
+    BRAIN --> LM["model.py SelfLM 主核"]
+    BRAIN --> MOE["latent_moe.py 潜变量MoE变体"]
+    LM --> TRAIN["train.py 训练/课程/回放"]
+    MOE --> TRAIN
+    TRAIN --> EVAL["eval_harness 评测/红线准出"]
+```
+
+## 2. 审查发现（证据）
+
+| # | 发现 | 证据 | 处置 |
+|---|---|---|---|
+| F1 | god-module：cli.py 6497 行/109 函数、settings_ui 2107/74、pet_assistant 1993/59、superbody 1579/69、nn.py 2173 行/45 类 | 体量统计 | 登记分阶段拆分路线（ADR-001/006），本轮先抽离质量门纯函数 |
+| F2 | 质量门纯函数与编排耦合在 superbody，单测须 mock 整模块 | 代码审查 | 已抽离 reply_quality.py，superbody re-export 保兼容（ADR-002） |
+| F3 | 闲聊快路径绕过大脑 → 人格/情绪注入契约被破坏 | test_persona_anthropomorphism 回归失败 | 快路径仅在 anthropomorphic=False 生效（ADR-003） |
+| F4 | 统计质量门误替换工具回注的事实性/数字回复 | test_features_027_supercaps 回归失败（"保本点 34 件"被替换成闲聊模板） | 工具结果非空时跳过统计门；数字回复豁免低覆盖信号（ADR-004） |
+| F5 | 主核 FFN 无预激活限幅，大规模训练稳定性缺保护 | gpt-oss 源码研读（swiglu clamp） | 自研 act_limit 限幅落地+gradcheck；默认 0 关闭（ADR-005） |
+| F6 | 存量失败 2 项（pet_app ctypes.WinDLL 依赖检查、numpy 预导入保持） | 干净 HEAD 复跑确认 | 登记为存量，非本轮引入 |
+
+## 3. 架构决策记录（ADR）
+
+### ADR-001：保持模块化单体，不做微服务
+- 状态：Accepted
+- 背景：本工程为单机/接力训练的桌面 AI 助手，非高并发在线服务。
+- 决策：维持模块化单体（入口层→编排层→能力/模型层），按职责而非按进程拆分。
+- 备选：微服务/多进程网关——引入部署与运维复杂度，与单机桌宠形态不符。
+- 权衡：以进程内耦合换取零运维与低延迟；god-module 用模块内分层+纯函数抽离缓解，而非拆服务。
+
+### ADR-002：质量门纯函数抽离为 reply_quality.py
+- 状态：Accepted（已实施）
+- 背景：_degenerate_text/_asr_text_usable/_load_fluency_model/_fluency_score/_bigram_coverage 与编排无关，却嵌在 superbody。
+- 决策：抽离为独立纯函数模块；superbody 以 re-export 保持调用与测试 mock 接缝（mock.patch.object(sbm, ...) 仍生效）。
+- 后果：+ 可单测/可复用/可替换；− 多一个模块与一层间接。门编排（阈值/相对回退/工具豁免）仍留在 superbody.chat。
+
+### ADR-003：闲聊快路径让位于人格/情绪追踪契约
+- 状态：Accepted（已实施）
+- 背景：快路径直接走 selfchat 绕过大脑，导致 anthropomorphic=True 时人格系统提示注入与情绪追踪失效（回归失败）。
+- 决策：快路径仅在 anthropomorphic=False 时启用；默认（True）走大脑+质量门兜底。
+- 权衡：默认闲聊失去零延迟快路径，但保住人格契约与质量门兜底；残余开放聊天乱码风险登记，根治靠扩训练。
+
+### ADR-004：质量门豁免工具回注与数字事实回复
+- 状态：Accepted（已实施）
+- 背景：字级二元组统计门把"保本点是 34 件，营业额 1700 元"判低覆盖并替换成闲聊模板，破坏事实性回答。
+- 决策：tool_results 非空时跳过结构/统计门（仅保留退化硬门）；含 ≥2 数字的回复不触发低覆盖信号。
+- 后果：+ 事实/工具回复不被误伤；− 工具回复若真退化仅靠退化硬门兜底（可接受，工具输出本身结构化）。
+
+### ADR-005：FFN 预激活限幅（act_limit）作为大规模稳定性保护，默认关闭
+- 状态：Accepted（已实施，诚实标注当前规模无差异）
+- 背景：gpt-oss 公开源码 swiglu 对门控/线性支路限幅（limit=7.0）以稳定大规模训练。
+- 决策：clean-room 自研适配到本工程 GELU FFN（SelfLM/latent_moe）与 nn.SwiGLU（clamp_limit），配置 act_limit/swiglu_limit，默认 0/None 关闭；限幅区外梯度 0；有限差分梯度校验通过。
+- 实测：当前 d64 规模预激活幅值实测 ≤0.77，limit=7.0 不触发 → 3 种子×200 步 A/B 与基线逐位一致（无差异，符合预期）；紧限幅 0.5 真实触发，val+0.067/eval+0.082/top1−0.016 配对 CI 显著变差（小规模容量受限），证明机制已接入训练路径。详见 experiments/act_limit_ab_results.json 与 act_limit_ab_tight_results.json。
+- 权衡：该机制面向更大规模/更长训练的稳定性，当前规模不宣称收益；默认关闭保证零行为变化。
+
+### ADR-006：god-module 分阶段拆分路线（登记，未实施）
+- 状态：Proposed
+- 背景：cli/settings_ui/pet_assistant/nn 体量过大。
+- 决策：按"命令组/面板/渲染/算子族"分阶段抽离子模块，每次抽离配回归；不在本轮一次性大改（控制风险）。
+- 后果：+ 长期可维护；− 需多轮投入，暂以纯函数抽离与文档边界缓解。
+
+## 4. 风险与未执行项（诚实登记）
+- 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
+- mHC 双随机残差混合、Attention Residuals 跨层选择性残差、GDN 线性注意力、Engram 条件记忆、MXFP4 权重量化、harmony 渲染器、SiTU-GLU = 后续思想路线（未实现）。
+- 存量测试失败 2 项（F6）非本轮引入。
+- cli/settings_ui/pet_assistant/nn 拆分（ADR-006）未实施。
+
+## 5. 本轮验证证据
+- 修复后质量探针重跑（data/diag_voice/probe_after_fix.log）：ASR 5/5 whisper 回退可用；CHAT 8/8 通顺
+  （anthropomorphic 默认 True → 全部经大脑+质量门兜底 fb=True，人格契约保住）；TTS ok。
+- 受影响测试文件复跑 55 passed（supercaps/persona/voice_fallback/026）；新增限幅 gradcheck 6 例 + 核心回归 80 passed。
+- 全量回归（修复+抽离后，regress_full_quality2.log）：1271 passed / 14 skipped；失败 3 项均非本轮引入——
+  2 项存量（F6：030 win32 ctypes 依赖检查、program_deps numpy 预导入），1 项环境/顺序 flaky
+  （test_service 用户自启动注册表读回，单独复跑 11/11 通过；service.py/selfwin.py 本轮未改动）。
+  本轮发现的两处回归（027 工具回复被误替换、persona 注入被绕过）已修复并复跑通过。

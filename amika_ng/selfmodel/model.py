@@ -31,6 +31,7 @@ DEFAULT_MODEL_CONFIG = {
     "max_seq": 128,
     "rope_base": 10000.0,
     "eps": 1e-5,
+    "act_limit": 0.0,      # FFN 预激活限幅（clean-room 借鉴 gpt-oss SwiGLU clamp 思想，0=关闭）
 }
 
 
@@ -194,14 +195,17 @@ class SelfLM:
             attn_in = ctx.reshape(B, T, d)
             x_mid = x + attn_in @ P[pre + "wo"]
             h2, ln2_cache = _rmsnorm(x_mid, P[pre + "ln2"], eps)
-            a = h2 @ P[pre + "w1"]
+            a_raw = h2 @ P[pre + "w1"]
+            lim = float(c.get("act_limit") or 0.0)
+            a = np.clip(a_raw, -lim, lim) if lim > 0 else a_raw
             u = _gelu(a)
             x = x_mid + u @ P[pre + "w2"]
             if tape is not None:
                 tape.append({
                     "x_in": x_mid - (attn_in @ P[pre + "wo"]) if False else None,  # 占位，下面写入真实值
                     "ln1_cache": ln1_cache, "h": h, "q": q, "k_all": k_all, "v_all": v_all, "p": p,
-                    "attn_in": attn_in, "x_mid": x_mid, "ln2_cache": ln2_cache, "h2": h2, "a": a, "u": u,
+                    "attn_in": attn_in, "x_mid": x_mid, "ln2_cache": ln2_cache, "h2": h2,
+                    "a": a, "a_raw": a_raw, "u": u,
                 })
                 tape[-1]["x_prev"] = ln1_cache[0]
         xf, lnf_cache = _rmsnorm(x, P["ln_f"], eps)
@@ -266,6 +270,9 @@ class SelfLM:
             grads[pre + "w2"] += d_w2.astype(self.dtype)
             du = dx @ P[pre + "w2"].T
             da = _gelu_backward(a, du)
+            lim = float(c.get("act_limit") or 0.0)
+            if lim > 0:
+                da = da * (np.abs(t["a_raw"]) < lim)   # 限幅区外梯度为 0
             grads[pre + "w1"] += h2.reshape(-1, d).T @ da.reshape(-1, c["d_ff"])
             dh2 = da @ P[pre + "w1"].T
             dx_mid_from_mlp, dln2 = _rmsnorm_backward(dh2, t["ln2_cache"])

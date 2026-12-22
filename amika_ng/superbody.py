@@ -34,9 +34,11 @@ DEFAULT_SUPERBODY_CONFIG = {
     "asr_backend": "self",           # 自研 ASR 优先后端
     "asr_fallback": True,            # 自研 ASR 空/退化结果时回退随包 Whisper 运行时（如实标注 backend）
     "chat_fallback": True,           # 大脑回复退化（空/纯符号/单字重复/乱码）时回退自研拟人聊天器
+    "chat_casual_selfchat": True,    # 闲聊快路径（仅 anthropomorphic=False 时生效：人格/情绪追踪须走大脑）；超模型处理开放/认知任务
     "chat_fluency_gate": True,       # 通顺度门：自研字级二元组统计，显著差于聊天器候选才回退
     "chat_fluency_floor": -6.5,      # 低于此分才进入相对比较（正常口语实测多在 -4.5 ~ -7.2）
-    "chat_fluency_margin": 1.0,      # 比聊天器候选低超过此差值才回退（乱码实测差 ≥1.05）
+    "chat_fluency_margin": 1.5,      # 比聊天器候选低超过此差值才回退；OOV/重复词/低覆盖用 0 边际
+    "chat_fluency_coverage": 0.4,    # 二元组覆盖率低于此值视为可疑（乱码实测 ≤0.364，正常句 ≥0.444）
     "chat_fluency_corpus": [
         "data/supermodel/web_corpus/web_pairs.jsonl",
         "data/supermodel/conversations.jsonl",
@@ -82,88 +84,12 @@ DEFAULT_PERSONA = (
     "龙女 Live2D/3D 形象是你的身体。请用自然、简短的口语回答，可结合长期记忆与看到的画面。"
 )
 
-def _degenerate_text(t: str) -> bool:
-    """判定文本是否退化（空/过短/纯符号/单字符重复），用于 ASR 与回复质量门。"""
-    s = str(t or "").strip()
-    if len(s) < 2:
-        return True
-    core = re.sub(r"[\W_]+", "", s, flags=re.UNICODE)
-    if len(core) < 2:
-        return True
-    if len(set(core)) == 1:
-        return True
-    return False
-
-
-def _asr_text_usable(text: str, lang: Optional[str]) -> bool:
-    """ASR 结果可用性门：非退化，且满足其一——≥2 汉字 / ≥2 词 / 含西里尔字母。
-
-    用于拦截原型 ASR 的乱码（如单个假名、无空格拉丁串），触发如实标注的回退。
-    """
-    if _degenerate_text(text):
-        return False
-    s = str(text)
-    han = re.findall(r"[\u4e00-\u9fff]", s)
-    if len(han) >= 2:
-        return True
-    if len(s.split()) >= 2:
-        return True
-    if re.search(r"[а-яА-ЯёЁ]", s):
-        return True
-    return False
-
-
-# ---------------------------------------------------------------- 回复通顺度门（自研字级二元组统计）
-_HAN_RUN = re.compile(r"[\u4e00-\u9fff]+")
-_CYRILLIC = re.compile(r"[а-яА-ЯёЁ]")
-_FLUENCY_CACHE: dict = {}
-DEFAULT_FLUENCY_CORPUS = (
-    "data/supermodel/web_corpus/web_pairs.jsonl",
-    "data/supermodel/conversations.jsonl",
+# 回复/ASR 质量门纯函数已抽离至 reply_quality（架构审查 ADR-002）。
+# 此处 re-export：保持既有调用兼容，并保留测试对 superbody 模块属性的 mock 接缝。
+from .reply_quality import (  # noqa: F401
+    _degenerate_text, _asr_text_usable, _HAN_RUN, _CYRILLIC, _FLUENCY_CACHE,
+    DEFAULT_FLUENCY_CORPUS, _load_fluency_model, _fluency_score, _bigram_coverage,
 )
-
-
-def _load_fluency_model(paths) -> Optional[tuple[dict, dict]]:
-    """从自研语料（jsonl 文本字段）统计汉字字级 unigram/bigram 频次，进程内缓存。
-
-    仅使用本仓库自采语料，不引用任何第三方源码或外部模型。
-    """
-    key = tuple(str(p) for p in paths)
-    if key in _FLUENCY_CACHE:
-        return _FLUENCY_CACHE[key]
-    bi: Counter = Counter()
-    uni: Counter = Counter()
-    for p in paths:
-        try:
-            with open(p, encoding="utf-8") as fh:
-                for ln in fh:
-                    try:
-                        o = json.loads(ln)
-                    except Exception:
-                        continue
-                    vals = o.values() if isinstance(o, dict) else (o if isinstance(o, list) else ())
-                    for v in vals:
-                        if isinstance(v, str):
-                            for run in _HAN_RUN.findall(v):
-                                uni.update(run)
-                                bi.update(a + b for a, b in zip(run, run[1:]))
-        except OSError:
-            continue
-    model = (dict(bi), dict(uni)) if bi else None
-    _FLUENCY_CACHE[key] = model
-    return model
-
-
-def _fluency_score(text: str, model: Optional[tuple[dict, dict]]) -> Optional[float]:
-    """平滑字级二元组平均对数概率（add-0.5，V=6000）；汉字二元组 <3 时不判（None）。"""
-    if not model:
-        return None
-    bi, uni = model
-    bs = [a + b for run in _HAN_RUN.findall(str(text or "")) for a, b in zip(run, run[1:])]
-    if len(bs) < 3:
-        return None
-    alpha, vocab = 0.5, 6000
-    return sum(math.log((bi.get(b, 0) + alpha) / (uni.get(b[0], 0) + alpha * vocab)) for b in bs) / len(bs)
 
 
 _EMOTION_RULES: list[tuple[re.Pattern, str]] = [
@@ -725,13 +651,33 @@ class SuperMultimodal:
 
         from .selfmodel.capabilities import parse_control_tokens, parse_tool_calls
 
+        # 0) 闲聊快路径：仅 anthropomorphic=False（无人格/情绪追踪契约）时，明确匹配的闲聊意图
+        #    直接走自研拟人聊天器，确定通顺、零推理延迟；有人格追踪或开放/认知任务仍走大脑+质量门。
+        casual_res = None
+        if (self.cfg.get("chat_casual_selfchat", True) and raw_query and not perception_ok
+                and not (image_path or camera or screen) and not context
+                and not bool(self.cfg.get("anthropomorphic", True))
+                and str(lang or "zh").lower().startswith("zh")):
+            try:
+                from .selfchat import HumanLikeChat
+                cr = HumanLikeChat().reply(raw_query, lang=lang, use_brain=False)
+                if (cr.get("ok") and str(cr.get("intent") or "") not in ("", "open", "chat", "silence")
+                        and not _degenerate_text(cr.get("text") or "")):
+                    from .backends.base import ChatResult
+                    casual_res = ChatResult(content=str(cr["text"]).strip(), model="amika-selfchat",
+                                            raw={"source": "selfchat_casual", "intent": cr.get("intent")})
+            except Exception as exc:
+                self.last_error = f"chat_casual: {type(exc).__name__}: {exc}"
+
         t0 = time.time()
-        try:
-            res = self._call_brain(msgs, max_tokens=int(max_tokens), temperature=float(temperature))
-        except Exception as exc:
-            self.last_error = f"chat: {type(exc).__name__}: {exc}"
-            return {"ok": False, "kind": "chat", "text": f"出了点小问题：{type(exc).__name__}: {exc}",
-                    "error": self.last_error, "multimodal": perception_ok}
+        res = casual_res
+        if res is None:
+            try:
+                res = self._call_brain(msgs, max_tokens=int(max_tokens), temperature=float(temperature))
+            except Exception as exc:
+                self.last_error = f"chat: {type(exc).__name__}: {exc}"
+                return {"ok": False, "kind": "chat", "text": f"出了点小问题：{type(exc).__name__}: {exc}",
+                        "error": self.last_error, "multimodal": perception_ok}
         reply_raw = str(getattr(res, "content", "") or "").strip() or "（模型没有返回内容）"
         raw = getattr(res, "raw", None) or {}
         source = str(raw.get("source") or "amika_super")
@@ -803,17 +749,45 @@ class SuperMultimodal:
             mode = None
             if _degenerate_text(reply):
                 mode = "hard"
-            elif (str(lang or "zh").lower().startswith("zh")
-                  and re.search(r"[\u4e00-\u9fff]", reply) and _CYRILLIC.search(reply)):
-                mode = "hard"  # 中文回复混入西里尔字母 = 典型解码乱码
+            elif str(lang or "zh").lower().startswith("zh") and not tool_results:
+                # 中文回复结构硬信号：协议括号泄漏 / 汉字占比过低 / 汉混西里尔 = 乱码
+                # 工具结果回注的事实性回复不参与统计门（数字/专有名词会误伤覆盖率）
+                nonspace = re.sub(r"\s+", "", reply)
+                han_n = len(re.findall(r"[\u4e00-\u9fff]", reply))
+                if re.search(r"[{}\[\]]", reply):
+                    mode = "hard"
+                elif len(nonspace) >= 6 and han_n / len(nonspace) < 0.5:
+                    mode = "hard"
+                elif han_n and _CYRILLIC.search(reply):
+                    mode = "hard"
             sb = None
             model = None
-            if mode is None and self.cfg.get("chat_fluency_gate", True):
+            oov = False
+            rep = False
+            low_cov = False
+            # 非相邻重复二元组（如"保留你保留"）= 解码退化信号；相邻重叠（"考虑考虑"）是合法动词重叠
+            runs = _HAN_RUN.findall(reply)
+            if 4 <= sum(len(r) for r in runs) <= 20:
+                for run in runs:
+                    bgs = [a + b for a, b in zip(run, run[1:])]
+                    seen: dict = {}
+                    for i, bg in enumerate(bgs):
+                        if bg in seen and i - seen[bg] >= 3:
+                            rep = True
+                        seen.setdefault(bg, i)
+            if mode is None and self.cfg.get("chat_fluency_gate", True) and not tool_results:
                 paths = [_resolve(self.config, p) for p in
                          (self.cfg.get("chat_fluency_corpus") or DEFAULT_FLUENCY_CORPUS)]
                 model = _load_fluency_model(paths)
                 sb = _fluency_score(reply, model)
-                if sb is not None and sb < float(self.cfg.get("chat_fluency_floor", -6.5)):
+                if model:
+                    uni = model[1]
+                    oov = any("\u4e00" <= c <= "\u9fff" and c not in uni for c in reply)
+                    cov = _bigram_coverage(reply, model)
+                    low_cov = (cov is not None and cov < float(self.cfg.get("chat_fluency_coverage", 0.4))
+                               and len(re.findall(r"[0-9]", reply)) < 2)  # 数字事实回复不疑覆盖率
+                if sb is not None and (sb < float(self.cfg.get("chat_fluency_floor", -6.5))
+                                       or oov or rep or low_cov):
                     mode = "relative"
             if mode is not None:
                 try:
@@ -823,7 +797,7 @@ class SuperMultimodal:
                     accept = bool(fb.get("ok")) and not _degenerate_text(fb_text)
                     if accept and mode == "relative":
                         sf = _fluency_score(fb_text, model)
-                        margin = float(self.cfg.get("chat_fluency_margin", 1.0))
+                        margin = 0.0 if (oov or rep or low_cov) else float(self.cfg.get("chat_fluency_margin", 1.5))
                         accept = (sf is None) or (sb < sf - margin)
                     if accept:
                         reply = fb_text
