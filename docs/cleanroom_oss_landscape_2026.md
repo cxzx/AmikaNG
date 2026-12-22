@@ -202,3 +202,14 @@ Engram 条件记忆、harmony 通道渲染器、SiTU-GLU。
    默认路径无 depth 参数且参数数差 = (L+1)d、非法 residual_mode、NumpyBackend 检查点往返）；10 passed；原 nn/hybrid/compat/blocks 回归 53 passed。
    开发中由数值梯度抓出 `TransformerBlock.backward_body` 一处残差梯度多加错误（`dmid` 误加 `dout`），已修复并复测 diff ≈ 3e-9。
 - 未实现仍登记：mHC 双随机残差混合、GDN 线性注意力、Engram 条件记忆、harmony 渲染器（下一轮继续）。
+
+## 10. 第五轮开源论文研读（2026-12-23，clean-room 自研落地：mHC / GDN / Engram / harmony 线格式）
+
+只读研读公开论文方法描述与公开线格式规范思想，**未复制任何第三方源码**，全部为手写 NumPy 显式前向/反向自实现：
+- **mHC 流形超连接**（arXiv:2512.24880）：把残差从单条流扩展为 n 条残差流 `X∈(B,T,n,d)`；用 Sinkhorn 行列交替归一化把 `exp(W_res + W_res_dyn·x̂ + b_res)` 投影到近似双随机矩阵作为残差混合 `H_res`，动态门 `h_pre/h_post=sigmoid(dyn·x̂+b)` 限制在 (0,1) 内，`x_in=Σ h_pre·X`、`X_next = H_res·X + h_post^T·f_out`。自研实现 `ManifoldHyperConnection`：`project(X)`、`combine(X,f_out)`、`backward(dX_next,dx_in)`（含 Sinkhorn BPTT 正确反向 `dx=(dy - Σ dy⊙y)/r`、门反向、RMSNorm 反向；开发中由数值梯度抓出初版 Sinkhorn 反向公式错误并修正，dX 误差 0.066→通过）。**仅独立原语，未接入 TransformerLM 多流残差结构（诚实登记待办）**。
+- **GDN 门控 DeltaNet 线性注意力**（arXiv:2412.06464）：q/k L2 归一化，α=σ(xW_a)、β=σ(xW_b) 逐头标量，状态递推 `S_t = α_t(I - β_t k kᵀ)S_{t-1} + β_t k vᵀ`，输出 `o_t = S_tᵀ q_t`，`y=o W_o`；反向为逐时刻存储状态的 BPTT。自研 `GatedDeltaNet(d_model, num_heads)` 接口 (B,T,d)→(B,T,d)，**已作为 `mixer_type="gdn"` 接入 `TransformerBlock`/`TransformerLM`**（替代 token mixer，复用 `self.attn` 槽位，与残差/FFN/ln 组合工作）。
+- **Engram 条件记忆**（arXiv:2601.07372）：后缀 N-gram 多阶乘法-XOR 哈希索引到 `n_slots×d` 大容量查表（每阶每头一张），拼接查表嵌入 e，k=Wk e、v=Wv e，上下文门 `α=σ(RMSNorm(x)·RMSNorm(k)/√d)`，输出 `x + α·v`；反向用 `np.add.at` 散布表梯度（未用槽位梯度为 0）。自研 `EngramMemory` **已作为 `use_engram=True` 接入 `TransformerLM`**（在 blocks 之后、`ln_f` 之前，standard 与 attnres 两条路径均接入）；未做分词器等价类压缩（待办）。
+- **harmony 结构化线格式**（借鉴 OpenAI Harmony 公开设计思想）：自研 `amika_ng/harmony_format.py`，标记 `<|start|>` `<|channel|>` `<|recipient|>` `<|message|>` 与终结符 `<|end|>`/`<|call|>`/`<|return|>`，角色 system/developer/user/assistant/tool、通道 analysis/commentary/final，工具调用/结果以 `recipient` + JSON 内容块表示；`render_messages/parse_messages/tool_call_block/tool_result_block/decode_tool_arguments/to_chat_messages` 往返一致。**仅独立模块+导出，未接入现有 CLI/聊天渲染（诚实登记待办）**。
+- 接线与配置：`TransformerBlock.__init__` 增 `mixer_type="attn"|"gdn"`；`TransformerLM` 增 `mixer_type`、`use_engram`、`engram_slots`；`NumpyBackend` 配置/检查点透传 `mixer_type/use_engram/engram_slots`（与 `ffn_type/residual_mode` 组合验证：gdn+engram+attnres 训练步 loss 下降、state_dict 往返 logits 差 0.0）。默认值保持旧行为与 state_dict 键不变。
+- 测试：`tests/test_selfmodel_cleanroom_layers.py` 15 例（mHC 双随机/门范围/gradcheck；GDN 形状/gradcheck/因果性/非法 heads；Engram 门/零 Wv 恒等/输入与全参数 gradcheck/未用槽位零梯度；harmony 往返等；GDN block gradcheck、GDN LM 训练 loss 下降、Engram LM 参数数值梯度与训练步、非法 mixer）= 与 §9 共 25 passed；nn/hybrid/hybrid_training/blocks/compat/situ_attnres/cleanroom/openai_compat 回归 87 passed。
+- 未实现仍登记：mHC 接入 TransformerLM 多流残差、harmony 接入 CLI/聊天渲染、主力 `LatentMoELM` 接入全部新原语、Engram 分词器等价类压缩。

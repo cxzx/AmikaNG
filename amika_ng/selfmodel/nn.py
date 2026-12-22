@@ -1623,17 +1623,24 @@ class TransformerBlock(Module):
     def __init__(self, d_model: int, num_heads: int, ffn_dim: int,
                  rng: Optional[np.random.Generator] = None,
                  swiglu_limit: Optional[float] = None,
-                 ffn_type: str = "swiglu") -> None:
+                 ffn_type: str = "swiglu", mixer_type: str = "attn") -> None:
         super().__init__()
         rng = rng or np.random.default_rng(0)
         if ffn_type not in ("swiglu", "situglu"):
             raise ValueError(f"未知 ffn_type: {ffn_type!r}（支持 swiglu/situglu）")
+        if mixer_type not in ("attn", "gdn"):
+            raise ValueError(f"未知 mixer_type: {mixer_type!r}（支持 attn/gdn）")
         self.d_model = d_model
         self.num_heads = num_heads
         self.ffn_dim = ffn_dim
         self.ffn_type = ffn_type
+        self.mixer_type = mixer_type
         self.ln1 = RMSNorm(d_model)
-        self.attn = MultiHeadAttention(d_model, num_heads, rng)
+        if mixer_type == "gdn":
+            from .cleanroom_layers import GatedDeltaNet
+            self.attn = GatedDeltaNet(d_model, num_heads, rng=rng)
+        else:
+            self.attn = MultiHeadAttention(d_model, num_heads, rng)
         self.ln2 = RMSNorm(d_model)
         if ffn_type == "situglu":
             self.ffn = SiTUGLU(d_model, ffn_dim, rng)
@@ -1686,7 +1693,9 @@ class TransformerLM(Module):
                  dropout: float = 0.0, tie_weights: bool = True,
                  rng: Optional[np.random.Generator] = None,
                  swiglu_limit: Optional[float] = None,
-                 ffn_type: str = "swiglu", residual_mode: str = "standard") -> None:
+                 ffn_type: str = "swiglu", residual_mode: str = "standard",
+                 mixer_type: str = "attn", use_engram: bool = False,
+                 engram_slots: int = 97) -> None:
         super().__init__()
         rng = rng or np.random.default_rng(0)
         if residual_mode not in ("standard", "attnres"):
@@ -1696,24 +1705,30 @@ class TransformerLM(Module):
         self.ffn_dim, self.max_seq = int(ffn_dim), int(max_seq)
         self.tie_weights = bool(tie_weights)
         self.ffn_type, self.residual_mode = ffn_type, residual_mode
+        self.mixer_type, self.use_engram = mixer_type, bool(use_engram)
         self.token_emb = Embedding(vocab_size, d_model, rng, std=0.02)
         self.pos_emb = Param(rng.normal(0.0, 0.02, size=(max_seq, d_model)), "pos_emb")
         self.blocks = [TransformerBlock(d_model, num_heads, ffn_dim, rng, swiglu_limit=swiglu_limit,
-                                        ffn_type=ffn_type)
+                                        ffn_type=ffn_type, mixer_type=mixer_type)
                        for _ in range(num_layers)]
+        self.engram = None
+        if self.use_engram:
+            from .cleanroom_layers import EngramMemory
+            self.engram = EngramMemory(d_model, n_slots=engram_slots, orders=(2, 3), heads=2, rng=rng)
         self.ln_f = RMSNorm(d_model)
         self.drop = Dropout(dropout, rng)
         self.head = None if tie_weights else Param(xavier_uniform((d_model, vocab_size), rng), "head")
+        engram_mods = [self.engram] if self.engram is not None else []
         if residual_mode == "attnres":
             # 每层一个深度伪查询 + 末端一个输出聚合查询（自研收口：把全部来源再检索一次送 ln_f）
             self.depth_attn = [DepthAttention(d_model, rng) for _ in range(num_layers)]
             self.depth_out = DepthAttention(d_model, rng)
-            self._modules = [self.token_emb, *self.blocks, *self.depth_attn, self.depth_out,
-                             self.ln_f, self.drop]
+            self._modules = [self.token_emb, *self.blocks, *engram_mods, *self.depth_attn,
+                             self.depth_out, self.ln_f, self.drop]
         else:
             self.depth_attn = []
             self.depth_out = None
-            self._modules = [self.token_emb, *self.blocks, self.ln_f, self.drop]
+            self._modules = [self.token_emb, *self.blocks, *engram_mods, self.ln_f, self.drop]
         self._cache = None
 
     def local_parameters(self):
@@ -1741,10 +1756,15 @@ class TransformerLM(Module):
             for blk, da in zip(self.blocks, self.depth_attn):
                 xin = da.forward(sources)
                 sources.append(blk.forward_body(xin))
-            h = self.ln_f.forward(self.depth_out.forward(sources))
+            x_out = self.depth_out.forward(sources)
+            if self.engram is not None:
+                x_out = self.engram.forward(x_out, idx)
+            h = self.ln_f.forward(x_out)
         else:
             for blk in self.blocks:
                 x = blk.forward(x)
+            if self.engram is not None:
+                x = self.engram.forward(x, idx)
             h = self.ln_f.forward(x)
         if self.tie_weights:
             W = self.token_emb.W.data.T
@@ -1765,7 +1785,10 @@ class TransformerLM(Module):
             self.head.grad += h_flat.T @ dout
             dh = dout @ self.head.data.T
         if self.residual_mode == "attnres":
-            dsrc = self.depth_out.backward(self.ln_f.backward(dh.reshape(h_shape)))
+            dhout = self.ln_f.backward(dh.reshape(h_shape))
+            if self.engram is not None:
+                dhout = self.engram.backward(dhout)
+            dsrc = self.depth_out.backward(dhout)
             for i in range(self.num_layers - 1, -1, -1):
                 dxin = self.blocks[i].backward_body(dsrc[i + 1])
                 dprev = self.depth_attn[i].backward(dxin)
@@ -1774,6 +1797,8 @@ class TransformerLM(Module):
             dx = dsrc[0]
         else:
             dx = self.ln_f.backward(dh.reshape(h_shape))
+            if self.engram is not None:
+                dx = self.engram.backward(dx)
             for blk in reversed(self.blocks):
                 dx = blk.backward(dx)
         dx = self.drop.backward(dx)

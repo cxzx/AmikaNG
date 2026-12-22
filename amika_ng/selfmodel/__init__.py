@@ -47,6 +47,7 @@ from .vision_backbone import VisionBackboneND, VisionClassifierND
 from .vision_training import (train_vision_classifier, evaluate_vision_classifier,
                               save_vision_classifier_checkpoint,
                               load_vision_classifier_checkpoint)
+from .cleanroom_layers import ManifoldHyperConnection, GatedDeltaNet, EngramMemory
 from .nn import (Tensor, as_tensor, TransformerLM, TransformerBlock, LSTM, SiTUGLU, DepthAttention,
                  ConvND, Conv3D, Conv4D, Conv5D, Conv6D, MaxPoolND, AvgPoolND,
                  ConvTransposeND, ConvTranspose1D, ConvTranspose2D, ConvTranspose3D,
@@ -120,7 +121,8 @@ __all__ = [
     "SelfLM", "AdamW", "DEFAULT_MODEL_CONFIG", "IGNORE_INDEX",
     "SelfModelBackend", "MODEL_ID", "clean_answer", "AmikaBrain", "looks_coherent", "should_try_self",
     "corpus", "train", "evolve", "distill", "speech", "speech_corpus", "nn", "Tensor", "as_tensor",
-    "TransformerLM", "TransformerBlock", "LSTM", "SiTUGLU", "DepthAttention", "ConvND", "Conv3D", "Conv4D",
+    "TransformerLM", "TransformerBlock", "LSTM", "SiTUGLU", "DepthAttention", "ManifoldHyperConnection",
+    "GatedDeltaNet", "EngramMemory", "ConvND", "Conv3D", "Conv4D",
     "Conv5D", "Conv6D", "MaxPoolND", "AvgPoolND",
     "ConvTransposeND", "ConvTranspose1D", "ConvTranspose2D", "ConvTranspose3D",
     "ConvTranspose4D", "ConvTranspose5D", "ConvTranspose6D", "UpsampleND",

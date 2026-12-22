@@ -163,19 +163,23 @@ class NumpyBackend:
                  dropout: float = 0.0, tie_weights: bool = True,
                  lr: float = 3e-4, weight_decay: float = 0.01,
                  total_steps: Optional[int] = None, seed: int = 0,
-                 ffn_type: str = "swiglu", residual_mode: str = "standard") -> None:
+                 ffn_type: str = "swiglu", residual_mode: str = "standard",
+                 mixer_type: str = "attn", use_engram: bool = False,
+                 engram_slots: int = 97) -> None:
         self.config = {
             "vocab_size": int(vocab_size), "d_model": int(d_model), "num_layers": int(num_layers),
             "num_heads": int(num_heads), "ffn_dim": int(ffn_dim), "max_seq": int(max_seq),
             "dropout": float(dropout), "tie_weights": bool(tie_weights),
             "lr": float(lr), "weight_decay": float(weight_decay), "seed": int(seed),
-            "ffn_type": ffn_type, "residual_mode": residual_mode,
+            "ffn_type": ffn_type, "residual_mode": residual_mode, "mixer_type": mixer_type,
+            "use_engram": bool(use_engram), "engram_slots": int(engram_slots),
         }
         self.model = nn.TransformerLM(
             vocab_size=vocab_size, d_model=d_model, num_layers=num_layers,
             num_heads=num_heads, ffn_dim=ffn_dim, max_seq=max_seq,
             dropout=dropout, tie_weights=tie_weights, rng=np.random.default_rng(seed),
-            ffn_type=ffn_type, residual_mode=residual_mode,
+            ffn_type=ffn_type, residual_mode=residual_mode, mixer_type=mixer_type,
+            use_engram=use_engram, engram_slots=engram_slots,
         )
         self.optimizer = nn.AdamW(self.model, lr=lr, weight_decay=weight_decay)
         self.scheduler = nn.CosineAnnealingLR(self.optimizer, total_steps=total_steps) \
