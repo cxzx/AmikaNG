@@ -33,8 +33,8 @@
     "n_heads": 4,
     "max_seq": 160,
     "steps": 7520,
-    "val_loss": 1.702342680692901,
-    "trained_at": 1797916843.0708618,
+    "val_loss": 1.7059382070535267,
+    "trained_at": 1797919020.1104548,
     "origin": "original numpy implementation",
     "modalities": [
       "text",
@@ -75,43 +75,6 @@
   },
   "store_dir": "C:\\Users\\Terry\\DoubaoWork\\AmikaTest\\data\\supermodel",
   "history": [
-    {
-      "ts": 1797826414.3828316,
-      "time": "2026-12-21 07:13:34",
-      "kind": "distill",
-      "prev_val": 1.8578296899795532,
-      "steps": 140,
-      "loaded_pairs": 24,
-      "synthesized": 0,
-      "report": {
-        "sources": [],
-        "loaded": 24,
-        "synthesized": 0,
-        "errors": [],
-        "files": 0,
-        "ok_files": 0,
-        "clean": {
-          "total": 24,
-          "kept": 24,
-          "dropped_empty": 0,
-          "dropped_short": 0,
-          "dropped_long": 0,
-          "dropped_duplicate": 0,
-          "dropped_refusal": 0
-        },
-        "dropped_against_store": 0,
-        "new_pairs": 24
-      },
-      "sources": [],
-      "topics": [],
-      "teacher": {},
-      "status": "promoted",
-      "added_pairs": 24,
-      "new_val": 1.8578296899795532,
-      "train_loss": 1.8077717423439026,
-      "params": 248928,
-      "pairs": 2284
-    },
     {
       "ts": 1797828902.8521376,
       "time": "2026-12-21 07:55:02",
@@ -441,6 +404,43 @@
       "train_loss": 1.9362454473972321,
       "params": 248928,
       "pairs": 2553
+    },
+    {
+      "ts": 1797918397.2895317,
+      "time": "2026-12-22 08:46:37",
+      "kind": "distill",
+      "prev_val": 1.7059382070535267,
+      "steps": 160,
+      "loaded_pairs": 82,
+      "synthesized": 0,
+      "report": {
+        "sources": [],
+        "loaded": 82,
+        "synthesized": 0,
+        "errors": [],
+        "files": 0,
+        "ok_files": 0,
+        "clean": {
+          "total": 82,
+          "kept": 82,
+          "dropped_empty": 0,
+          "dropped_short": 0,
+          "dropped_long": 0,
+          "dropped_duplicate": 0,
+          "dropped_refusal": 0
+        },
+        "dropped_against_store": 76,
+        "new_pairs": 6
+      },
+      "sources": [],
+      "topics": [],
+      "teacher": {},
+      "status": "promoted",
+      "added_pairs": 6,
+      "new_val": 1.7059382070535267,
+      "train_loss": 1.9122861194610596,
+      "params": 248928,
+      "pairs": 2559
     }
   ]
 }
