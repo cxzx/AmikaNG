@@ -5,7 +5,9 @@
   * 视觉：摄像头 / 屏幕 / 图片 → 自研视觉引擎（vision_engine）→ `[图像:...]` 条件 token → 超模型；
   * 长期记忆：MemoryStore 召回 + 对话落库；
   * 语音：自研 ASR（AmikaSpeechAsr）优先转写、自研 TTS（speech_pro / SelfSpeechTts）优先合成，
-    仅在自研不可用或结果为空时回退 Whisper / 本地 TTS；
+    自研 ASR 结果为空/乱码时回退随包 Whisper 运行时（如实标注 backend/fallback）；
+  * 回复质量门：大脑输出退化/中文混西里尔乱码直接回退自研拟人聊天器；通顺度（自研字级
+    二元组统计，语料仅本仓自采）显著差于聊天器候选时相对回退，回退均如实标注 source/fallback；
   * 身体：Live2D / 3D 龙女（表情、动作、口型、状态）由超模型编排层驱动；
   * 实时互动：listen_once / start_realtime 循环支持“听 → 识别 → 思考 → 说 → 身体反馈”。
 
@@ -16,18 +18,29 @@ from __future__ import annotations
 from . import selfwin
 
 import json
+import math
 import os
 import re
 import threading
 import time
 import wave
+from collections import Counter
 from pathlib import Path
 from typing import Any, Callable, Optional
 
 DEFAULT_SUPERBODY_CONFIG = {
     "enabled": True,
     "brain": "self",                 # 自研超模型唯一大脑（兼容注入 brain= 以供测试/嵌入）
-    "asr_backend": "self",           # 自研 ASR 唯一后端
+    "asr_backend": "self",           # 自研 ASR 优先后端
+    "asr_fallback": True,            # 自研 ASR 空/退化结果时回退随包 Whisper 运行时（如实标注 backend）
+    "chat_fallback": True,           # 大脑回复退化（空/纯符号/单字重复/乱码）时回退自研拟人聊天器
+    "chat_fluency_gate": True,       # 通顺度门：自研字级二元组统计，显著差于聊天器候选才回退
+    "chat_fluency_floor": -6.5,      # 低于此分才进入相对比较（正常口语实测多在 -4.5 ~ -7.2）
+    "chat_fluency_margin": 1.0,      # 比聊天器候选低超过此差值才回退（乱码实测差 ≥1.05）
+    "chat_fluency_corpus": [
+        "data/supermodel/web_corpus/web_pairs.jsonl",
+        "data/supermodel/conversations.jsonl",
+    ],
     "asr_model_dir": "data/speech_multi/pro_asr",
     "tts_backend": "self",           # 自研 TTS 唯一后端
     "tts_voice": "longnv",
@@ -68,6 +81,90 @@ DEFAULT_PERSONA = (
     "你是艾米卡（Amika），Amika-Super 自研超模型的具身助手：超级模型是你的大脑，"
     "龙女 Live2D/3D 形象是你的身体。请用自然、简短的口语回答，可结合长期记忆与看到的画面。"
 )
+
+def _degenerate_text(t: str) -> bool:
+    """判定文本是否退化（空/过短/纯符号/单字符重复），用于 ASR 与回复质量门。"""
+    s = str(t or "").strip()
+    if len(s) < 2:
+        return True
+    core = re.sub(r"[\W_]+", "", s, flags=re.UNICODE)
+    if len(core) < 2:
+        return True
+    if len(set(core)) == 1:
+        return True
+    return False
+
+
+def _asr_text_usable(text: str, lang: Optional[str]) -> bool:
+    """ASR 结果可用性门：非退化，且满足其一——≥2 汉字 / ≥2 词 / 含西里尔字母。
+
+    用于拦截原型 ASR 的乱码（如单个假名、无空格拉丁串），触发如实标注的回退。
+    """
+    if _degenerate_text(text):
+        return False
+    s = str(text)
+    han = re.findall(r"[\u4e00-\u9fff]", s)
+    if len(han) >= 2:
+        return True
+    if len(s.split()) >= 2:
+        return True
+    if re.search(r"[а-яА-ЯёЁ]", s):
+        return True
+    return False
+
+
+# ---------------------------------------------------------------- 回复通顺度门（自研字级二元组统计）
+_HAN_RUN = re.compile(r"[\u4e00-\u9fff]+")
+_CYRILLIC = re.compile(r"[а-яА-ЯёЁ]")
+_FLUENCY_CACHE: dict = {}
+DEFAULT_FLUENCY_CORPUS = (
+    "data/supermodel/web_corpus/web_pairs.jsonl",
+    "data/supermodel/conversations.jsonl",
+)
+
+
+def _load_fluency_model(paths) -> Optional[tuple[dict, dict]]:
+    """从自研语料（jsonl 文本字段）统计汉字字级 unigram/bigram 频次，进程内缓存。
+
+    仅使用本仓库自采语料，不引用任何第三方源码或外部模型。
+    """
+    key = tuple(str(p) for p in paths)
+    if key in _FLUENCY_CACHE:
+        return _FLUENCY_CACHE[key]
+    bi: Counter = Counter()
+    uni: Counter = Counter()
+    for p in paths:
+        try:
+            with open(p, encoding="utf-8") as fh:
+                for ln in fh:
+                    try:
+                        o = json.loads(ln)
+                    except Exception:
+                        continue
+                    vals = o.values() if isinstance(o, dict) else (o if isinstance(o, list) else ())
+                    for v in vals:
+                        if isinstance(v, str):
+                            for run in _HAN_RUN.findall(v):
+                                uni.update(run)
+                                bi.update(a + b for a, b in zip(run, run[1:]))
+        except OSError:
+            continue
+    model = (dict(bi), dict(uni)) if bi else None
+    _FLUENCY_CACHE[key] = model
+    return model
+
+
+def _fluency_score(text: str, model: Optional[tuple[dict, dict]]) -> Optional[float]:
+    """平滑字级二元组平均对数概率（add-0.5，V=6000）；汉字二元组 <3 时不判（None）。"""
+    if not model:
+        return None
+    bi, uni = model
+    bs = [a + b for run in _HAN_RUN.findall(str(text or "")) for a, b in zip(run, run[1:])]
+    if len(bs) < 3:
+        return None
+    alpha, vocab = 0.5, 6000
+    return sum(math.log((bi.get(b, 0) + alpha) / (uni.get(b[0], 0) + alpha * vocab)) for b in bs) / len(bs)
+
 
 _EMOTION_RULES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"(哈哈|太棒了|太好了|恭喜|开心|高兴|喜欢|成功)"), "happy"),
@@ -700,6 +797,41 @@ class SuperMultimodal:
             else:
                 reply = reply_raw
 
+        # 0.5) 回复质量门：退化/中文混西里尔乱码 → 直接回退；通顺度显著差于自研聊天器候选 → 相对回退
+        fallback_used = False
+        if self.cfg.get("chat_fallback", True):
+            mode = None
+            if _degenerate_text(reply):
+                mode = "hard"
+            elif (str(lang or "zh").lower().startswith("zh")
+                  and re.search(r"[\u4e00-\u9fff]", reply) and _CYRILLIC.search(reply)):
+                mode = "hard"  # 中文回复混入西里尔字母 = 典型解码乱码
+            sb = None
+            model = None
+            if mode is None and self.cfg.get("chat_fluency_gate", True):
+                paths = [_resolve(self.config, p) for p in
+                         (self.cfg.get("chat_fluency_corpus") or DEFAULT_FLUENCY_CORPUS)]
+                model = _load_fluency_model(paths)
+                sb = _fluency_score(reply, model)
+                if sb is not None and sb < float(self.cfg.get("chat_fluency_floor", -6.5)):
+                    mode = "relative"
+            if mode is not None:
+                try:
+                    from .selfchat import HumanLikeChat
+                    fb = HumanLikeChat().reply(raw_query or prompt, use_brain=False)
+                    fb_text = str(fb.get("text") or "").strip()
+                    accept = bool(fb.get("ok")) and not _degenerate_text(fb_text)
+                    if accept and mode == "relative":
+                        sf = _fluency_score(fb_text, model)
+                        margin = float(self.cfg.get("chat_fluency_margin", 1.0))
+                        accept = (sf is None) or (sb < sf - margin)
+                    if accept:
+                        reply = fb_text
+                        source = "selfchat_fallback"
+                        fallback_used = True
+                except Exception as exc:
+                    self.last_error = f"chat_fallback: {type(exc).__name__}: {exc}"
+
         if not persist:
             persist = bool(self.cfg.get("remember_messages", True)) and use_memory
         if persist:
@@ -743,6 +875,7 @@ class SuperMultimodal:
                             for h in hits],
             "latency_ms": round((time.time() - t0) * 1000.0, 1),
             "engine": "amika-super",
+            "fallback": fallback_used,
         }
         if requested_calls:
             out["tool_calls"] = requested_calls
@@ -871,21 +1004,51 @@ class SuperMultimodal:
         return {"text": str(text or ""), "engine": self._loaded_asr.meta.get("engine") or "amika-self-asr-ctc-proto"}
 
     def transcribe(self, wav_path: str | os.PathLike, *, language: Optional[str] = None) -> dict:
-        """只走自研 ASR；自研失败不转交 Whisper/本地模型托底。"""
+        """自研 ASR 优先；结果空/退化时回退随包 Whisper 运行时（asr_fallback，如实标注）。"""
         p = Path(str(wav_path))
         if not p.is_file():
             return {"ok": False, "error": f"音频不存在：{p}", "text": "", "backend": "none", "fallback": False}
+        self_text, self_err = "", ""
         try:
             got = self._try_self_asr(p)
-            text = str(got.get("text") or "").strip()
-            if text:
-                return {"ok": True, "text": text, "backend": "self", "engine": got.get("engine"),
+            self_text = str(got.get("text") or "").strip()
+            if _asr_text_usable(self_text, language):
+                return {"ok": True, "text": self_text, "backend": "self", "engine": got.get("engine"),
                         "fallback": False, "audio": str(p.resolve())}
-            return {"ok": False, "text": "", "backend": "self", "fallback": False,
-                    "error": "自研 ASR 返回空结果", "audio": str(p.resolve())}
+            self_err = "自研 ASR 结果退化或为空" if self_text else "自研 ASR 返回空结果"
         except Exception as exc:
-            return {"ok": False, "text": "", "backend": "self", "fallback": False,
-                    "error": f"自研 ASR: {type(exc).__name__}: {exc}", "audio": str(p.resolve())}
+            self_err = f"自研 ASR: {type(exc).__name__}: {exc}"
+        if not self.cfg.get("asr_fallback", True):
+            return {"ok": False, "text": self_text, "backend": "self", "fallback": False,
+                    "error": self_err, "audio": str(p.resolve())}
+        try:
+            text, engine = self._whisper_fallback(p, language)
+            if _asr_text_usable(text, language):
+                return {"ok": True, "text": text, "backend": "whisper_cpp", "engine": engine,
+                        "fallback": True, "self_text": self_text, "self_error": self_err,
+                        "audio": str(p.resolve())}
+            return {"ok": False, "text": text, "backend": "whisper_cpp", "fallback": True,
+                    "self_text": self_text, "error": self_err + "；回退结果亦不可用",
+                    "audio": str(p.resolve())}
+        except Exception as exc:
+            return {"ok": False, "text": self_text, "backend": "self", "fallback": False,
+                    "error": f"{self_err}；Whisper 回退失败: {type(exc).__name__}: {exc}",
+                    "audio": str(p.resolve())}
+
+    def _whisper_fallback(self, p: Path, language: Optional[str]) -> tuple[str, str]:
+        """用随包 whisper.cpp 运行时回退识别；优先高精度模型（存在时）。"""
+        from .interpret.asr import WhisperCppAsr
+        acfg = (self.config.get("interpret") or {}).get("asr") or {}
+        binary = _resolve(self.config, acfg.get("binary") or "runtime/asr/whisper-cli.exe")
+        high = _resolve(self.config, acfg.get("model_high") or "")
+        base = _resolve(self.config, acfg.get("model") or "runtime/asr/models/ggml-base-q5_1.bin")
+        model = high if (acfg.get("model_high") and high.is_file()) else base
+        asr = WhisperCppAsr(binary, model, threads=int(acfg.get("threads") or 4),
+                            language=str(language or acfg.get("language") or "auto"),
+                            timeout_s=float(acfg.get("timeout_s") or 120))
+        detected, segs = asr.transcribe(p, language=language)
+        text = "".join(s.text for s in segs).strip()
+        return text, f"whisper.cpp/{model.name}"
 
     # ------------------------------------------------------------------ 语音：自研 TTS
     def _audio_path(self, out_wav: Optional[str | os.PathLike] = None) -> Path:

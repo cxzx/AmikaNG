@@ -230,15 +230,15 @@ class SuperBodyModuleTests(unittest.TestCase):
             def transcribe_wav(self, wav_path):
                 return "   "
 
-        sb2 = sbm.SuperMultimodal(self.base_cfg, memory=_Mem(), asr=_EmptyAsr())
-        with mock.patch("amika_ng.voice_studio.transcribe", return_value={"text": "回退识别", "backend": "local"}) as m:
-            res2 = sb2.transcribe(self.wav)
+        # 纯自研模式（asr_fallback=False）：空结果不回退，如实报错
+        cfg = {"superbody": dict(self.base_cfg["superbody"], asr_fallback=False)}
+        sb2 = sbm.SuperMultimodal(cfg, memory=_Mem(), asr=_EmptyAsr())
+        res2 = sb2.transcribe(self.wav)
         self.assertFalse(res2["ok"])
         self.assertEqual(res2["backend"], "self")
         self.assertEqual(res2["text"], "")
         self.assertFalse(res2["fallback"])
         self.assertIn("自研 ASR", res2["error"])
-        m.assert_not_called()
         sb2.close()
 
     def test_self_tts_only_no_local_fallback(self):
