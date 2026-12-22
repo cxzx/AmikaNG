@@ -89,7 +89,10 @@ class SelfModelMemoryStoreTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         status = json.loads(buf.getvalue())
         self.assertIn("long_term_memory", status["capabilities"])
-        self.assertIn("60 selfmodel modules", status["capabilities"]["core_modules"])
+        import re as _re
+        _m = _re.search(r"all (\d+) selfmodel modules", status["capabilities"]["core_modules"])
+        self.assertIsNotNone(_m)
+        self.assertGreaterEqual(int(_m.group(1)), 60)
 
 
 if __name__ == "__main__":

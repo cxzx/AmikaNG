@@ -14,6 +14,7 @@ import numpy as np
 from . import corpus as corpus_mod
 from . import corpus_ext as corpus_ext_mod
 from .model import DEFAULT_MODEL_CONFIG, IGNORE_INDEX, AdamW, SelfLM
+from .latent_moe import DEFAULT_LM_CONFIG, LatentMoELM
 from .tokenizer import END_ID, SelfTokenizer
 
 MODEL_FILE = "model.npz"
@@ -179,6 +180,20 @@ def _clip_grads(grads: dict, max_norm: float) -> float:
 
 
 # ---------------------------------------------------------------------------- 训练主入口
+def _load_any(path):
+    """按权重内登记的 arch 选择自研模型类（默认 SelfLM，latent_moe 为 clean-room 变体）。"""
+    arch = None
+    try:
+        z = np.load(path, allow_pickle=False)
+        arch = json.loads(str(z["__meta__"])).get("arch")
+        z.close()
+    except Exception:
+        arch = None
+    if arch == "latent_moe":
+        return LatentMoELM.load(path)
+    return SelfLM.load(path)
+
+
 def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: Optional[float] = None,
                       batch: Optional[int] = None, conversations: Optional[list] = None,
                       store_dir=None, fresh: bool = False, seed: Optional[int] = None,
@@ -187,8 +202,11 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
     sc = dict((cfg or {}).get("selfmodel") or {})
     tr = dict(DEFAULT_TRAIN)
     tr.update({k: v for k, v in (sc.get("train") or {}).items() if v is not None})
-    mc = dict(DEFAULT_MODEL_CONFIG)
+    arch = str(sc.get("arch") or "selflm").lower()
+    lm_arch = arch in ("latent_moe", "latent-moe", "lm")
+    mc = dict(DEFAULT_LM_CONFIG if lm_arch else DEFAULT_MODEL_CONFIG)
     mc.update({k: v for k, v in (sc.get("model") or {}).items() if v is not None})
+    cls = LatentMoELM if lm_arch else SelfLM
     paths = model_paths(cfg, store_dir)
     paths["dir"].mkdir(parents=True, exist_ok=True)
     if not fresh:
@@ -244,13 +262,13 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
     # 4) 模型：续训则加载旧权重（要求配置一致），否则新建
     base_val = None
     if (not fresh) and paths["model"].is_file() and (not tok_learned):
-        model = SelfLM.load(paths["model"])
+        model = _load_any(paths["model"])
         if (model.cfg["vocab_size"] != tok.vocab_size or model.cfg["max_seq"] != max_seq):
-            model = SelfLM({**mc, "vocab_size": tok.vocab_size}, seed=int(tr["seed"]))
+            model = cls({**mc, "vocab_size": tok.vocab_size}, seed=int(tr["seed"]))
         else:
             base_val = evaluate(model, tok, val_pairs, max_seq - 1)
     else:
-        model = SelfLM({**mc, "vocab_size": tok.vocab_size}, seed=int(tr["seed"]))
+        model = cls({**mc, "vocab_size": tok.vocab_size}, seed=int(tr["seed"]))
     prev = dict(model.meta or {})
     t0 = time.time()
     opt = AdamW(model.params, lr=lr0)
@@ -314,7 +332,7 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
         "modalities": ["text", "image_condition"] if use_extended else ["text"],
         "corpus_stats": corpus_ext_mod.corpus_stats() if use_extended else {},
         "vocab_size": tok.vocab_size,
-        "arch": "amika-self-transformer-v1",
+        "arch": "amika-latent-moe-v1" if lm_arch else "amika-self-transformer-v1",
         "origin": "original numpy implementation",
         "history": (history + [{"ts": time.time(), "steps": total_steps, "train_loss": train_loss, "val_loss": val_loss, "pairs": len(pairs)}])[-20:],
     }
@@ -347,7 +365,7 @@ def load_model(cfg_or_dir=None, *, store_dir=None):
     if active is None:
         return None
     paths = model_paths(None, active)
-    model = SelfLM.load(paths["model"])
+    model = _load_any(paths["model"])
     tok = SelfTokenizer.load(paths["tokenizer"])
     if tok.vocab_size != model.cfg["vocab_size"]:
         raise ValueError(f"分词器词表({tok.vocab_size})与模型({model.cfg['vocab_size']})不一致，请重新训练")

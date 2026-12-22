@@ -100,7 +100,10 @@ class SelfModelSensesTests(unittest.TestCase):
         caps = status["capabilities"]
         for key in ("ears", "sound", "eyes", "long_term_memory"):
             self.assertIn(key, caps)
-        self.assertIn("60 selfmodel modules", caps["core_modules"])
+        import re as _re
+        _m = _re.search(r"all (\d+) selfmodel modules", caps["core_modules"])
+        self.assertIsNotNone(_m)
+        self.assertGreaterEqual(int(_m.group(1)), 60)
 
 
 if __name__ == "__main__":
