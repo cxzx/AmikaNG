@@ -3850,8 +3850,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_pt.add_argument("--size", type=int, default=20)
     p_pt.add_argument("--json", action="store_true")
     p_pt.add_argument("--save-jsonl", dest="save_jsonl", default=None, help="把结果元数据追加进 JSONL 语料文件")
-    p_pt.add_argument("--source", choices=["auto", "portal", "openalex"], default="auto",
-                      help="auto=门户失败自动切 OpenAlex 兜底；portal=只走门户；openalex=只走公共开放源")
+    p_pt.add_argument("--source", choices=["auto", "portal", "openalex", "crossref", "arxiv", "corpus"], default="auto",
+                      help="auto=门户失败自动切公共源(OpenAlex→Crossref→arXiv)；portal=只走门户；openalex/crossref/arxiv=只走该公共源；corpus=只查本地语料")
+    p_pt.add_argument("--pages", type=int, default=1, help="批量采集页数（>1 时逐页检索并追加进本地 JSONL 语料）")
+    p_pt.add_argument("--corpus", default=None, help="语料 JSONL 路径（corpus 源=查它；批量采集=写它；默认 ~/.amika/portal_corpus/papers.jsonl）")
     p_pt.add_argument("--offline", action="store_true", help="只读本地缓存（站点失效时仍可查旧结果）")
     p_pt.add_argument("--save-cred", nargs=2, metavar=("CARD", "PWD"), default=None,
                       help="把卡密写入本机 ~/.amika/academic_portal.json（不入仓库）")

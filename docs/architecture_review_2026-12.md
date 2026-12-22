@@ -120,6 +120,15 @@ graph TD
      站点关了语料仍在，不依赖站点存活。
   6. **诚实边界**：PDF 原文下载需要门户 /doDownload 的 ddata 签名（站点侧 md5）且由 CNKI 风控令牌（TrackRisk auc）触发；
      纯 HTTP 拿不到、也不伪造/绕过风控 —— 本模块只做检索与元数据，PDF 请在浏览器打开链接人工下载。
+- **第二轮加固（2026-12-23，把"订死"再推一层）**：
+  - 公共源兜底从单源变链式：`multi_source_search` 依次 OpenAlex → Crossref → arXiv（均免卡密，同结构结果），
+    `--source auto` 门户失败自动走链，`--source openalex|crossref|arxiv` 可指定；全部失败时 `PortalError` 列出每个源的错误。
+  - **本地语料成为第一公民**：`--save-jsonl/--corpus` 写入的 JSONL 可用 `--source corpus` **离线检索**
+    （`search_corpus`：标题加权 3× + 作者/期刊匹配，断网/关站也能找）；`corpus_files()` 默认合并
+    `~/.amika/portal_corpus/*.jsonl` 与仓库 `data/paper_corpus.jsonl`（环境变量 `AMIKA_PORTAL_CORPUS` 可追加）。
+  - **批量采集**：`amika portal 深度学习 --pages 5 --size 20 --corpus data/paper_corpus.jsonl` 逐页抓取并去重入库（`harvest`），
+    站点中途失效自动切公共源继续；单条/整页失败只记 `errors` 不丢已得数据。
+  - 测试：`tests/test_academic_portal.py` 扩到 17 例（Crossref/arXiv 解析、链式回退顺序与全挂报错、语料离线检索、多页采集去重、corpus 源 CLI）。
 - 后果：+ 检索/语料能力可编程、可缓存、可兜底、可离线复现；− 仍受第三方站点可用性影响（已用缓存+OpenAlex 缓解），
   上游改版时 `parse_grid` 需同步更新（已有 fixture 测试锁住结构）。
 

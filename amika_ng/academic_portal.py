@@ -222,6 +222,217 @@ def openalex_search(query: str, page: int = 1, size: int = 20, http: HttpSession
             "results": results, "source": "openalex"}
 
 
+# ---------------------------------------------------------------- 更多公共开放源兜底（Crossref / arXiv）
+CROSSREF_API = "https://api.crossref.org/works"
+ARXIV_API = "http://export.arxiv.org/api/query"
+
+
+def crossref_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
+    """Crossref 免卡密检索（DOI 元数据），返回与门户同结构结果。"""
+    query = (query or "").strip()
+    if not query:
+        raise PortalError("检索词为空")
+    http = http or HttpSession(timeout=25.0)
+    page, size = max(1, int(page)), max(1, min(50, int(size)))
+    params = {"query": query, "rows": str(size), "offset": str((page - 1) * size),
+              "mailto": os.environ.get("AMIKA_OPENALEX_MAILTO", "amikang@example.com")}
+    r = http.request(CROSSREF_API + "?" + urllib.parse.urlencode(params), headers={"Accept": "application/json"})
+    if r["status"] != 200:
+        raise PortalError(f"Crossref 备用源检索失败（status={r['status']}）")
+    try:
+        js = json.loads(r["body"].decode("utf-8", "replace"))
+    except ValueError as e:
+        raise PortalError(f"Crossref 返回非 JSON：{e}") from e
+    msg = js.get("message") or {}
+    results = []
+    for i, it in enumerate(msg.get("items") or []):
+        title = " ".join(it.get("title") or [])
+        authors = []
+        for a in it.get("author") or []:
+            nm = (a.get("given", "") + " " + a.get("family", "")).strip() or a.get("name", "")
+            if nm:
+                authors.append(nm)
+        dp = ((it.get("published") or it.get("issued") or {}).get("date-parts") or [[None]])[0]
+        date = "-".join(str(x) for x in dp if x is not None)
+        results.append({
+            "rank": str(i + 1 + (page - 1) * size),
+            "title": unescape(title),
+            "authors": authors,
+            "source": " ".join(it.get("container-title") or []),
+            "date": date,
+            "db": "Crossref",
+            "cited": str(it.get("is-referenced-by-count") or 0),
+            "downloads": "",
+            "link": it.get("DOI") and ("https://doi.org/" + it["DOI"]) or (it.get("URL") or ""),
+            "wrapped": False,
+        })
+    return {"query": query, "page": page, "size": size,
+            "total": int(msg.get("total-results") or len(results)), "results": results, "source": "crossref"}
+
+
+def arxiv_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
+    """arXiv 免卡密检索（Atom XML），返回与门户同结构结果。"""
+    import xml.etree.ElementTree as ET
+    query = (query or "").strip()
+    if not query:
+        raise PortalError("检索词为空")
+    http = http or HttpSession(timeout=25.0)
+    page, size = max(1, int(page)), max(1, min(50, int(size)))
+    params = {"search_query": "all:" + query, "start": str((page - 1) * size), "max_results": str(size)}
+    r = http.request(ARXIV_API + "?" + urllib.parse.urlencode(params), headers={"Accept": "application/atom+xml"})
+    if r["status"] != 200:
+        raise PortalError(f"arXiv 备用源检索失败（status={r['status']}）")
+    try:
+        root = ET.fromstring(r["body"])
+    except ET.ParseError as e:
+        raise PortalError(f"arXiv 返回非 Atom XML：{e}") from e
+    ns = {"a": "http://www.w3.org/2005/Atom", "os": "http://a9.com/-/spec/opensearch/1.1/"}
+    total_el = root.find("os:totalResults", ns)
+    total = int(total_el.text) if total_el is not None and total_el.text else 0
+    results = []
+    for i, e in enumerate(root.findall("a:entry", ns)):
+        authors = [(a.findtext("a:name", default="", namespaces=ns) or "").strip() for a in e.findall("a:author", ns)]
+        results.append({
+            "rank": str(i + 1 + (page - 1) * size),
+            "title": re.sub(r"\s+", " ", e.findtext("a:title", default="", namespaces=ns) or "").strip(),
+            "authors": [a for a in authors if a],
+            "source": "arXiv",
+            "date": (e.findtext("a:published", default="", namespaces=ns) or "")[:10],
+            "db": "arXiv",
+            "cited": "",
+            "downloads": "",
+            "link": (e.findtext("a:id", default="", namespaces=ns) or "").strip(),
+            "wrapped": False,
+        })
+    return {"query": query, "page": page, "size": size, "total": total, "results": results, "source": "arxiv"}
+
+
+PUBLIC_SOURCES = (("openalex", openalex_search), ("crossref", crossref_search), ("arxiv", arxiv_search))
+
+
+def multi_source_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None,
+                        sources=None) -> dict:
+    """公共开放源链式兜底：按顺序尝试 openalex → crossref → arxiv，任一成功即返回。"""
+    wanted = list(sources or [n for n, _ in PUBLIC_SOURCES])
+    table = dict(PUBLIC_SOURCES)
+    errs = []
+    for name in wanted:
+        fn = table.get(name)
+        if fn is None:
+            continue
+        try:
+            return fn(query, page=page, size=size, http=http)
+        except Exception as e:  # 单个源挂/限流：换下一个
+            errs.append(f"{name}: {type(e).__name__}: {e}")
+    raise PortalError("公共源全部失败（" + "; ".join(errs) + "）")
+
+
+# ---------------------------------------------------------------- 本地语料固化：默认路径 + 离线检索
+def default_corpus_path() -> Path:
+    env = os.environ.get("AMIKA_PORTAL_CORPUS_FILE")
+    if env:
+        return Path(env)
+    return Path.home() / ".amika" / "portal_corpus" / "papers.jsonl"
+
+
+def corpus_files(paths=None) -> list[Path]:
+    """收集语料文件：显式路径 > 环境变量 AMIKA_PORTAL_CORPUS(pathsep) > 默认目录 *.jsonl + 仓库 data/paper_corpus.jsonl。"""
+    out: list[Path] = []
+    cands: list[Path] = []
+    if paths:
+        cands.extend(Path(p) for p in (paths if isinstance(paths, (list, tuple)) else [paths]))
+    env = os.environ.get("AMIKA_PORTAL_CORPUS")
+    if env:
+        cands.extend(Path(p) for p in env.split(os.pathsep) if p.strip())
+    default = default_corpus_path()
+    if default.parent.exists():
+        cands.extend(sorted(default.parent.glob("*.jsonl")))
+    cands.append(default)
+    cands.append(Path("data") / "paper_corpus.jsonl")
+    seen = set()
+    for p in cands:
+        if p.is_dir():
+            for q in sorted(p.glob("*.jsonl")):
+                rp = str(q.resolve())
+                if rp not in seen and q.exists():
+                    seen.add(rp); out.append(q)
+            continue
+        if p.exists() and p.is_file():
+            rp = str(p.resolve())
+            if rp not in seen:
+                seen.add(rp); out.append(p)
+    return out
+
+
+def search_corpus(query: str, paths=None, limit: int = 20) -> dict:
+    """在本地已固化的 JSONL 语料里离线检索（站点全挂、断网时仍可用），返回同结构结果。"""
+    query = (query or "").strip()
+    if not query:
+        raise PortalError("检索词为空")
+    terms = [t.lower() for t in re.split(r"\s+", query) if t]
+    scored = []
+    for p in corpus_files(paths):
+        try:
+            lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for ln in lines:
+            try:
+                rec = json.loads(ln)
+            except ValueError:
+                continue
+            title = str(rec.get("title") or "")
+            authors = rec.get("authors") or []
+            venue = str(rec.get("venue") or "") + " " + str(rec.get("db") or "")
+            blob = (title + " " + " ".join(authors) + " " + venue).lower()
+            score = sum(3 * title.lower().count(t) + blob.count(t) for t in terms)
+            if score <= 0:
+                continue
+            scored.append((score, rec))
+    scored.sort(key=lambda x: -x[0])
+    res = []
+    for i, (score, rec) in enumerate(scored[:max(1, int(limit))]):
+        res.append({"rank": str(i + 1), "title": rec.get("title", ""), "authors": rec.get("authors") or [],
+                    "source": rec.get("venue", ""), "date": rec.get("date", ""), "db": rec.get("db", "") or "corpus",
+                    "cited": "", "downloads": "", "link": rec.get("link", ""), "wrapped": False, "score": score})
+    return {"query": query, "page": 1, "size": max(1, int(limit)), "total": len(scored), "results": res,
+            "source": "corpus"}
+
+
+def harvest(query: str, pages: int = 3, size: int = 20, corpus_path=None, portal: "AcademicPortal | None" = None,
+            http: HttpSession | None = None, sleep: float = 1.0, allow_fallback: bool = True,
+            use_cache: bool = True) -> dict:
+    """批量采集：逐页检索并追加进本地 JSONL（训练语料固化）；门户失效时自动走公共源兜底。"""
+    corpus_path = Path(corpus_path) if corpus_path else default_corpus_path()
+    stats = {"query": query, "pages": 0, "fetched": 0, "added": 0, "source": "", "errors": []}
+    own = portal is None
+    if own:
+        portal = AcademicPortal(http=http)
+    try:
+        for p in range(1, max(1, int(pages)) + 1):
+            try:
+                data = portal.search(query, page=p, size=size, allow_fallback=allow_fallback, use_cache=use_cache)
+            except Exception as e:
+                stats["errors"].append(f"page {p}: {type(e).__name__}: {e}")
+                break
+            rows = data.get("results") or []
+            if not rows:
+                break
+            stats["pages"] = p
+            stats["fetched"] += len(rows)
+            stats["added"] += to_corpus_jsonl(rows, corpus_path, query=query, source=data.get("source", "portal"))
+            stats["source"] = data.get("source", stats["source"])
+            if len(rows) < int(size):
+                break
+            if sleep and p < int(pages):
+                time.sleep(sleep)
+    finally:
+        if own:
+            portal.close()
+    stats["corpus"] = str(corpus_path)
+    return stats
+
+
 # ---------------------------------------------------------------- 门户客户端
 class AcademicPortal:
     """学术资源门户客户端（卡密登录 → CNKI 入口 → 检索；带多线路回退 + 缓存 + 兜底源）。"""
@@ -388,9 +599,9 @@ class AcademicPortal:
                 return cached
             if allow_fallback:
                 try:
-                    return openalex_search(query, page=page, size=size, http=self.http)
+                    return multi_source_search(query, page=page, size=size, http=self.http)
                 except Exception as e2:
-                    raise PortalError(f"门户失败（{e}），OpenAlex 兜底也失败（{e2}）") from e2
+                    raise PortalError(f"门户失败（{e}），公共源兜底也失败（{e2}）") from e2
             raise
 
     def close(self) -> None:  # urllib 无需显式关闭；保留接口方便 with 使用
@@ -434,46 +645,87 @@ def to_corpus_jsonl(results: list[dict], path, query: str = "", source: str = "a
 
 
 def cmd_portal(args) -> int:
-    """CLI：amika portal <检索词> [--page N] [--size N] [--source auto|portal|openalex] [--offline] [--json] [--save-jsonl 文件]。"""
+    """CLI：amika portal <检索词> [--page N] [--size N] [--pages N(批量采集)]
+    [--source auto|portal|openalex|crossref|arxiv|corpus] [--offline] [--corpus 文件] [--json] [--save-jsonl 文件]。"""
     if getattr(args, "save_cred", None):
         p = save_credentials(args.save_cred[0], args.save_cred[1])
         print(f"卡密已写入本机：{p}（不入仓库）")
         return 0
     query = " ".join(getattr(args, "query", None) or []).strip()
     if not query:
-        print("用法：amika portal <检索词> [--page N] [--size N] [--source auto|portal|openalex] [--offline] [--json] [--save-jsonl 文件]")
+        print("用法：amika portal <检索词> [--page N] [--size N] [--pages N] [--source auto|portal|openalex|crossref|arxiv|corpus] [--offline] [--corpus 文件] [--json] [--save-jsonl 文件]")
         return 2
     source = (getattr(args, "source", None) or "auto").lower()
     page, size = int(getattr(args, "page", 1) or 1), int(getattr(args, "size", 20) or 20)
-    try:
-        if source == "openalex":
-            data = openalex_search(query, page=page, size=size)
+    pages = int(getattr(args, "pages", 1) or 1)
+    corpus_arg = getattr(args, "corpus", None)
+    out = getattr(args, "save_jsonl", None) or (corpus_arg if pages > 1 else None)
+
+    # 只查本地语料（离线）
+    if source == "corpus":
+        try:
+            data = search_corpus(query, paths=[corpus_arg] if corpus_arg else None, limit=size)
+        except PortalError as e:
+            print(f"学术门户：{e}", file=sys.stderr); return 1
+        return _print_portal(data, bool(getattr(args, "json", False)), None)
+
+    # 批量采集模式
+    if pages > 1:
+        try:
+            stats = harvest(query, pages=pages, size=size, corpus_path=out or default_corpus_path(),
+                            portal=AcademicPortal(base_url=getattr(args, "base", None)),
+                            allow_fallback=(source == "auto"), use_cache=True)
+        except Exception as e:
+            print(f"学术门户采集异常：{type(e).__name__}: {e}", file=sys.stderr); return 1
+        if getattr(args, "json", False):
+            print(json.dumps(stats, ensure_ascii=False, indent=2))
         else:
+            print(f"采集「{query}」：{stats['pages']} 页 / {stats['fetched']} 条，新增入语料 {stats['added']} 条（来源 {stats['source'] or '-'}）→ {stats['corpus']}")
+            for err in stats.get("errors") or []:
+                print("  错误:", err)
+        return 0 if stats["fetched"] > 0 else 1
+
+    try:
+        if source == "portal":
             with AcademicPortal(base_url=getattr(args, "base", None)) as portal:
-                data = portal.search(query, page=page, size=size,
-                                     offline=bool(getattr(args, "offline", False)),
-                                     allow_fallback=(source == "auto"))
+                data = portal.search(query, page=page, size=size, offline=bool(getattr(args, "offline", False)))
+        elif source == "auto":
+            with AcademicPortal(base_url=getattr(args, "base", None)) as portal:
+                data = portal.search(query, page=page, size=size, offline=bool(getattr(args, "offline", False)),
+                                     allow_fallback=True)
+        elif source == "openalex":
+            data = openalex_search(query, page=page, size=size)
+        elif source == "crossref":
+            data = crossref_search(query, page=page, size=size)
+        elif source == "arxiv":
+            data = arxiv_search(query, page=page, size=size)
+        else:
+            print(f"未知来源：{source}", file=sys.stderr); return 2
     except PortalError as e:
         print(f"学术门户：{e}", file=sys.stderr)
         return 1
     except Exception as e:  # 网络层异常（连接重置/超时/DNS）
         print(f"学术门户网络异常：{type(e).__name__}: {e}", file=sys.stderr)
         return 1
-    out = getattr(args, "save_jsonl", None)
-    if out:
-        n = to_corpus_jsonl(data["results"], out, query=query, source=data.get("source", "portal"))
+    return _print_portal(data, bool(getattr(args, "json", False)), out, query)
+
+
+def _print_portal(data: dict, as_json: bool, out: str | None, query: str | None = None) -> int:
+    if out and (out and query is not None):
+        n = to_corpus_jsonl(data.get("results") or [], out, query=query, source=data.get("source", "portal"))
         data["saved"] = {"path": str(out), "added": n}
-    if getattr(args, "json", False):
+    if as_json:
         print(json.dumps(data, ensure_ascii=False, indent=2))
         return 0
-    flag = {"portal": "门户", "cache": "本地缓存(站点不可用)", "openalex": "OpenAlex 备用源"}.get(data.get("source"), "")
-    print(f"[{flag}] 检索「{query}」：共 {data['total']} 条，第 {data['page']} 页 {len(data['results'])} 条")
-    for it in data["results"]:
-        authors = "，".join(it["authors"][:4]) + ("等" if len(it["authors"]) > 4 else "")
-        print(f"{it['rank']:>2}. {it['title']}")
-        print(f"    {authors} | {it['source']} | {it['date']} | {it['db']}")
+    flag = {"portal": "门户", "cache": "本地缓存(站点不可用)", "openalex": "OpenAlex 备用源",
+            "crossref": "Crossref 备用源", "arxiv": "arXiv 备用源", "corpus": "本地语料(离线)"}.get(data.get("source"), "")
+    print(f"[{flag}] 检索「{data.get('query', '')}」：共 {data.get('total', 0)} 条，第 {data.get('page', 1)} 页 {len(data.get('results') or [])} 条")
+    for it in data.get("results") or []:
+        authors = "，".join((it.get("authors") or [])[:4]) + ("等" if len(it.get("authors") or []) > 4 else "")
+        print(f"{it.get('rank', '?'):>2}. {it.get('title', '')}")
+        print(f"    {authors} | {it.get('source', '')} | {it.get('date', '')} | {it.get('db', '')}")
         if it.get("link"):
             print(f"    {it['link']}")
-    if out:
+    if out and data.get("saved"):
         print(f"已写入语料 {out}：新增 {data['saved']['added']} 条")
     return 0
