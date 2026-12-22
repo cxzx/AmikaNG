@@ -575,6 +575,15 @@ class AvatarRenderer:
         self._last: Optional[bytes] = None
         self._last_t = 0.0
         self.last_error = ""
+        self.emotion_state = None  # 可选 pet_emotion.EmotionState（青龙情绪状态机）
+
+    def set_emotion_state(self, state) -> None:
+        self.emotion_state = state
+
+    def _with_emotion(self, snap: dict, now: float) -> dict:
+        if self.emotion_state is None:
+            return snap
+        return self.emotion_state.apply(snap, now)
 
     def _ensure(self):
         if self._renderer is None:
@@ -610,6 +619,7 @@ class AvatarRenderer:
             "breath": 0.5 + 0.5 * math.sin(now * 1.6), "tail": math.sin(now * 1.1),
             "region": [self.width / 2, self.height * 0.30],
         }
+        snap = self._with_emotion(snap, now)
         rgba = r.render_rgba(self.width, self.height, snap).astype(np.float32)
         w, h = self.width, self.height
         # 深青黑渐变背景（向量化，无 Pillow）
@@ -667,6 +677,7 @@ class AvatarRenderer:
                     "breath": 0.5 + 0.5 * math.sin(now * 1.6), "tail": math.sin(now * 1.1),
                     "region": [self.width / 2, self.height * 0.30],
                 }
+                snap = self._with_emotion(snap, now)
                 rgba = r.render_rgba(self.width, self.height, snap)
                 im = self._compose(rgba)
                 buf = io.BytesIO()

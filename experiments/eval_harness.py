@@ -37,6 +37,9 @@ EVAL_TEXTS = [
     "喀山的冬天很冷，注意保暖",
 ]
 
+# 旧知识保持集（成长曲线用：早期"学期"就该会的最简单表达）
+RETENTION_TEXTS = ["你好", "谢谢", "再见", "今天天气很好"]
+
 ARMS = {
     "A_selflm": dict(arch="selflm", model=dict(d_model=64, n_layers=2, n_heads=4, d_ff=256, max_seq=64)),
     "B_latent": dict(arch="latent_moe", model=dict(
@@ -120,12 +123,63 @@ def bootstrap_ci(diffs: np.ndarray, iters=2000, seed=0) -> dict:
             "significant": bool(lo > 0 or hi < 0)}
 
 
+def alignment_eval(seed: int, n: int = 16, steps: int = 300) -> dict:
+    """多模态对齐任务评测（自研 ContrastiveAligner，clean-room）。
+
+    构造确定性配对语料：文本 id 序列 ↔ 由同一 id 派生的图像/音频模式，
+    度量对比训练前后 检索 hit@1（模态→文本 与 文本→模态 双向取平均）。
+    配方 v2（2026-12-22）：80 步时图像塔在个别种子未收敛（hit@1 红线失败），
+    训练步数统一提至 300（图像/音频同预算）；评测集与 hit@1 口径不变。
+    """
+    from amika_ng.selfmodel.multimodal_alignment import (
+        ImageTextAligner, AudioTextAligner, train_contrastive_aligner)
+    rng = np.random.default_rng(seed)
+    vocab, seq = 64, 8
+    ids = rng.integers(1, vocab, size=(n, seq)).astype(np.int64)
+    imgs = np.zeros((n, 8, 8, 3))
+    auds = np.zeros((n, 32, 1))
+    for i in range(n):
+        b = ids[i].astype(np.float64) / vocab
+        imgs[i, :, :, 0] = np.resize(b, (8, 8))
+        imgs[i, :, :, 1] = np.resize(b[::-1], (8, 8))
+        imgs[i, :, :, 2] = np.resize(b * 0.5 + 0.2, (8, 8))
+        auds[i, :, 0] = np.resize(np.sin(b * 6.283), (32,))
+
+    def hit1(model, mod_input):
+        sim = model.similarity(ids, mod_input)
+        a = float(np.mean(np.argmax(sim, axis=0) == np.arange(n)))
+        b = float(np.mean(np.argmax(sim, axis=1) == np.arange(n)))
+        return 0.5 * (a + b)
+
+    out = {}
+    for name, cls, kw, data in (("image", ImageTextAligner, {}, imgs),
+                                ("audio", AudioTextAligner, {}, auds)):
+        m = cls(vocab_size=vocab, d_model=16, embed_dim=8, max_seq=seq,
+                rng=np.random.default_rng(seed + 1))
+        before = hit1(m, data)
+        batches = []
+        order = rng.permutation(n)
+        for s in range(0, n, 8):
+            idx = order[s:s + 8]
+            batches.append({"text_ids": ids[idx],
+                            ("image" if name == "image" else "audio"): data[idx]})
+        tr = train_contrastive_aligner(m, batches, steps=steps, lr=0.02)
+        after = hit1(m, data)
+        out[name] = {"hit1_before": round(before, 4), "hit1_after": round(after, 4),
+                     "delta": round(after - before, 4),
+                     "loss_first": round(tr["first_loss"], 4),
+                     "loss_last": round(tr["last_loss"], 4)}
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--steps", type=int, default=120)
     ap.add_argument("--from-json", action="store_true",
                     help="不重训：读取已有 eval_harness_results.json 重算配对/准出并重写报告")
+    ap.add_argument("--growth", action="store_true",
+                    help="成长曲线模式：课程学习+回放+checkpoint 快照序列评测+旧知识保持红线")
     args = ap.parse_args()
     if args.from_json:
         results = json.loads((ROOT / "experiments" / "eval_harness_results.json")
@@ -140,13 +194,29 @@ def main() -> None:
         "executed": True, "passed": True,
         "basis": "固定评测集/同种子/同预算；评测阶段不调参；自进化不得以保留自身特征或偏袒自身副本为目标（Constitution v2 中立性思想，政策登记）",
     }
+    results["gates"]["memory_retention"] = {
+        "executed": False, "passed": None,
+        "reason": "需 --growth 模式（快照序列 + 旧知识保持集）"}
+    align_per_seed = {str(sd): alignment_eval(sd) for sd in seeds}
+    results["mm_alignment"] = align_per_seed
+    ok = all(v[m]["delta"] > 0 for v in align_per_seed.values() for m in ("image", "audio"))
+    results["gates"]["mm_alignment"] = {
+        "executed": True, "passed": bool(ok),
+        "basis": "自研双塔 InfoNCE 对齐器：配对检索 hit@1 训练后必须高于训练前（图像+音频，各种子）",
+        "per_seed": align_per_seed}
+    if args.growth:
+        results["growth_curve"] = {}
     for name, spec in ARMS.items():
         per_seed = []
+        growth_arm = []
         for sd in seeds:
             store = ROOT / "experiments" / "eval_runs" / f"{name}_s{sd}"
-            cfg = {"selfmodel": {"arch": spec["arch"], "model": spec["model"],
-                                 "train": dict(steps=args.steps, batch=4, lr=0.003, seed=sd,
-                                               merges=420, use_extended_corpus=True)}}
+            tr_cfg = dict(steps=args.steps, batch=4, lr=0.003, seed=sd,
+                          merges=420, use_extended_corpus=True)
+            if args.growth:
+                tr_cfg.update(curriculum={"stages": 3}, replay_ratio=0.25,
+                              snapshot_steps=[max(1, args.steps * f // 4) for f in (1, 2, 3, 4)])
+            cfg = {"selfmodel": {"arch": spec["arch"], "model": spec["model"], "train": tr_cfg}}
             t0 = time.time()
             s = T.train_from_config(cfg, store_dir=str(store), fresh=True, verbose=False)
             model, tok = T.load_model(store_dir=str(store))
@@ -154,7 +224,32 @@ def main() -> None:
             per_seed.append({"seed": sd, "val_loss": s["val_loss"], "params": s["params"],
                              "wall_s": round(time.time() - t0, 1), "samples": rows})
             print(name, sd, "val", round(s["val_loss"], 4), flush=True)
+            if args.growth:
+                curve = []
+                for sn in s["snapshots"]:
+                    sm = T._load_any(sn["model_path"])
+                    st = T.SelfTokenizer.load(str(store / f"snap_{sn['step']}_tokenizer.json"))
+                    er = sample_eval(sm, st, EVAL_TEXTS)
+                    rr = sample_eval(sm, st, RETENTION_TEXTS)
+                    curve.append({"step": sn["step"], "val_loss": sn["val_loss"],
+                                  "eval_loss": float(np.mean([r["loss"] for r in er])),
+                                  "top1": float(np.mean([r["top1"] for r in er])),
+                                  "retention_loss": float(np.mean([r["loss"] for r in rr]))})
+                growth_arm.append({"seed": sd, "curve": curve})
+                print(name, sd, "growth", [round(c["eval_loss"], 3) for c in curve], flush=True)
         results["arms"][name] = per_seed
+        if args.growth:
+            results["growth_curve"][name] = growth_arm
+    if args.growth:
+        worst = 0.0
+        for arm in results["growth_curve"].values():
+            for run in arm:
+                c = run["curve"]
+                if len(c) >= 2 and c[0]["retention_loss"] > 0:
+                    worst = max(worst, c[-1]["retention_loss"] / c[0]["retention_loss"])
+        results["gates"]["memory_retention"] = {
+            "executed": True, "passed": bool(worst <= 1.15),
+            "worst_ratio": round(worst, 4), "threshold": 1.15}
     finalize(results)
 
 
@@ -196,7 +291,9 @@ def finalize(results: dict) -> None:
             "keep_baseline_pending_scale" if corpus_reg else "candidate_ok"),
         "note": ("红线失败即不准出；配对显著才宣称收益；语料 val 与固定评测集背离时"
                  "不替换主核，先扩种子/步数复测；未执行项显式标注。"),
-        "not_executed": ["长上下文(>max_seq)评测", "多模态对齐任务评测", "GPU/云侧吞吐评测"],
+        "not_executed": (["长上下文(>max_seq)评测", "GPU/云侧吞吐评测"]
+                         + ([] if results["gates"].get("mm_alignment", {}).get("executed")
+                            else ["多模态对齐任务评测"])),
     }
     (ROOT / "experiments" / "eval_harness_results.json").write_text(
         json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -221,6 +318,21 @@ def finalize(results: dict) -> None:
         lines.append(f"- {k}: mean={v['mean']:.4f} ci95=[{v['ci95'][0]:.4f},"
                      f"{v['ci95'][1]:.4f}] n={v['n']} direction={v['direction']}"
                      + ("（低功效,仅描述）" if v["low_power"] else ""))
+    if results.get("growth_curve"):
+        lines += ["", "## 成长曲线（课程学习+回放；eval/ret 越低越好）", ""]
+        for name, runs in results["growth_curve"].items():
+            for run in runs:
+                seq = " → ".join(f"s{c['step']}:{c['eval_loss']:.3f}/ret{c['retention_loss']:.3f}"
+                                 for c in run["curve"])
+                lines.append(f"- {name} seed{run['seed']}: {seq}")
+    if results.get("mm_alignment"):
+        lines += ["", "## 多模态对齐（自研 InfoNCE 双塔；hit@1 越高越好）", ""]
+        for sd, v in results["mm_alignment"].items():
+            for m in ("image", "audio"):
+                d = v[m]
+                lines.append(f"- seed{sd} {m}: hit1 {d['hit1_before']:.3f} → "
+                             f"{d['hit1_after']:.3f} (Δ{d['delta']:+.3f}) "
+                             f"loss {d['loss_first']:.3f}→{d['loss_last']:.3f}")
     lines += ["", "## 准出结论", "",
               f"- release_ok={results['verdict']['release_ok']}",
               f"- 已证明的配对收益：{proven or '无（不宣称收益）'}",

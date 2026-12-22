@@ -259,6 +259,21 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
     val_pairs = list(extra_var_val)
     train_pairs = list(all_pairs) + list(extra_var_train)
 
+    # 3.5) 课程学习 + 防遗忘回放（clean-room 自研，默认关闭）：
+    #      难度=样本 token 长度；按"学期"逐步放开更难样本；回放=混入上一学期样本池，
+    #      使旧知识不被新难度冲掉（虚拟学生"成长但不遗忘"）。
+    cur_cfg = tr.get("curriculum") or {}
+    stages = int(cur_cfg.get("stages", 0)) if isinstance(cur_cfg, dict) else int(cur_cfg or 0)
+    replay_ratio = float(tr.get("replay_ratio") or 0.0)
+    snap_steps = {int(s) for s in (tr.get("snapshot_steps") or []) if 0 < int(s) <= total_steps}
+    difficulty = np.asarray([len(tok.encode(u + " " + a)) for u, a in train_pairs], dtype=np.int64)
+    order = np.argsort(difficulty, kind="stable")
+    reservoir = np.empty(0, dtype=np.int64)
+    last_stage = -1
+    replay_used = 0
+    snapshots: list = []
+    retention_pairs = [train_pairs[i] for i in order[:max(4, len(order) // 4)]]
+
     # 4) 模型：续训则加载旧权重（要求配置一致），否则新建
     base_val = None
     if (not fresh) and paths["model"].is_file() and (not tok_learned):
@@ -291,12 +306,37 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
         else:
             frac = (step - warmup) / max(1, total_steps - warmup)
             lr = lr0 * (float(tr["min_lr_ratio"]) + (1.0 - float(tr["min_lr_ratio"])) * 0.5 * (1.0 + math.cos(math.pi * frac)))
-        idx = rng.integers(0, len(train_pairs), size=B)
+        if stages > 1:
+            s = min(stages - 1, (step - 1) * stages // max(1, total_steps))
+            pool = order[:max(B, int(math.ceil((s + 1) / stages * len(order))))]
+            if s != last_stage:
+                if s > 0:
+                    prev_pool = order[:max(B, int(math.ceil(s / stages * len(order))))]
+                    reservoir = rng.choice(prev_pool, size=min(1024, prev_pool.size), replace=False)
+                last_stage = s
+        else:
+            pool = order
+        n_rep = min(int(round(B * replay_ratio)), B - 1) if (reservoir.size and B > 1) else 0
+        idx_main = rng.choice(pool, size=B - n_rep, replace=True)
+        if n_rep:
+            idx = np.concatenate([idx_main, rng.choice(reservoir, size=n_rep, replace=True)])
+            replay_used += 1
+        else:
+            idx = idx_main
         ids_arr, tg_arr = _make_batch(tok, train_pairs, idx, max_seq - 1)
         loss, grads = model.loss_and_grads(ids_arr, tg_arr)
         _clip_grads(grads, float(tr["grad_clip"]))
         opt.step(model.params, grads, lr=lr)
         losses.append(float(loss))
+        if step in snap_steps:
+            sp = paths["dir"] / f"snap_{step}.npz"
+            model.save(sp)
+            tok.save(paths["dir"] / f"snap_{step}_tokenizer.json")
+            sv = evaluate(model, tok, val_pairs, max_seq - 1)
+            rv = evaluate(model, tok, retention_pairs, max_seq - 1)
+            snapshots.append({"step": step, "val_loss": sv, "retention_loss": rv,
+                              "model_path": str(sp)})
+            log(f"[selfmodel]   snapshot step={step} val={sv:.4f} retention={rv:.4f}")
         log_now = (step % max(1, int(tr["log_every"])) == 0 or step == 1 or step == total_steps)
         if log_now:
             avg = float(np.mean(losses[-max(1, int(tr["log_every"])):]))
@@ -348,6 +388,9 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
         "modalities": ["text", "image_condition"] if use_extended else ["text"],
         "corpus_stats": corpus_ext_mod.corpus_stats() if use_extended else {},
         "elapsed_s": round(time.time() - t0, 1), "config": {**mc, "vocab_size": tok.vocab_size},
+        "curriculum": {"stages": stages, "replay_ratio": replay_ratio,
+                       "replay_batches": replay_used},
+        "snapshots": snapshots, "retention_pairs": len(retention_pairs),
     }
     paths["meta"].write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     log(f"[selfmodel] 完成: 验证损失={val_loss:.4f} 用时={summary['elapsed_s']}s 权重={paths['model']}")
