@@ -218,6 +218,31 @@ graph TD
 - 后果：+ 零新增运行时依赖，PWA/移动端仍可使用同一入口；设置统一落盘 `config.json` 并在下次对话按新配置重建 assistant；− `--app` 窗口依赖本机 Chrome/Edge，无浏览器时回退系统默认浏览器；`dragon_girl` 仅在 webui 桌面界面生效，经典 Tk 桌宠不读取该项。
 - 证据：新增 `tests/test_desktop_ui_043.py` 8 项通过；`tests.test_features_017` WebUI 11 项通过；回归 `017+018+043` 共 64 项仅 1 项存量 iOS 脚本执行位失败。
 
+## ADR-013：成长闭环主核化（学期账本 / 能力门禁 / 自研训练计划）
+
+- 状态：Accepted（已实施）；依据=架构检查与优化（2026-12-23），对齐华智冰项目公开能力目标（持续学习、按阶段成长、创作/推理/编程/情感交互），clean-room 自研，不复制任何第三方源码。
+- 身份口径：产品身份与实体**只仅仅是东方青龙（龙女）**；不是华智冰、不称「虚拟学生」、不做「华智冰式虚拟学生 × 东方青龙化身」，只借用公开的成长能力路线作为架构目标。
+- 需求摘要：
+  - 功能：把散落在 `train.py`（课程+防遗忘回放）、`eval_harness.py --growth`（成长曲线+记忆保持红线）、`persona/pet_emotion`（情感）、`maker/generative_pipeline`（创作）、`agent/coding_skills`（推理/编程）的能力，统一收口为可查询、可晋级、可追踪的成长状态机。
+  - 非功能：主核纯 NumPy+标准库、审计 0 外部 ML 依赖；状态原子写入（临时文件 + replace）；能力调度器可动态发现；不破坏既有 CLI/训练/评测契约。
+- 架构图：
+
+```mermaid
+flowchart LR
+  Cap["能力调度器 growth.status / record / plan"] --> Ledger["GrowthLedger（学期状态机 + 能力门禁 + 原子账本）"]
+  Ledger --> Train["selfmodel/train.py\n课程 stages + replay_ratio + snapshot_steps"]
+  Ledger --> Eval["experiments/eval_harness.py --growth\n成长曲线 + memory_retention≤1.15"]
+  Ledger --> Skills["创作 maker / 推理 agent / 情感 persona\n各自固定评测集"]
+  Eval --> Metrics["能力分 + retention_ratio"]
+  Metrics --> Ledger
+```
+
+- 决策：新增 `amika_ng/selfmodel/growth.py`：6 个学期阶段（year1-fall→year4），每阶段带能力里程碑（creation/reasoning/coding/multimodal/knowledge/emotion 0–1）与 `retention_ratio ≤ 1.15` 红线；`GrowthLedger.evaluate/record/status/plan` 负责评测、晋级、持久化到 `data/growth/growth_ledger.json`、输出课程参数提示（stages/replay_ratio/snapshot_steps）；注册 `growth.status`、`growth.record`、`growth.plan` 三项低风险能力（模块归主核，自动进入 100% 覆盖率）。同时统一方向文档身份措辞。
+- 备选与否决：把成长逻辑塞入 `capabilities.py`（否决：调度器会膨胀且难测试）；用数据库存账本（否决：引入运维复杂度，JSON 原子写足够）；直接把成长分数接入自动训练触发（否决：先只给计划与门禁，训练仍需显式发起并过评测红线，避免无人值守烧卡）。
+- 权衡：+ 目标对齐有了可执行骨架，阶段推进有据可查，避免「成长」停留在口号；− 能力分当前需外部评测写入，尚未自动跑完所有固定题集；跨学期知识保持仍依赖 `eval_harness` checkpoint 序列；单机 JSON 账本不支持多机并发写入。
+- 风险与缓解：能力分被虚高填报 → 固定评测集与样例级明细留档、门禁不替代红线；情感分主观 → 以情绪识别/映射一致性与长程记忆一致性代理指标；身份漂移 → 文档与单测均断言仅东方青龙（龙女）。
+- 证据：`tests/test_selfmodel_growth.py` 8 passed（含学期晋级、回放红线阻断、持久化、毕业、能力调度器调用与身份文档断言）；`scripts/audit_architecture.py` 审计 214 模块（69 主核 + 145 工具箱），覆盖率 100%，外部 ML 违规 0、跨层违规 0。
+
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
 - GDN 线性注意力与 Engram 条件记忆已于本轮作为 `TransformerLM` 的可选开关 clean-room 落地（默认关闭，见 ADR-010 / cleanroom §10），SiTU-GLU 与 Attention Residuals 见 ADR-009 / cleanroom §9；mHC 已实现为独立原语 `ManifoldHyperConnection`（gradcheck 通过）但尚未接入主核多流残差；harmony 线格式已实现为独立模块 `harmony_format.py`（往返测试通过）但尚未接入 CLI/聊天渲染；主力 `LatentMoELM` 仍未接入任何新原语；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。

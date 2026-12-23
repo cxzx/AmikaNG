@@ -41,6 +41,16 @@ CAPABILITY_SPECS: list[dict[str, Any]] = [
      "desc": "查看当前人格、情绪、心境与关系温度", "risk": "low"},
     {"name": "persona.switch", "module": "selfmodel/persona", "category": "拟人化", "handler": "builtin:persona.switch",
      "desc": "切换人格（amika 龙女 / professional 职业 / genki 元气精灵）", "risk": "low"},
+    # ---------------- 成长闭环：学期 / 课程 / 能力门禁 ----------------
+    {"name": "growth.status", "module": "selfmodel/growth", "category": "成长与课程",
+     "handler": "selfmodel.growth:growth_status",
+     "desc": "查看东方青龙（龙女）当前学期、能力评分与成长门禁", "risk": "low"},
+    {"name": "growth.record", "module": "selfmodel/growth", "category": "成长与课程",
+     "handler": "selfmodel.growth:growth_record",
+     "desc": "记录一次能力评测并判定是否晋级下一学期", "risk": "low"},
+    {"name": "growth.plan", "module": "selfmodel/growth", "category": "成长与课程",
+     "handler": "selfmodel.growth:growth_plan",
+     "desc": "根据当前学期缺口生成下一步自研训练与评测计划", "risk": "low"},
     # ---------------- 视觉 / CAD ----------------
     {"name": "vision.camera", "module": "vision", "category": "视觉", "handler": "builtin:vision.camera",
      "desc": "摄像头看外面并理解画面", "risk": "medium"},

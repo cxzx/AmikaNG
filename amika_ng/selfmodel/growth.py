@@ -1,0 +1,256 @@
+"""东方青龙（龙女）成长闭环：课程学习、回放评测与学期账本的统一编排骨架。
+
+clean-room 自研（纯标准库 + NumPy，无第三方 ML 依赖）。
+设计目标：把「持续学习、按阶段成长、创作/推理/情感交互」从分散在
+train / eval_harness / persona / maker / agent 的能力，收口为一个主核可查询的
+学期状态机与门禁，供能力调度器（growth.status / growth.record / growth.plan）调用。
+
+身份口径：产品实体只仅仅是东方青龙（龙女），不称「虚拟学生」，不做任何
+第三方人物/项目的化身或复刻；这里只对齐公开的持续成长能力路线。
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from pathlib import Path
+from typing import Any, Optional
+
+import numpy as np
+
+VERSION = 1
+RETENTION_LIMIT = 1.15
+
+COMPETENCY_KEYS = ("creation", "reasoning", "coding", "multimodal", "knowledge", "emotion")
+
+SEMESTERS: list[dict[str, Any]] = [
+    {
+        "id": "year1-fall",
+        "label": "大一上 · 表达与对话",
+        "focus": ["creation", "conversation"],
+        "milestones": {"creation": 0.45, "knowledge": 0.40},
+    },
+    {
+        "id": "year1-spring",
+        "label": "大一下 · 创作与多模态",
+        "focus": ["creation", "multimodal"],
+        "milestones": {"creation": 0.60, "multimodal": 0.45, "knowledge": 0.50},
+    },
+    {
+        "id": "year2-fall",
+        "label": "大二上 · 推理与学科",
+        "focus": ["reasoning", "knowledge"],
+        "milestones": {"reasoning": 0.50, "knowledge": 0.60},
+    },
+    {
+        "id": "year2-spring",
+        "label": "大二下 · 编程与网页",
+        "focus": ["coding", "reasoning"],
+        "milestones": {"coding": 0.50, "reasoning": 0.60},
+    },
+    {
+        "id": "year3-fall",
+        "label": "大三上 · 自主研究与工程",
+        "focus": ["coding", "knowledge", "reasoning"],
+        "milestones": {"coding": 0.65, "reasoning": 0.70, "knowledge": 0.70},
+    },
+    {
+        "id": "year4",
+        "label": "大四 · 综合成长与情感陪伴",
+        "focus": ["emotion", "reasoning", "creation"],
+        "milestones": {"emotion": 0.65, "reasoning": 0.75, "creation": 0.75},
+    },
+]
+
+ACTIONS: dict[str, str] = {
+    "creation": "用 maker / generative_pipeline 做固定题目创作评测，并把高分样例回灌训练语料。",
+    "reasoning": "用 agent + deepthink 跑多步推理/数学题评测，记录样例级配对结果并补薄弱题型。",
+    "coding": "用 coding_skills / agent 跑小型编程与网页任务，沙盒测试通过后才计入能力分。",
+    "multimodal": "用 multimodal_core / mm_lite 做图文对齐与音频切片评测，记录 hit@1 与损失。",
+    "knowledge": "用 booklib / academic 检索增强并做知识问答评测，优先补低置信度主题。",
+    "emotion": "用 persona / pet_emotion / live2d 做情绪识别与表情动作映射评测，检查长程记忆一致性。",
+}
+
+
+def list_semesters() -> list[dict[str, Any]]:
+    """返回学期阶段定义（副本，防止调用方误改常量）。"""
+    return json.loads(json.dumps(SEMESTERS, ensure_ascii=False))
+
+
+def _default_dir(store_dir: Optional[str | os.PathLike] = None) -> Path:
+    if store_dir:
+        return Path(store_dir)
+    env = os.environ.get("AMIKA_GROWTH_DIR")
+    if env:
+        return Path(env)
+    return Path.cwd() / "data" / "growth"
+
+
+def _normalize_metrics(metrics: Optional[dict[str, Any]]) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for key in (*COMPETENCY_KEYS, "retention_ratio", "val_loss", "gate_loss"):
+        if metrics and metrics.get(key) is not None:
+            try:
+                val = float(metrics[key])
+            except (TypeError, ValueError):
+                continue
+            if key in COMPETENCY_KEYS:
+                val = max(0.0, min(1.0, val))
+            out[key] = val
+    return out
+
+
+class GrowthLedger:
+    """学期成长账本：评测 → 门禁 → 晋级 → 下一步自研训练计划。"""
+
+    def __init__(self, store_dir: Optional[str | os.PathLike] = None):
+        self.dir = _default_dir(store_dir)
+        self.path = self.dir / "growth_ledger.json"
+        self.state = self._load()
+
+    def _default_state(self) -> dict[str, Any]:
+        return {"version": VERSION, "semester_index": 0, "records": [], "updated_at": None}
+
+    def _load(self) -> dict[str, Any]:
+        if not self.path.is_file():
+            return self._default_state()
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                return self._default_state()
+            data.setdefault("version", VERSION)
+            data.setdefault("semester_index", 0)
+            data.setdefault("records", [])
+            data["semester_index"] = max(0, min(len(SEMESTERS) - 1, int(data["semester_index"])))
+            return data
+        except Exception:
+            return self._default_state()
+
+    def _save(self) -> None:
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.state["updated_at"] = time.time()
+        tmp = self.path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(self.path)
+
+    def current_semester(self) -> dict[str, Any]:
+        idx = int(self.state.get("semester_index") or 0)
+        return SEMESTERS[max(0, min(len(SEMESTERS) - 1, idx))]
+
+    def evaluate(self, metrics: Optional[dict[str, Any]]) -> dict[str, Any]:
+        norm = _normalize_metrics(metrics)
+        stage = self.current_semester()
+        missing = []
+        for key, target in (stage.get("milestones") or {}).items():
+            if float(norm.get(key, 0.0)) < float(target):
+                missing.append({"capability": key, "target": float(target),
+                                "current": float(norm.get(key, 0.0))})
+        retention_ratio = norm.get("retention_ratio")
+        retention_ok = True if retention_ratio is None else retention_ratio <= RETENTION_LIMIT
+        passed = (not missing) and retention_ok
+        return {
+            "semester": stage,
+            "metrics": norm,
+            "missing": missing,
+            "retention_ratio": retention_ratio,
+            "retention_ok": retention_ok,
+            "passed": passed,
+        }
+
+    def record(self, metrics: Optional[dict[str, Any]], notes: str = "") -> dict[str, Any]:
+        ev = self.evaluate(metrics)
+        idx = int(self.state.get("semester_index") or 0)
+        rec = {
+            "ts": time.time(),
+            "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "semester_id": ev["semester"]["id"],
+            "metrics": ev["metrics"],
+            "missing": ev["missing"],
+            "retention_ratio": ev["retention_ratio"],
+            "retention_ok": ev["retention_ok"],
+            "passed": ev["passed"],
+            "notes": str(notes or ""),
+        }
+        advanced_to = None
+        graduated = False
+        if ev["passed"]:
+            if idx < len(SEMESTERS) - 1:
+                idx += 1
+                self.state["semester_index"] = idx
+                advanced_to = SEMESTERS[idx]["id"]
+            else:
+                graduated = True
+        self.state["records"] = (list(self.state.get("records") or []) + [rec])[-200:]
+        self._save()
+        return {
+            "ok": True,
+            "record": rec,
+            "semester_index": idx,
+            "current_semester": self.current_semester(),
+            "advanced_to": advanced_to,
+            "graduated": graduated,
+        }
+
+    def status(self) -> dict[str, Any]:
+        idx = int(self.state.get("semester_index") or 0)
+        stage = self.current_semester()
+        records = list(self.state.get("records") or [])
+        latest = records[-1] if records else None
+        scores = np.asarray([float((latest or {}).get("metrics", {}).get(k, 0.0))
+                             for k in COMPETENCY_KEYS], dtype=np.float64)
+        return {
+            "ok": True,
+            "version": VERSION,
+            "identity": "东方青龙（龙女）",
+            "semester": stage,
+            "semester_index": idx,
+            "total_semesters": len(SEMESTERS),
+            "graduated": bool(latest and latest.get("passed") and idx == len(SEMESTERS) - 1),
+            "latest": latest,
+            "gate": self.evaluate((latest or {}).get("metrics") or {}),
+            "average_score": round(float(np.mean(scores)), 4) if scores.size else 0.0,
+            "history": records[-10:],
+            "ledger_path": str(self.path),
+        }
+
+    def plan(self) -> dict[str, Any]:
+        idx = int(self.state.get("semester_index") or 0)
+        stage = self.current_semester()
+        records = list(self.state.get("records") or [])
+        latest_metrics = (records[-1].get("metrics") if records else {}) or {}
+        ev = self.evaluate(latest_metrics)
+        missing_keys = [m["capability"] for m in ev["missing"]]
+        if not missing_keys:
+            missing_keys = list(stage.get("milestones") or {})
+        actions = [ACTIONS.get(k, f"针对 {k} 增加固定评测集。") for k in missing_keys]
+        return {
+            "ok": True,
+            "identity": "东方青龙（龙女）",
+            "semester": stage,
+            "semester_index": idx,
+            "missing": missing_keys,
+            "actions": actions,
+            "curriculum_hint": {
+                "stages": min(len(SEMESTERS), idx + 2),
+                "replay_ratio": round(min(0.25, 0.05 * (idx + 1)), 2),
+                "snapshot_steps": [100, 200, 300],
+                "retention_limit": RETENTION_LIMIT,
+            },
+            "evaluation_hint": "用 experiments/eval_harness.py --growth 的 checkpoint 序列评成长曲线，旧知识保持红线 ≤ 1.15。",
+        }
+
+
+def growth_status(store_dir: Optional[str | os.PathLike] = None) -> dict[str, Any]:
+    """读取当前学期账本状态。"""
+    return GrowthLedger(store_dir).status()
+
+
+def growth_record(metrics: Optional[dict[str, Any]] = None, notes: str = "",
+                  store_dir: Optional[str | os.PathLike] = None) -> dict[str, Any]:
+    """记录一次成长评测并判定是否晋级下一学期。"""
+    return GrowthLedger(store_dir).record(metrics or {}, notes=notes)
+
+
+def growth_plan(store_dir: Optional[str | os.PathLike] = None) -> dict[str, Any]:
+    """返回当前学期的自研训练/评测下一步计划。"""
+    return GrowthLedger(store_dir).plan()
