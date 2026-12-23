@@ -45,6 +45,32 @@ class NeedManualLogin(RuntimeError):
     """自动登录拿不到令牌，需要人工登录一次。"""
 
 
+_LOCK_STALE_S = 180.0
+
+
+def _pid_alive(pid: int) -> bool:
+    """进程是否还活着（用于回收被强杀进程留下的档案锁）。"""
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+
+        handle = ctypes.windll.kernel32.OpenProcess(0x1000, 0, int(pid))  # QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            ok = ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
+            return bool(ok) and code.value == 259  # STILL_ACTIVE
+        finally:
+            ctypes.windll.kernel32.CloseHandle(handle)
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except Exception:
+        return False
+
+
 class _ProfileLock:
     """同一浏览器档案同一时刻只能有一个 Edge 实例，否则 Edge 直接退出(exitCode=21)。"""
 
@@ -59,14 +85,23 @@ class _ProfileLock:
         while True:
             try:
                 self._fd = os.open(str(self.path), os.O_CREAT | os.O_EXCL | os.O_RDWR)
-                os.write(self._fd, str(int(time.time())).encode())
+                os.write(self._fd, str(os.getpid()).encode())
                 return self
             except FileExistsError:
+                stale = False
                 try:
                     age = time.time() - self.path.stat().st_mtime
                 except Exception:
                     age = 0.0
-                if age > 900:  # 上一个进程崩了留下的僵尸锁
+                try:
+                    owner = int(self.path.read_text(encoding="utf-8").strip() or 0)
+                except Exception:
+                    owner = 0
+                if owner and not _pid_alive(owner):
+                    stale = True   # 上次进程被强杀，锁没人管了
+                elif age > _LOCK_STALE_S:
+                    stale = True
+                if stale:
                     try:
                         self.path.unlink()
                     except Exception:
