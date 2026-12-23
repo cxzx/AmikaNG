@@ -18,12 +18,22 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
 DEFAULT_PROFILE_NAME = "deepseek-profile"
 DEFAULT_URL = "https://chat.deepseek.com/"
+_VALIDATE_PATH = "/api/v0/users/current"
+_DEFAULT_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0"
+)
+_LEVE_DB_FILE_LIMIT = 400  # 单个 leveldb 文件最多只看前 400MB
+_TOKEN_IN_BLOB = re.compile(rb'"([A-Za-z0-9+/=_\-\.]{30,})"')
 _TOKEN_JS = (
     "() => { try { const raw = localStorage.getItem('userToken'); "
     "if (!raw) return ''; const v = JSON.parse(raw); return (v && v.value) || ''; } "
@@ -168,6 +178,90 @@ def _try_password_login(page, email: str, password: str, *, timeout_s: float = 4
     return False
 
 
+def _local_browser_roots(extra: Optional[Path] = None) -> list[Path]:
+    """本机各浏览器（用户日常用的 Edge/Chrome + 我们的档案）的 User Data 根目录。"""
+    roots: list[Path] = []
+    local = os.environ.get("LOCALAPPDATA") or ""
+    if local:
+        roots.append(Path(local) / "Microsoft" / "Edge" / "User Data")
+        roots.append(Path(local) / "Google" / "Chrome" / "User Data")
+    roots.append(Path(os.environ.get("APPDATA") or "") / "Microsoft" / "Edge" / "User Data")
+    if extra is not None:
+        roots.append(Path(extra))
+    seen: set[str] = set()
+    out: list[Path] = []
+    for r in roots:
+        key = str(r).lower()
+        if not key or key in seen or not r.is_dir():
+            continue
+        seen.add(key)
+        out.append(r)
+    return out
+
+
+def tokens_from_local_browsers(extra: Optional[Path] = None) -> list[str]:
+    """从本机浏览器 LocalStorage 里直接抠 chat.deepseek.com 的 userToken（只读，不启动浏览器）。
+
+    用户日常浏览器里已经登录时，这就是"零交互重新登入"最快的来源。
+    """
+    found: list[tuple[float, str]] = []
+    for root in _local_browser_roots(extra):
+        profiles = ["Default"] + sorted(p.name for p in root.glob("Profile *"))
+        for prof in profiles:
+            ls_dir = root / prof / "Local Storage" / "leveldb"
+            if not ls_dir.is_dir():
+                continue
+            for f in sorted(ls_dir.iterdir(), key=lambda p: -p.stat().st_mtime if p.is_file() else 0):
+                if f.suffix.lower() not in (".log", ".ldb"):
+                    continue
+                try:
+                    if f.stat().st_size > _LEVE_DB_FILE_LIMIT * 1024 * 1024:
+                        continue
+                    data = f.read_bytes()
+                except Exception:
+                    continue
+                for m in re.finditer(rb"userToken", data):
+                    window = data[m.end(): m.end() + 400]
+                    hit = _TOKEN_IN_BLOB.search(window)
+                    if hit:
+                        tok = hit.group(1).decode("utf-8", "replace").strip()
+                        if tok and tok not in [t for _, t in found]:
+                            found.append((f.stat().st_mtime, tok))
+    found.sort(key=lambda x: -x[0])
+    return [t for _, t in found]
+
+
+def validate_token(token: str, *, base_url: str = DEFAULT_URL, timeout: float = 20.0,
+                   user_agent: str = "") -> bool:
+    """用 /api/v0/users/current 快速校验令牌真伪（便宜、无副作用）。"""
+    token = str(token or "").strip()
+    if not token:
+        return False
+    url = str(base_url or DEFAULT_URL).rstrip("/") + _VALIDATE_PATH
+    req = urllib.request.Request(url, method="GET", headers={
+        "Authorization": f"Bearer {token}",
+        "User-Agent": user_agent or _DEFAULT_UA,
+        "Accept": "application/json",
+        "x-client-platform": "web",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", "replace")
+        obj = json.loads(raw)
+    except Exception:
+        return False
+    return str(obj.get("code")) in ("0", "None", "") or obj.get("code") == 0
+
+
+def first_valid_token(candidates: Iterable[str], *, base_url: str = DEFAULT_URL,
+                      user_agent: str = "") -> str:
+    for tok in candidates:
+        tok = str(tok or "").strip()
+        if tok and validate_token(tok, base_url=base_url, user_agent=user_agent):
+            return tok
+    return ""
+
+
 def fetch_token(
     cfg: dict,
     *,
@@ -188,6 +282,14 @@ def fetch_token(
     channel = _pick_channel(str(cfg.get("browser_channel") or ""))
     email, password = _credentials(cfg)
     url = str(cfg.get("login_url") or DEFAULT_URL)
+    base_url = str(cfg.get("base_url") or DEFAULT_URL)
+    ua = str(cfg.get("user_agent") or "")
+
+    # 0) 先白拿：本机日常浏览器（用户已经登录过）里的 userToken，只读文件、不启动浏览器
+    if bool(cfg.get("reuse_local_browsers", True)):
+        tok = first_valid_token(tokens_from_local_browsers(profile.parent), base_url=base_url, user_agent=ua)
+        if tok:
+            return tok
 
     with _ProfileLock(profile), sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
@@ -201,27 +303,40 @@ def fetch_token(
             page.set_default_timeout(30000)
             page.goto(url, wait_until="domcontentloaded", timeout=60000)
             deadline = time.time() + timeout_s
-            token = ""
             while time.time() < deadline:
                 token = _read_token(page)
                 if token:
-                    return token
+                    if validate_token(token, base_url=base_url, user_agent=ua):
+                        return token
+                    # 档案里是个过期令牌，清掉，避免每次都被它顶回 /sign_in
+                    try:
+                        page.evaluate("() => { try { localStorage.removeItem('userToken'); } catch (e) {} }")
+                    except Exception:
+                        pass
                 if "sign_in" not in page.url:
                     page.wait_for_timeout(1500)
                     token = _read_token(page)
-                    if token:
+                    if token and validate_token(token, base_url=base_url, user_agent=ua):
                         return token
                     break
+                if not (email and password):
+                    # 没有账号密码，重试也是白等：立刻交给人工登录
+                    raise NeedManualLogin(
+                        "DeepSeek 网页版三路自动续登都失败（本机 Edge/Chrome 登录态、专用登录档案、账号密码），"
+                        "现在需要一次人工登录：运行 `amika-ng dsweb login` 在弹出的窗口登录一次，"
+                        "或把账号密码填进 providers['deepseek-web'].email/password（也可用 DEEPSEEK_EMAIL / "
+                        "DEEPSEEK_PASSWORD），之后就会全自动续登。"
+                    )
                 if _try_password_login(page, email, password):
                     token = _read_token(page)
-                    if token:
+                    if token and validate_token(token, base_url=base_url, user_agent=ua):
                         return token
                 page.wait_for_timeout(1500)
             raise NeedManualLogin(
-                "DeepSeek 网页登录态已失效，且没有可用的账号密码来自动重登。"
-                "先运行一次 `amika-ng dsweb login` 人工登录（登录态会存进浏览器档案），"
-                "或在配置里填 providers['deepseek-web'].email / password "
-                "（也可用环境变量 DEEPSEEK_EMAIL / DEEPSEEK_PASSWORD）。"
+                "DeepSeek 网页版三路自动续登都失败（本机 Edge/Chrome 登录态、专用登录档案、账号密码），"
+                "现在需要一次人工登录：运行 `amika-ng dsweb login` 在弹出的窗口登录一次，"
+                "或把账号密码填进 providers['deepseek-web'].email/password（也可用 DEEPSEEK_EMAIL / "
+                "DEEPSEEK_PASSWORD），之后就会全自动续登。"
             )
         finally:
             try:
@@ -251,12 +366,14 @@ def login_interactive(cfg: dict, *, base_dir: Optional[Path] = None, timeout_s: 
         try:
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
             page.goto(url, wait_until="domcontentloaded", timeout=60000)
+            base_url = str(cfg.get("base_url") or DEFAULT_URL)
+            ua = str(cfg.get("user_agent") or "")
             if email and password:
                 _try_password_login(page, email, password)
             deadline = time.time() + timeout_s
             while time.time() < deadline:
                 token = _read_token(page)
-                if token:
+                if token and validate_token(token, base_url=base_url, user_agent=ua):
                     return token
                 page.wait_for_timeout(2000)
             raise NeedManualLogin(f"{int(timeout_s)} 秒内没检测到登录成功，请重试 `amika-ng dsweb login`。")

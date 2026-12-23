@@ -264,9 +264,12 @@
 - **Copilot 教师**：`selfmodel distill --teacher copilot --teacher-model <模型>` 支持截图中的全部选项：`auto`（自动）、`claude-sonnet-5.5`、`claude-opus-5.5`、`claude-fable-5`（支持 `--teacher-thinking low/medium/high/xhigh/max`）、`gpt-6.2-sol`、`gpt-6.1-sol`；`amika_ng/backends/copilot_direct.py` 的 `chat()` 现支持单次请求覆盖模型/思考强度，`teacher.py` 记录教师来源元数据（provider/model/tone/scenario/thinking_level）并写入蒸馏报告。
 - **DeepSeek 网页版教师（自研非官方客户端，`amika_ng/backends/deepseek_web.py` + `deepseek_pow.py`）**：把 `chat.deepseek.com` 封装成类似 API 的 AmikaNG 后端（`type: deepseek_web`），支持 `deepseek-web-chat`（快速模式）与 `deepseek-web-reasoner`（深度思考）；自动完成会话创建、DeepSeekHashV1 PoW（随包 26KB 官方 WASM + Node 快速求解，无 Node 时纯 Python Keccak-f23 后备）、SSE JSON patch 流解析、临时会话清理。登录态使用浏览器 LocalStorage 的 `userToken`：`amika-ng dsweb token "<userToken>"`（本机已从 Edge 登录态自动接入并验证真实对话返回「连通成功」，令牌不写入日志/不展示）。
 - **DeepSeek 自动重新登录（`amika_ng/backends/deepseek_login.py`）**：网页版没有刷新令牌接口，登录态只能靠浏览器会话续。这里用一个**持久化浏览器档案**（Playwright persistent context，默认 `data/deepseek-profile`，直接驱动本机已装的 Edge/Chrome，不额外下载 Chromium）当登录态保险箱：
-  1. 令牌缺失/被判失效时，自动用该档案打开 `chat.deepseek.com` 读 `localStorage.userToken`（档案 cookie 还在就完全无交互，重启、换 IP 都不用重登）；
+  0. **零交互**：直接扫本机日常 Edge/Chrome（含本档案）的 LocalStorage leveldb，抠出 `chat.deepseek.com` 的 `userToken`——用户在平时用的浏览器里登录着，网关就不用开浏览器；
+  1. 令牌缺失/被判失效时，自动用该档案打开 `chat.deepseek.com` 读 `localStorage.userToken`（档案 cookie 还在就完全无交互，重启、换 IP 都不用重登），档案里若是过期令牌会立即清掉；
   2. 档案也过期但配置里有账号（`providers['deepseek-web'].email` / `password`，或环境变量 `DEEPSEEK_EMAIL` / `DEEPSEEK_PASSWORD`），就自动填表点登录后再取令牌；
   3. 需要短信/滑块时抛明确提示，跑一次 `amika-ng dsweb login` 有头浏览器人工登录，登录态落进同一档案，之后就一直是第 1/2 步自动续。
+
+  所有候选令牌都会先打 `GET /api/v0/users/current` 做真伪校验（2 秒、无副作用），只有 `code=0` 才写回 `token_file` 与 `config.json`，避免把过期令牌反复顶上去。
   新令牌会写回 `token_file` 与 `config.json`（`providers['deepseek-web'].token`），`_ensure_token()` 在每次请求前兜底、遇到 `INVALID_TOKEN` 再强制续登一次并重试同一条请求（只重试一次，不换通道）。
   相关配置：`auto_login`（默认 true）、`profile_dir`、`browser_channel`（`msedge`/`chrome`）、`login_url`。
 - **命令速查**：
