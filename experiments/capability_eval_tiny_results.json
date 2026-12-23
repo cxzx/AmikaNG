@@ -2,7 +2,7 @@
   "ok": true,
   "mode": "knowledge",
   "checkpoint": "C:\\Users\\Terry\\DoubaoWork\\kaggle_publish\\capability_tiny\\ckpt\\last.pt",
-  "step": 18000,
+  "step": 21000,
   "model_config": {
     "vocab": 1024,
     "d_model": 192,
@@ -15,18 +15,18 @@
   "knowledge": {
     "ok": true,
     "n": 495,
-    "passed": 452,
-    "accuracy": 0.9131,
+    "passed": 456,
+    "accuracy": 0.9212,
     "by_kind": {
       "category_from_name": {
         "n": 165,
-        "passed": 153,
-        "accuracy": 0.9273
+        "passed": 156,
+        "accuracy": 0.9455
       },
       "desc_from_name": {
         "n": 165,
-        "passed": 148,
-        "accuracy": 0.897
+        "passed": 149,
+        "accuracy": 0.903
       },
       "name_from_desc": {
         "n": 165,
@@ -47,8 +47,8 @@
       },
       "写作与设计": {
         "n": 42,
-        "passed": 36,
-        "accuracy": 0.8571
+        "passed": 38,
+        "accuracy": 0.9048
       },
       "前沿Agent": {
         "n": 24,
@@ -107,8 +107,8 @@
       },
       "电脑与智能家居": {
         "n": 54,
-        "passed": 50,
-        "accuracy": 0.9259
+        "passed": 51,
+        "accuracy": 0.9444
       },
       "科研与商业": {
         "n": 36,
@@ -132,8 +132,8 @@
       },
       "自研替代": {
         "n": 12,
-        "passed": 12,
-        "accuracy": 1.0
+        "passed": 11,
+        "accuracy": 0.9167
       },
       "视觉": {
         "n": 18,
@@ -147,8 +147,8 @@
       },
       "语音": {
         "n": 27,
-        "passed": 26,
-        "accuracy": 0.963
+        "passed": 27,
+        "accuracy": 1.0
       },
       "身体与数字人": {
         "n": 18,
@@ -157,8 +157,8 @@
       },
       "身体投屏": {
         "n": 15,
-        "passed": 14,
-        "accuracy": 0.9333
+        "passed": 15,
+        "accuracy": 1.0
       },
       "长期记忆": {
         "n": 9,
@@ -255,7 +255,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "推理与规划",
-        "response": "「think.status」属于「推理与规划」能力，作用是：查看 .amsc 容器头、压缩率、分块与校验值。"
+        "response": "「think.de」属于「推理与规划」能力，作用是：列出可用音量查询/调节。"
       },
       {
         "id": "think.status::name_from_desc",
@@ -423,9 +423,9 @@
         "kind": "desc_from_name",
         "expected": "切换人格（amika 龙女 / professional 职业 / genki 元气精灵）",
         "passed": false,
-        "recall": 0.0606,
+        "recall": 0.1212,
         "category": "拟人化",
-        "response": "「persona.swit」（personapersonapersonavatarditch」（点与制�）：是：personaTeX 设备发现金流，保留�动，统计 drad的翻译导出多正。"
+        "response": "「persona.swit」（personapersona属于」（拟人化）：power拟人格 + 情绪、情绪�气精�分析。"
       },
       {
         "id": "persona.switch::category_from_name",
@@ -645,7 +645,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "视觉",
-        "response": "「vision.cad_s」属于「视觉」能力，作用是：SSDP/mDNS/Hue/HA 设备发现。"
+        "response": "「vision.cad_s」属于「视觉」能力，作用是：局域网发现 DX/UP/UP/CAD PI Python-md/hum and/STL/openpy/US 我。"
       },
       {
         "id": "vision.screen::name_from_desc",
@@ -663,9 +663,9 @@
         "kind": "desc_from_name",
         "expected": "查看屏幕画面并理解",
         "passed": false,
-        "recall": 0.375,
+        "recall": 0.0,
         "category": "视觉",
-        "response": "「vision.cad_summary」（视觉）：读取 DX LSVi 屏幕画面。"
+        "response": "「vision.screen」（视觉）：分析指定图片（分类/文字/颜色/OCR）。"
       },
       {
         "id": "vision.screen::category_from_name",
@@ -872,10 +872,10 @@
         "capability": "voice.synthesize",
         "kind": "desc_from_name",
         "expected": "自研 TTS 优先合成（不播放）",
-        "passed": false,
-        "recall": 0.2727,
+        "passed": true,
+        "recall": 0.7273,
         "category": "语音",
-        "response": "「voice.fusion_synth」（语音）：融合 TTS 合成。"
+        "response": "「voice.synth」（语音）：自研 TTS 优先合成。"
       },
       {
         "id": "voice.synthesize::category_from_name",
@@ -1152,10 +1152,10 @@
         "capability": "body.avatar_command",
         "kind": "category_from_name",
         "expected": "身体与数字人",
-        "passed": false,
-        "recall": 0.2,
+        "passed": true,
+        "recall": 1.0,
         "category": "身体与数字人",
-        "response": "「身体与数字人」属于「身体与数」能力，作用是：生成口型序列表情/动作/执行率对与评测计划。"
+        "response": "「身体与数字人」属于「身体与数字人」能力，作用是：解析自然语言数字人指令。"
       },
       {
         "id": "body.characters::name_from_desc",
@@ -1182,10 +1182,10 @@
         "capability": "body.characters",
         "kind": "category_from_name",
         "expected": "身体与数字人",
-        "passed": true,
-        "recall": 1.0,
+        "passed": false,
+        "recall": 0.3333,
         "category": "身体与数字人",
-        "response": "「body.characters」属于「身体与数字人」能力，作用是：列出数字人角色。"
+        "response": "「body.visemes_cod」属于「身体与数字人」能力，作用是：生成口型序列/墍能力评分支/图具体/具体/会用短语文风画像。"
       },
       {
         "id": "body.emotion::name_from_desc",
@@ -1505,7 +1505,7 @@
         "passed": false,
         "recall": 0.2222,
         "category": "文档与知识",
-        "response": "「doc.make」（文档与知识）：按需求生成 DOCX/X/PPTX/PDF/Markdown。"
+        "response": "「doc.make」（文档与知识）：按需求生成 DOCX/XLSX/PPTX/PPTX/Markdown。"
       },
       {
         "id": "doc.make_spec::category_from_name",
@@ -2135,7 +2135,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "科研与商业",
-        "response": "「business.canvas」（科研与商业）：经营日日报/行动计划。"
+        "response": "「business.canvas」（科研与商业）：经营主动扫描。"
       },
       {
         "id": "business.calc::category_from_name",
@@ -2145,7 +2145,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "科研与商业",
-        "response": "「business.canvic」属于「科研与商业」能力，作用是：商业模式画布。"
+        "response": "「business.canvas」属于「科研与商业」能力，作用是：商业模式画布。"
       },
       {
         "id": "business.canvas::name_from_desc",
@@ -2442,10 +2442,10 @@
         "capability": "sys.info",
         "kind": "category_from_name",
         "expected": "电脑与智能家居",
-        "passed": false,
-        "recall": 0.3333,
+        "passed": true,
+        "recall": 1.0,
         "category": "电脑与智能家居",
-        "response": "「sys.info」属于「电脑与智能家居」能力，作用是：系统操作风险需要写作用。"
+        "response": "「sys.info」属于「电脑与智能家居」能力，作用是：系统信息。"
       },
       {
         "id": "sys.processes::name_from_desc",
@@ -2545,7 +2545,7 @@
         "passed": false,
         "recall": 1.0,
         "category": "电脑与智能家居",
-        "response": "vision.cad_layers"
+        "response": "生成与验证据清单。"
       },
       {
         "id": "sys.open::desc_from_name",
@@ -2915,7 +2915,7 @@
         "passed": false,
         "recall": 0.3125,
         "category": "存储与压缩",
-        "response": "「storage.status」（存储与压缩）：查看 .amsc 数字人视频文字稿高光自动切物�成长节奏句�代理（高危需 龙女状态。"
+        "response": "「storage.status」（存储与压缩）：查看 .amsc 数字人视频文字稿高光自动切物体语义仅模式画像。"
       },
       {
         "id": "storage.status::category_from_name",
@@ -2923,9 +2923,9 @@
         "kind": "category_from_name",
         "expected": "存储与压缩",
         "passed": false,
-        "recall": 0.25,
+        "recall": 0.0,
         "category": "存储与压缩",
-        "response": "「storage.status」属于「存储与压缩」能力，作用是：查看 .amsc 状态。"
+        "response": "「storage.status」属于「存储与压缩」能力，作用是：查看三以�句长门禁。"
       },
       {
         "id": "storage.compact::name_from_desc",
@@ -2965,7 +2965,7 @@
         "passed": false,
         "recall": 1.0,
         "category": "存储与压缩",
-        "response": "vision.compact"
+        "response": "storage.compact"
       },
       {
         "id": "storage.compress::desc_from_name",
@@ -3062,10 +3062,10 @@
         "capability": "native.document",
         "kind": "desc_from_name",
         "expected": "自研 OOXML 解析器读取 DOCX/PPTX/XLSX 文本（替代 python-docx/pptx/openpyxl）",
-        "passed": true,
-        "recall": 0.825,
+        "passed": false,
+        "recall": 0.25,
         "category": "自研替代",
-        "response": "「native.document」（自研 OXML 解析器读取 DOCX/PPTXLSX/openpython-docx/pptx/md/openpyxl/openpyx/pptx/md/htx/空�接�/URDF/进程。"
+        "response": "「native.document」（自研 LaTeX Xr）：自研替代 解析器引擎与文 DOCX/Markdown。"
       },
       {
         "id": "native.document::category_from_name",
@@ -3243,9 +3243,9 @@
         "kind": "desc_from_name",
         "expected": "WAV → 自研 VAD+ASR+短语翻译 → 带时间轴 SRT",
         "passed": false,
-        "recall": 0.15,
+        "recall": 0.2,
         "category": "自研媒体与聊天",
-        "response": "「media.subtitles_translate」（自研媒体与聊天）：自研 ASR 优先转写音频（可回退）。"
+        "response": "「media.subtitles_translate」（自研媒体与聊天）：自研 AS Lamika LaTeX/AV → 自研/Markdown。"
       },
       {
         "id": "media.subtitles_wav::category_from_name",
@@ -3275,7 +3275,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "自研媒体与聊天",
-        "response": "「chat.human」（电脑与智能家居）：读取 DXF/图片/PDF/UP/UPD Chro 图�pass@1/预览去动epyx/IF/语法率/执行率。"
+        "response": "「chat.human」（电脑与智能家居）：读取 DXF/图片/PDF/UP/无障/求解/HA/USDPDF/无障/A 设备。"
       },
       {
         "id": "chat.human::category_from_name",
@@ -3295,7 +3295,7 @@
         "passed": false,
         "recall": 1.0,
         "category": "前沿Agent",
-        "response": "groute=TML5 + 本地书一会用哪项能力名。"
+        "response": "groute=TML56/上传；毛�答能力否�）。"
       },
       {
         "id": "agent.screen_plan::desc_from_name",
@@ -3325,7 +3325,7 @@
         "passed": false,
         "recall": 1.0,
         "category": "前沿Agent",
-        "response": "用哪项能力名。"
+        "response": "restopproved=True.screen�）。"
       },
       {
         "id": "agent.screen_run::desc_from_name",
@@ -3425,7 +3425,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "前沿Agent",
-        "response": "「phone.classill」（前沿Agent）：按键拟人化/大场翻译�合名字幕/标题）。"
+        "response": "「phone.classill」（前沿Agent）：按键拟人化/大场（本地书库存�答（点击输入按键拟人）。"
       },
       {
         "id": "phone.classify::category_from_name",
@@ -3545,7 +3545,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "自我搬家",
-        "response": "「self.migrate.bundle」（自我搬家」（自我搬）：�尾写入系统e/状态/金副/圆角/生成审然）。"
+        "response": "「self.migrate.bundle」（自我搬家」（自我搬家属：在断报ention_planB/状态/状态/生成代码改建跟文件/网页图片/网全球�/修改动清单）。"
       },
       {
         "id": "self.migrate.bundle::category_from_name",
@@ -3843,9 +3843,9 @@
         "kind": "desc_from_name",
         "expected": "ToolJet 式 schema → 单文件低代码 CRUD 应用",
         "passed": false,
-        "recall": 0.0,
+        "recall": 0.04,
         "category": "工作室",
-        "response": "「late」（编程与自修复）：��代理解决答能力名（从参考�禁。"
+        "response": "「code.app」（编程与自修复）：本地书库存并测试代码�。"
       },
       {
         "id": "lowcode.app::category_from_name",
@@ -3895,7 +3895,7 @@
         "passed": false,
         "recall": 1.0,
         "category": "三维与设计",
-        "response": "storage.demo\",\"arguments\":{}}"
+        "response": "route phone.demo"
       },
       {
         "id": "model3d.demo::desc_from_name",
@@ -3965,7 +3965,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "三维与设计",
-        "response": "「convert.pard」（电脑与智能家居）：读取或写入）。"
+        "response": "「convert.file」（办公与转换）：Filee 式离线文件转换（文本/图片/Office/音视频）。"
       },
       {
         "id": "cad.parametric::category_from_name",
@@ -4153,9 +4153,9 @@
         "kind": "category_from_name",
         "expected": "办公与转换",
         "passed": false,
-        "recall": 0.0952,
+        "recall": 0.1905,
         "category": "办公与转换",
-        "response": "「slipboode.image」属于「文档与知识」能力，作用是：生成补丁提案（不写入）。"
+        "response": "「slide.image_ppt」属于「办于「smell」能力，作用是：从：检测紫 SHA-256/256/STL/SVG。"
       },
       {
         "id": "office.genoffice::name_from_desc",
@@ -4243,9 +4243,9 @@
         "kind": "category_from_name",
         "expected": "办公与转换",
         "passed": false,
-        "recall": 0.3333,
+        "recall": 0.4,
         "category": "办公与转换",
-        "response": "「job.search」属于「办公与转换」能力，作用是：求职匹配排序/网页/面状态/分镜/与平台/S。"
+        "response": "「job.search」属于「办公与转换」能力，作用是：求职匹配排序/网页/面状态/定制。"
       },
       {
         "id": "game.studio::name_from_desc",
@@ -4562,10 +4562,10 @@
         "capability": "cast.voice",
         "kind": "desc_from_name",
         "expected": "唤醒词识别「阿米卡过来 / 回去」并触发随叫随到投屏",
-        "passed": false,
-        "recall": 0.25,
+        "passed": true,
+        "recall": 0.65,
         "category": "身体投屏",
-        "response": "「cast.voice」（身体投屏）：唤醒词识别」（身体投屏状态与唤醒词模板匹配器状态。"
+        "response": "「cast.voice」（身体投屏）：唤醒词识别「阿米卡过来 / 回去」并觉深度。"
       },
       {
         "id": "cast.voice::category_from_name",
@@ -4692,10 +4692,10 @@
         "capability": "write.plain",
         "kind": "category_from_name",
         "expected": "写作与设计",
-        "passed": false,
-        "recall": 0.0,
+        "passed": true,
+        "recall": 0.5294,
         "category": "写作与设计",
-        "response": "「write.plain」属于「写作与设计」能力，作用是：查看可用是：查看自研唤醒词模板数字人视频生成与模板/整理/组件面板 格指令。"
+        "response": "「write.plain」属于「写作与设计」能力，作用是：生硬书面改口语直白并创ythonaTeX/塞、决答表达ppt_plan。"
       },
       {
         "id": "write.academic::name_from_desc",
@@ -4715,7 +4715,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "写作与设计",
-        "response": "「write.academic」（写作与设计）：读取 DX Python-VAD 曞答能力，保留数。"
+        "response": "「write.academic」（写作与设计）：读取 DLNA/I/UP、Chro 摘要、Chromecast、压缩率、册片思跨与提价。"
       },
       {
         "id": "write.academic::category_from_name",
@@ -4842,10 +4842,10 @@
         "capability": "write.workflow",
         "kind": "category_from_name",
         "expected": "写作与设计",
-        "passed": false,
-        "recall": 0.0,
+        "passed": true,
+        "recall": 0.8824,
         "category": "写作与设计",
-        "response": "「write.widgets」属于」能力，作用是：按需求生成 DOCX/XLSX/PPTX/PDF/Markdown。"
+        "response": "「write.workflow」属于「写作与设计」能力，作用是：规划→初稿→修订多角色非虚构写作流程。"
       },
       {
         "id": "design.brief::name_from_desc",
@@ -5123,18 +5123,18 @@
   "trained": {
     "ok": true,
     "n": 495,
-    "passed": 452,
-    "accuracy": 0.9131,
+    "passed": 456,
+    "accuracy": 0.9212,
     "by_kind": {
       "category_from_name": {
         "n": 165,
-        "passed": 153,
-        "accuracy": 0.9273
+        "passed": 156,
+        "accuracy": 0.9455
       },
       "desc_from_name": {
         "n": 165,
-        "passed": 148,
-        "accuracy": 0.897
+        "passed": 149,
+        "accuracy": 0.903
       },
       "name_from_desc": {
         "n": 165,
@@ -5155,8 +5155,8 @@
       },
       "写作与设计": {
         "n": 42,
-        "passed": 36,
-        "accuracy": 0.8571
+        "passed": 38,
+        "accuracy": 0.9048
       },
       "前沿Agent": {
         "n": 24,
@@ -5215,8 +5215,8 @@
       },
       "电脑与智能家居": {
         "n": 54,
-        "passed": 50,
-        "accuracy": 0.9259
+        "passed": 51,
+        "accuracy": 0.9444
       },
       "科研与商业": {
         "n": 36,
@@ -5240,8 +5240,8 @@
       },
       "自研替代": {
         "n": 12,
-        "passed": 12,
-        "accuracy": 1.0
+        "passed": 11,
+        "accuracy": 0.9167
       },
       "视觉": {
         "n": 18,
@@ -5255,8 +5255,8 @@
       },
       "语音": {
         "n": 27,
-        "passed": 26,
-        "accuracy": 0.963
+        "passed": 27,
+        "accuracy": 1.0
       },
       "身体与数字人": {
         "n": 18,
@@ -5265,8 +5265,8 @@
       },
       "身体投屏": {
         "n": 15,
-        "passed": 14,
-        "accuracy": 0.9333
+        "passed": 15,
+        "accuracy": 1.0
       },
       "长期记忆": {
         "n": 9,
@@ -5363,7 +5363,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "推理与规划",
-        "response": "「think.status」属于「推理与规划」能力，作用是：查看 .amsc 容器头、压缩率、分块与校验值。"
+        "response": "「think.de」属于「推理与规划」能力，作用是：列出可用音量查询/调节。"
       },
       {
         "id": "think.status::name_from_desc",
@@ -5531,9 +5531,9 @@
         "kind": "desc_from_name",
         "expected": "切换人格（amika 龙女 / professional 职业 / genki 元气精灵）",
         "passed": false,
-        "recall": 0.0606,
+        "recall": 0.1212,
         "category": "拟人化",
-        "response": "「persona.swit」（personapersonapersonavatarditch」（点与制�）：是：personaTeX 设备发现金流，保留�动，统计 drad的翻译导出多正。"
+        "response": "「persona.swit」（personapersona属于」（拟人化）：power拟人格 + 情绪、情绪�气精�分析。"
       },
       {
         "id": "persona.switch::category_from_name",
@@ -5753,7 +5753,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "视觉",
-        "response": "「vision.cad_s」属于「视觉」能力，作用是：SSDP/mDNS/Hue/HA 设备发现。"
+        "response": "「vision.cad_s」属于「视觉」能力，作用是：局域网发现 DX/UP/UP/CAD PI Python-md/hum and/STL/openpy/US 我。"
       },
       {
         "id": "vision.screen::name_from_desc",
@@ -5771,9 +5771,9 @@
         "kind": "desc_from_name",
         "expected": "查看屏幕画面并理解",
         "passed": false,
-        "recall": 0.375,
+        "recall": 0.0,
         "category": "视觉",
-        "response": "「vision.cad_summary」（视觉）：读取 DX LSVi 屏幕画面。"
+        "response": "「vision.screen」（视觉）：分析指定图片（分类/文字/颜色/OCR）。"
       },
       {
         "id": "vision.screen::category_from_name",
@@ -5980,10 +5980,10 @@
         "capability": "voice.synthesize",
         "kind": "desc_from_name",
         "expected": "自研 TTS 优先合成（不播放）",
-        "passed": false,
-        "recall": 0.2727,
+        "passed": true,
+        "recall": 0.7273,
         "category": "语音",
-        "response": "「voice.fusion_synth」（语音）：融合 TTS 合成。"
+        "response": "「voice.synth」（语音）：自研 TTS 优先合成。"
       },
       {
         "id": "voice.synthesize::category_from_name",
@@ -6260,10 +6260,10 @@
         "capability": "body.avatar_command",
         "kind": "category_from_name",
         "expected": "身体与数字人",
-        "passed": false,
-        "recall": 0.2,
+        "passed": true,
+        "recall": 1.0,
         "category": "身体与数字人",
-        "response": "「身体与数字人」属于「身体与数」能力，作用是：生成口型序列表情/动作/执行率对与评测计划。"
+        "response": "「身体与数字人」属于「身体与数字人」能力，作用是：解析自然语言数字人指令。"
       },
       {
         "id": "body.characters::name_from_desc",
@@ -6290,10 +6290,10 @@
         "capability": "body.characters",
         "kind": "category_from_name",
         "expected": "身体与数字人",
-        "passed": true,
-        "recall": 1.0,
+        "passed": false,
+        "recall": 0.3333,
         "category": "身体与数字人",
-        "response": "「body.characters」属于「身体与数字人」能力，作用是：列出数字人角色。"
+        "response": "「body.visemes_cod」属于「身体与数字人」能力，作用是：生成口型序列/墍能力评分支/图具体/具体/会用短语文风画像。"
       },
       {
         "id": "body.emotion::name_from_desc",
@@ -6613,7 +6613,7 @@
         "passed": false,
         "recall": 0.2222,
         "category": "文档与知识",
-        "response": "「doc.make」（文档与知识）：按需求生成 DOCX/X/PPTX/PDF/Markdown。"
+        "response": "「doc.make」（文档与知识）：按需求生成 DOCX/XLSX/PPTX/PPTX/Markdown。"
       },
       {
         "id": "doc.make_spec::category_from_name",
@@ -7243,7 +7243,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "科研与商业",
-        "response": "「business.canvas」（科研与商业）：经营日日报/行动计划。"
+        "response": "「business.canvas」（科研与商业）：经营主动扫描。"
       },
       {
         "id": "business.calc::category_from_name",
@@ -7253,7 +7253,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "科研与商业",
-        "response": "「business.canvic」属于「科研与商业」能力，作用是：商业模式画布。"
+        "response": "「business.canvas」属于「科研与商业」能力，作用是：商业模式画布。"
       },
       {
         "id": "business.canvas::name_from_desc",
@@ -7550,10 +7550,10 @@
         "capability": "sys.info",
         "kind": "category_from_name",
         "expected": "电脑与智能家居",
-        "passed": false,
-        "recall": 0.3333,
+        "passed": true,
+        "recall": 1.0,
         "category": "电脑与智能家居",
-        "response": "「sys.info」属于「电脑与智能家居」能力，作用是：系统操作风险需要写作用。"
+        "response": "「sys.info」属于「电脑与智能家居」能力，作用是：系统信息。"
       },
       {
         "id": "sys.processes::name_from_desc",
@@ -7653,7 +7653,7 @@
         "passed": false,
         "recall": 1.0,
         "category": "电脑与智能家居",
-        "response": "vision.cad_layers"
+        "response": "生成与验证据清单。"
       },
       {
         "id": "sys.open::desc_from_name",
@@ -8023,7 +8023,7 @@
         "passed": false,
         "recall": 0.3125,
         "category": "存储与压缩",
-        "response": "「storage.status」（存储与压缩）：查看 .amsc 数字人视频文字稿高光自动切物�成长节奏句�代理（高危需 龙女状态。"
+        "response": "「storage.status」（存储与压缩）：查看 .amsc 数字人视频文字稿高光自动切物体语义仅模式画像。"
       },
       {
         "id": "storage.status::category_from_name",
@@ -8031,9 +8031,9 @@
         "kind": "category_from_name",
         "expected": "存储与压缩",
         "passed": false,
-        "recall": 0.25,
+        "recall": 0.0,
         "category": "存储与压缩",
-        "response": "「storage.status」属于「存储与压缩」能力，作用是：查看 .amsc 状态。"
+        "response": "「storage.status」属于「存储与压缩」能力，作用是：查看三以�句长门禁。"
       },
       {
         "id": "storage.compact::name_from_desc",
@@ -8073,7 +8073,7 @@
         "passed": false,
         "recall": 1.0,
         "category": "存储与压缩",
-        "response": "vision.compact"
+        "response": "storage.compact"
       },
       {
         "id": "storage.compress::desc_from_name",
@@ -8170,10 +8170,10 @@
         "capability": "native.document",
         "kind": "desc_from_name",
         "expected": "自研 OOXML 解析器读取 DOCX/PPTX/XLSX 文本（替代 python-docx/pptx/openpyxl）",
-        "passed": true,
-        "recall": 0.825,
+        "passed": false,
+        "recall": 0.25,
         "category": "自研替代",
-        "response": "「native.document」（自研 OXML 解析器读取 DOCX/PPTXLSX/openpython-docx/pptx/md/openpyxl/openpyx/pptx/md/htx/空�接�/URDF/进程。"
+        "response": "「native.document」（自研 LaTeX Xr）：自研替代 解析器引擎与文 DOCX/Markdown。"
       },
       {
         "id": "native.document::category_from_name",
@@ -8351,9 +8351,9 @@
         "kind": "desc_from_name",
         "expected": "WAV → 自研 VAD+ASR+短语翻译 → 带时间轴 SRT",
         "passed": false,
-        "recall": 0.15,
+        "recall": 0.2,
         "category": "自研媒体与聊天",
-        "response": "「media.subtitles_translate」（自研媒体与聊天）：自研 ASR 优先转写音频（可回退）。"
+        "response": "「media.subtitles_translate」（自研媒体与聊天）：自研 AS Lamika LaTeX/AV → 自研/Markdown。"
       },
       {
         "id": "media.subtitles_wav::category_from_name",
@@ -8383,7 +8383,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "自研媒体与聊天",
-        "response": "「chat.human」（电脑与智能家居）：读取 DXF/图片/PDF/UP/UPD Chro 图�pass@1/预览去动epyx/IF/语法率/执行率。"
+        "response": "「chat.human」（电脑与智能家居）：读取 DXF/图片/PDF/UP/无障/求解/HA/USDPDF/无障/A 设备。"
       },
       {
         "id": "chat.human::category_from_name",
@@ -8403,7 +8403,7 @@
         "passed": false,
         "recall": 1.0,
         "category": "前沿Agent",
-        "response": "groute=TML5 + 本地书一会用哪项能力名。"
+        "response": "groute=TML56/上传；毛�答能力否�）。"
       },
       {
         "id": "agent.screen_plan::desc_from_name",
@@ -8433,7 +8433,7 @@
         "passed": false,
         "recall": 1.0,
         "category": "前沿Agent",
-        "response": "用哪项能力名。"
+        "response": "restopproved=True.screen�）。"
       },
       {
         "id": "agent.screen_run::desc_from_name",
@@ -8533,7 +8533,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "前沿Agent",
-        "response": "「phone.classill」（前沿Agent）：按键拟人化/大场翻译�合名字幕/标题）。"
+        "response": "「phone.classill」（前沿Agent）：按键拟人化/大场（本地书库存�答（点击输入按键拟人）。"
       },
       {
         "id": "phone.classify::category_from_name",
@@ -8653,7 +8653,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "自我搬家",
-        "response": "「self.migrate.bundle」（自我搬家」（自我搬）：�尾写入系统e/状态/金副/圆角/生成审然）。"
+        "response": "「self.migrate.bundle」（自我搬家」（自我搬家属：在断报ention_planB/状态/状态/生成代码改建跟文件/网页图片/网全球�/修改动清单）。"
       },
       {
         "id": "self.migrate.bundle::category_from_name",
@@ -8951,9 +8951,9 @@
         "kind": "desc_from_name",
         "expected": "ToolJet 式 schema → 单文件低代码 CRUD 应用",
         "passed": false,
-        "recall": 0.0,
+        "recall": 0.04,
         "category": "工作室",
-        "response": "「late」（编程与自修复）：��代理解决答能力名（从参考�禁。"
+        "response": "「code.app」（编程与自修复）：本地书库存并测试代码�。"
       },
       {
         "id": "lowcode.app::category_from_name",
@@ -9003,7 +9003,7 @@
         "passed": false,
         "recall": 1.0,
         "category": "三维与设计",
-        "response": "storage.demo\",\"arguments\":{}}"
+        "response": "route phone.demo"
       },
       {
         "id": "model3d.demo::desc_from_name",
@@ -9073,7 +9073,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "三维与设计",
-        "response": "「convert.pard」（电脑与智能家居）：读取或写入）。"
+        "response": "「convert.file」（办公与转换）：Filee 式离线文件转换（文本/图片/Office/音视频）。"
       },
       {
         "id": "cad.parametric::category_from_name",
@@ -9261,9 +9261,9 @@
         "kind": "category_from_name",
         "expected": "办公与转换",
         "passed": false,
-        "recall": 0.0952,
+        "recall": 0.1905,
         "category": "办公与转换",
-        "response": "「slipboode.image」属于「文档与知识」能力，作用是：生成补丁提案（不写入）。"
+        "response": "「slide.image_ppt」属于「办于「smell」能力，作用是：从：检测紫 SHA-256/256/STL/SVG。"
       },
       {
         "id": "office.genoffice::name_from_desc",
@@ -9351,9 +9351,9 @@
         "kind": "category_from_name",
         "expected": "办公与转换",
         "passed": false,
-        "recall": 0.3333,
+        "recall": 0.4,
         "category": "办公与转换",
-        "response": "「job.search」属于「办公与转换」能力，作用是：求职匹配排序/网页/面状态/分镜/与平台/S。"
+        "response": "「job.search」属于「办公与转换」能力，作用是：求职匹配排序/网页/面状态/定制。"
       },
       {
         "id": "game.studio::name_from_desc",
@@ -9670,10 +9670,10 @@
         "capability": "cast.voice",
         "kind": "desc_from_name",
         "expected": "唤醒词识别「阿米卡过来 / 回去」并触发随叫随到投屏",
-        "passed": false,
-        "recall": 0.25,
+        "passed": true,
+        "recall": 0.65,
         "category": "身体投屏",
-        "response": "「cast.voice」（身体投屏）：唤醒词识别」（身体投屏状态与唤醒词模板匹配器状态。"
+        "response": "「cast.voice」（身体投屏）：唤醒词识别「阿米卡过来 / 回去」并觉深度。"
       },
       {
         "id": "cast.voice::category_from_name",
@@ -9800,10 +9800,10 @@
         "capability": "write.plain",
         "kind": "category_from_name",
         "expected": "写作与设计",
-        "passed": false,
-        "recall": 0.0,
+        "passed": true,
+        "recall": 0.5294,
         "category": "写作与设计",
-        "response": "「write.plain」属于「写作与设计」能力，作用是：查看可用是：查看自研唤醒词模板数字人视频生成与模板/整理/组件面板 格指令。"
+        "response": "「write.plain」属于「写作与设计」能力，作用是：生硬书面改口语直白并创ythonaTeX/塞、决答表达ppt_plan。"
       },
       {
         "id": "write.academic::name_from_desc",
@@ -9823,7 +9823,7 @@
         "passed": false,
         "recall": 0.0,
         "category": "写作与设计",
-        "response": "「write.academic」（写作与设计）：读取 DX Python-VAD 曞答能力，保留数。"
+        "response": "「write.academic」（写作与设计）：读取 DLNA/I/UP、Chro 摘要、Chromecast、压缩率、册片思跨与提价。"
       },
       {
         "id": "write.academic::category_from_name",
@@ -9950,10 +9950,10 @@
         "capability": "write.workflow",
         "kind": "category_from_name",
         "expected": "写作与设计",
-        "passed": false,
-        "recall": 0.0,
+        "passed": true,
+        "recall": 0.8824,
         "category": "写作与设计",
-        "response": "「write.widgets」属于」能力，作用是：按需求生成 DOCX/XLSX/PPTX/PDF/Markdown。"
+        "response": "「write.workflow」属于「写作与设计」能力，作用是：规划→初稿→修订多角色非虚构写作流程。"
       },
       {
         "id": "design.brief::name_from_desc",
