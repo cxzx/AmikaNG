@@ -1,0 +1,341 @@
+"""网关侧长期记忆（跨会话）：对话自动落库 + 每轮按相关度召回注入。
+
+设计要点
+  * 存储复用自研 ``selfmodel/memory_store.py``（SQLite + FTS5 + NumPy 哈希向量），
+    不依赖任何外部服务或网络，数据全部落在 ``memory.db_path`` 指向的本机库。
+  * 写入两类：``kind="turn"``（整轮对话）、``kind="fact"``（用户自述事实/偏好，正则挑出）。
+  * 读取：拿最近一条用户消息做混合检索（FTS 字面 + 向量余弦），过滤低分与近重复，
+    压成一段 system 提示词插到 messages 里，模型不需要任何工具调用就能"记得"。
+  * 关掉：``memory.enabled=false`` 或 ``memory.chat.enabled=false``。
+
+注意：这里的"记忆"是可审计的本地数据，用户可以随时通过 ``/v1/memory`` 查看、新增、
+搜索与删除，不做任何隐藏写入。
+"""
+from __future__ import annotations
+
+import importlib.util
+import logging
+import re
+import threading
+from pathlib import Path
+from typing import Any, Optional
+
+log = logging.getLogger("amika_ng.chat_memory")
+
+_WS = re.compile(r"\s+")
+_SENT_SPLIT = re.compile(r"[。！？!?;\n]+")
+_PUNCT = re.compile(r"[^\w\u4e00-\u9fff\u3040-\u30ff\u0400-\u04ff]+")
+
+
+def _tokens(text: str) -> set[str]:
+    """轻量词元：CJK / 西里尔做字符 2-gram，拉丁做整词。用于字面覆盖度打分。"""
+    low = _PUNCT.sub(" ", str(text or "").lower())
+    out: set[str] = set()
+    for chunk in low.split():
+        if re.fullmatch(r"[a-z0-9_]+", chunk):
+            if len(chunk) >= 2:
+                out.add(chunk)
+            continue
+        for i in range(len(chunk) - 1):
+            out.add(chunk[i:i + 2])
+        if len(chunk) == 1:
+            out.add(chunk)
+    return out
+
+
+def _coverage(query_tokens: set[str], content_tokens: set[str]) -> float:
+    """查询词元里有几成出现在内容中（0~1）。"""
+    if not query_tokens:
+        return 0.0
+    return len(query_tokens & content_tokens) / len(query_tokens)
+
+# 用户自述类事实：命中就额外存一条 kind="fact" 的短记忆，召回时比整轮对话更精准
+_FACT_RE = re.compile(
+    r"(我叫|我是|我的名字|我在|我住|我家|我的电话|我的邮箱|我的账号|我的设备|我在做|我在学|我在开发|"
+    r"我喜欢|我不喜欢|我讨厌|我要|我想要|我打算|我需要|我负责|我的偏好|记住|别忘了|以后都|从现在起|"
+    r"мечта|зовут|живу|работаю)"
+)
+
+_STORE_MODULE = None
+_STORE_LOCK = threading.Lock()
+_INSTANCES: dict[str, "ChatMemory"] = {}
+
+
+def _load_store_module():
+    """按文件直接加载 memory_store，绕开 selfmodel 包的重量级 __init__ 依赖。"""
+    global _STORE_MODULE
+    if _STORE_MODULE is not None:
+        return _STORE_MODULE
+    with _STORE_LOCK:
+        if _STORE_MODULE is not None:
+            return _STORE_MODULE
+        path = Path(__file__).resolve().parent / "selfmodel" / "memory_store.py"
+        spec = importlib.util.spec_from_file_location("amika_ng_memory_store", path)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"无法加载记忆存储模块: {path}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _STORE_MODULE = module
+        return module
+
+
+def _clean(text: Any) -> str:
+    return _WS.sub(" ", str(text or "")).strip()
+
+
+def _msg_text(message: Any) -> str:
+    """把 OpenAI 风格 message 的 content 折叠成纯文本（兼容多段 content）。"""
+    if not isinstance(message, dict):
+        return ""
+    content = message.get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for piece in content:
+            if isinstance(piece, dict):
+                parts.append(str(piece.get("text") or piece.get("content") or ""))
+            elif isinstance(piece, str):
+                parts.append(piece)
+        return " ".join(parts)
+    return ""
+
+
+def _looks_broken(text: str) -> bool:
+    """明显是坏的回复（替换符、单字符刷屏、极短碎片）不写进记忆，避免污染后续召回。"""
+    text = _clean(text)
+    if len(text) < 4:
+        return True
+    if "\ufffd" in text:
+        return True
+    compressed = re.sub(r"\s+", "", text)
+    if not compressed:
+        return True
+    most = max(compressed.count(ch) for ch in set(compressed))
+    return most / len(compressed) > 0.45
+
+
+def last_user_text(messages: Any) -> str:
+    if not isinstance(messages, list):
+        return ""
+    for message in reversed(messages):
+        if isinstance(message, dict) and message.get("role") == "user":
+            return _clean(_msg_text(message))
+    return ""
+
+
+class ChatMemory:
+    """单个记忆库的读写门面；同一 db_path 只建一个实例。"""
+
+    def __init__(self, cfg: dict, base_dir: Path):
+        self.cfg = cfg or {}
+        chat = self.cfg.get("chat")
+        self.chat_cfg: dict = chat if isinstance(chat, dict) else {}
+        self.enabled = bool(self.cfg.get("enabled", True)) and bool(self.chat_cfg.get("enabled", True))
+        self.top_k = max(1, int(self.chat_cfg.get("top_k") or 5))
+        self.max_chars = max(200, int(self.chat_cfg.get("max_chars") or 900))
+        self.write_turns = bool(self.chat_cfg.get("write_turns", True))
+        self.min_user_chars = max(1, int(self.chat_cfg.get("min_user_chars") or 4))
+        self.min_score = float(self.chat_cfg.get("min_score") or 0.22)
+        self.max_content_chars = max(200, int(self.chat_cfg.get("max_content_chars") or 800))
+        embedding = self.cfg.get("embedding") if isinstance(self.cfg.get("embedding"), dict) else {}
+        self.dim = max(8, int(embedding.get("dim") or 256))
+        raw_db = str(self.cfg.get("db_path") or "data/amika_ng.db")
+        db_path = Path(raw_db).expanduser()
+        self.db_path = db_path if db_path.is_absolute() else (Path(base_dir) / db_path).resolve()
+        self._store = None
+        self._lock = threading.RLock()
+        self._recent: dict[str, float] = {}
+
+    # ------------------------------------------------------------------ 存储
+    def store(self):
+        if self._store is None:
+            with self._lock:
+                if self._store is None:
+                    module = _load_store_module()
+                    self.db_path.parent.mkdir(parents=True, exist_ok=True)
+                    self._store = module.MemoryStore(self.db_path, module.HashingEmbedder(self.dim))
+        return self._store
+
+    # ------------------------------------------------------------------ 读
+    def search(self, query: str, k: Optional[int] = None) -> list[dict]:
+        query = _clean(query)
+        if not query:
+            return []
+        try:
+            return self.store().search(query, k=int(k or self.top_k * 2))
+        except Exception as exc:
+            log.warning("记忆检索失败: %s", exc)
+            return []
+
+    def _score(self, query_tokens: set[str], hit: dict) -> float:
+        """字面覆盖度 + 向量相似度混合打分（向量分数绝对值偏小，做归一化后只占三成）。"""
+        content = f"{hit.get('title') or ''}\n{hit.get('content') or ''}"
+        cover = _coverage(query_tokens, _tokens(content))
+        vec = float(hit.get("vector_score") or 0.0)
+        return 0.65 * cover + 0.35 * min(1.0, vec / 0.12)
+
+    def _pick(self, query: str, hits: list[dict]) -> list[dict]:
+        query_tokens = _tokens(query)
+        scored: list[dict] = []
+        for hit in hits:
+            score = self._score(query_tokens, hit)
+            if score < self.min_score:
+                continue
+            item = dict(hit)
+            item["match"] = round(score, 4)
+            scored.append(item)
+        scored.sort(key=lambda h: h["match"], reverse=True)
+        picked: list[dict] = []
+        seen: set[str] = set()
+        for item in scored:
+            key = _clean(item.get("content"))[:60]
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            picked.append(item)
+            if len(picked) >= self.top_k:
+                break
+        return picked
+
+    def recall_block(self, query: str) -> str:
+        """把相关记忆压成一段可直接塞进 messages 的 system 文本；没有命中返回空串。"""
+        if not self.enabled:
+            return ""
+        query = _clean(query)
+        if len(query) < self.min_user_chars:
+            return ""
+        hits = self._pick(query, self.search(query, k=max(8, self.top_k * 5)))
+        if not hits:
+            return ""
+        lines = []
+        used = 0
+        for hit in hits:
+            content = _clean(hit.get("content"))
+            if not content:
+                continue
+            if len(content) > 220:
+                content = content[:220] + "…"
+            day = str(hit.get("created_at") or "")[:10]
+            kind = str(hit.get("kind") or "note")
+            tag = {"fact": "事实", "turn": "对话", "pref": "偏好"}.get(kind, kind)
+            line = f"- [{day}·{tag}] {content}"
+            if used + len(line) > self.max_chars:
+                break
+            lines.append(line)
+            used += len(line)
+        if not lines:
+            return ""
+        return (
+            "【长期记忆·本地库自动召回】\n"
+            "以下是与你当前这句话相关的历史片段，仅供参考：与当前问题无关就忽略；"
+            "不要逐条复述，也不要说\"根据记忆\"，像本来就知道一样自然地用。\n"
+            + "\n".join(lines)
+        )
+
+    # ------------------------------------------------------------------ 写
+    def _exists(self, content: str) -> bool:
+        with self.store()._lock:  # noqa: SLF001 - 自有模块，直接复用连接
+            row = self.store()._conn.execute(
+                "SELECT id FROM memories WHERE content=? LIMIT 1", (content,)
+            ).fetchone()
+        return row is not None
+
+    def add(self, content: str, *, title: str = "", kind: str = "note",
+            source: str = "api", tags: Any = None) -> int:
+        content = _clean(content)
+        if not content:
+            raise ValueError("记忆内容不能为空")
+        return int(self.store().add_memory(content, title=title, kind=kind,
+                                            source=source, tags=tags))
+
+    def _facts(self, user_text: str) -> list[str]:
+        out = []
+        for sentence in _SENT_SPLIT.split(user_text):
+            sentence = _clean(sentence)
+            if not sentence or len(sentence) > 200:
+                continue
+            if _FACT_RE.search(sentence):
+                out.append(sentence)
+        return out[:3]
+
+    def remember_turn(self, user_text: str, assistant_text: str, *,
+                      channel: str = "", model: str = "") -> int:
+        """落一轮对话；返回新记忆 id，跳过时返回 0。"""
+        if not self.enabled or not self.write_turns:
+            return 0
+        user_text = _clean(user_text)
+        if len(user_text) < self.min_user_chars:
+            return 0
+        assistant_text = _clean(assistant_text)
+        if _looks_broken(assistant_text):
+            log.info("回复质量不达标，跳过记忆写入")
+            return 0
+        content = _clean(
+            f"用户：{user_text[:self.max_content_chars]} Amika：{assistant_text[:self.max_content_chars]}"
+        )
+        title = user_text[:32]
+        new_id = 0
+        try:
+            if not self._exists(content):
+                new_id = self.add(content, title=title, kind="turn",
+                                  source=channel or "gateway",
+                                  tags=[t for t in (model,) if t])
+            for fact in self._facts(user_text):
+                fact_content = f"用户自述：{fact}"
+                if not self._exists(fact_content):
+                    self.add(fact_content, title=fact[:32], kind="fact",
+                             source=channel or "gateway")
+        except Exception as exc:
+            log.warning("记忆写入失败: %s", exc)
+        return new_id
+
+    # ------------------------------------------------------------------ 管理
+    def list(self, *, kind: Optional[str] = None, limit: int = 50) -> list[dict]:
+        try:
+            return self.store().list_memories(kind=kind, limit=int(limit))
+        except Exception as exc:
+            log.warning("记忆列举失败: %s", exc)
+            return []
+
+    def forget(self, mem_id: int) -> bool:
+        try:
+            return bool(self.store().delete_memory(int(mem_id)))
+        except Exception as exc:
+            log.warning("记忆删除失败: %s", exc)
+            return False
+
+    def stats(self) -> dict:
+        try:
+            with self.store()._lock:  # noqa: SLF001
+                rows = self.store()._conn.execute(
+                    "SELECT kind, COUNT(*) AS n FROM memories WHERE archived=0 GROUP BY kind"
+                ).fetchall()
+            return {
+                "enabled": self.enabled,
+                "db_path": str(self.db_path),
+                "dim": self.dim,
+                "top_k": self.top_k,
+                "counts": {row["kind"]: int(row["n"]) for row in rows},
+                "total": sum(int(row["n"]) for row in rows),
+            }
+        except Exception as exc:
+            return {"enabled": self.enabled, "db_path": str(self.db_path), "error": str(exc)}
+
+
+def get_chat_memory(cfg: dict, base_dir: str | Path) -> Optional[ChatMemory]:
+    """按配置取（并缓存）记忆实例；配置关闭时返回 None。"""
+    if not isinstance(cfg, dict) or not cfg.get("enabled", True):
+        return None
+    base = Path(base_dir)
+    raw_db = str(cfg.get("db_path") or "data/amika_ng.db")
+    db_path = Path(raw_db).expanduser()
+    if not db_path.is_absolute():
+        db_path = (base / db_path).resolve()
+    key = f"{db_path}|{cfg.get('embedding')}"
+    with _STORE_LOCK:
+        inst = _INSTANCES.get(key)
+        if inst is None:
+            inst = ChatMemory(cfg, base)
+            _INSTANCES[key] = inst
+        return inst if inst.enabled else None

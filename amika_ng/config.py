@@ -31,6 +31,16 @@ DEFAULT_CONFIG = {
         "enabled": True,
         "db_path": "data/amika_ng.db",
         "embedding": {"engine": "hashing", "dim": 256},
+        # 网关侧长期记忆：每轮对话自动落库，下轮按相关度召回注入（见 amika_ng/chat_memory.py）
+        "chat": {
+            "enabled": True,        # 关掉即完全不注入、不写入
+            "top_k": 5,             # 每轮最多注入几条记忆
+            "max_chars": 900,       # 注入文本的字符上限
+            "write_turns": True,    # 是否把对话写进记忆库
+            "min_user_chars": 4,    # 用户消息短于这个长度不检索也不写入
+            "min_score": 0.22,      # 召回分数下限，低于它的不注入
+            "max_content_chars": 800,  # 单轮对话入库时的截断长度
+        },
     },
     "longdoc": {
         "enabled": True,

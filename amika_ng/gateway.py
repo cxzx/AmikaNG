@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import __version__
+from .chat_memory import last_user_text
 from .router import ProviderRouter, RouterError
 
 log = logging.getLogger("amika_ng.gateway")
@@ -153,6 +154,106 @@ class GatewayHandler(BaseHTTPRequestHandler):
         except Exception:
             return messages
 
+    # ------------------------------------------------------------------ 长期记忆
+    def _chat_memory(self):
+        """按 config.memory 取长期记忆实例；未启用或初始化失败返回 None（不影响对话）。"""
+        cfg = (self.config or {}).get("memory")
+        if not isinstance(cfg, dict) or not cfg.get("enabled", True):
+            return None
+        try:
+            from .chat_memory import get_chat_memory
+            from .config import config_base_dir
+            return get_chat_memory(cfg, config_base_dir(self.config or {}))
+        except Exception as exc:
+            log.warning("长期记忆不可用: %s", exc)
+            return None
+
+    def _with_memory(self, messages, query: str):
+        """把相关长期记忆作为一条 system 消息插到已有 system 之后，返回 (messages, memory)。"""
+        memory = self._chat_memory()
+        out = list(messages)
+        index = 0
+        while index < len(out) and isinstance(out[index], dict) and out[index].get("role") == "system":
+            index += 1
+        if index == 0:
+            # 网页通道没有 system 时会退化成自研核碎片输出，这里兜一层人格 system 保底
+            out.insert(0, {"role": "system", "content": self._PERSONA_SYSTEM})
+            index = 1
+        if memory is None:
+            return out, None
+        try:
+            block = memory.recall_block(query)
+        except Exception as exc:
+            log.warning("长期记忆召回失败: %s", exc)
+            return out, memory
+        if not block:
+            return out, memory
+        out.insert(index, {"role": "system", "content": block})
+        log.info("长期记忆注入 %d 字符", len(block))
+        return out, memory
+
+    def _remember(self, memory, user_text: str, assistant_text: str, *, channel: str, model: str) -> None:
+        if memory is None or not user_text:
+            return
+        try:
+            memory.remember_turn(user_text, assistant_text, channel=channel, model=model or "")
+        except Exception as exc:
+            log.warning("长期记忆写入失败: %s", exc)
+
+    def _handle_v1_memory_get(self, query: dict) -> None:
+        memory = self._chat_memory()
+        if memory is None:
+            self._send_error_json(404, "长期记忆未启用（config.memory.enabled）", "not_found")
+            return
+        q = (query.get("q") or [""])[0].strip()
+        kind = (query.get("kind") or [""])[0].strip() or None
+        try:
+            limit = int((query.get("limit") or ["50"])[0])
+        except (TypeError, ValueError):
+            limit = 50
+        if q:
+            hits = memory.search(q, k=max(1, min(limit, 50)))
+            self._send_json(200, {"query": q, "count": len(hits), "items": hits,
+                                  "stats": memory.stats()})
+            return
+        items = memory.list(kind=kind, limit=max(1, min(limit, 200)))
+        self._send_json(200, {"count": len(items), "items": items, "stats": memory.stats()})
+
+    def _handle_v1_memory_add(self, body: dict) -> None:
+        memory = self._chat_memory()
+        if memory is None:
+            self._send_error_json(404, "长期记忆未启用（config.memory.enabled）", "not_found")
+            return
+        content = str(body.get("content") or "").strip()
+        if not content:
+            self._send_error_json(400, "content 不能为空")
+            return
+        try:
+            mem_id = memory.add(
+                content,
+                title=str(body.get("title") or content[:32]),
+                kind=str(body.get("kind") or "note"),
+                source=str(body.get("source") or "api"),
+                tags=body.get("tags"),
+            )
+        except Exception as exc:
+            self._send_error_json(500, f"记忆写入失败: {type(exc).__name__}: {exc}", "server_error")
+            return
+        self._send_json(200, {"ok": True, "id": mem_id, "stats": memory.stats()})
+
+    def _handle_v1_memory_forget(self, body: dict) -> None:
+        memory = self._chat_memory()
+        if memory is None:
+            self._send_error_json(404, "长期记忆未启用（config.memory.enabled）", "not_found")
+            return
+        try:
+            mem_id = int(body.get("id"))
+        except (TypeError, ValueError):
+            self._send_error_json(400, "id 必须是整数")
+            return
+        ok = memory.forget(mem_id)
+        self._send_json(200 if ok else 404, {"ok": ok, "id": mem_id, "stats": memory.stats()})
+
     # ------------------------------------------------------------------ 自研原型核兜底
     def _supermode_cfg(self) -> dict:
         cfg = (self.config or {}).get("supermode")
@@ -236,6 +337,31 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 pass
             return alt, model
         return result, None
+
+    def _fallback_reply(self, messages, max_tokens, temperature, tools, requested: str):
+        """请求的通道挂了（令牌失效/网络错误）时，按兜底链换一个通道重试一次。"""
+        for model in self._super_fallback_chain():
+            if model and str(model).strip().lower() == str(requested or "").strip().lower():
+                continue
+            try:
+                alt = self.router.chat(
+                    self._with_persona(messages), model=model, max_tokens=max_tokens,
+                    temperature=temperature, tools=tools,
+                )
+            except Exception as exc:
+                log.warning("整体兜底通道 %s 失败: %s", model, exc)
+                continue
+            text = _scrub_identity(getattr(alt, "content", "") or "")
+            if not text.strip() or _super_text_bad(text):
+                log.warning("整体兜底通道 %s 回复不可用，换下一个", model)
+                continue
+            log.info("请求通道 %s 不可用 → 由 %s 接管回复", requested, model)
+            try:
+                alt.content = text
+            except Exception:
+                pass
+            return alt, model
+        return None, None
 
     def _stream_buffered(self, result, model_name: str, fallback: Optional[str] = None) -> None:
         """把已生成的完整回复按 SSE 分片吐出（自研核路径：先判质量再发，避免先流后废）。"""
@@ -361,6 +487,12 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 self._handle_v1_models()
             elif path == "/v1/status":
                 self._handle_status()
+            elif path == "/v1/memory":
+                from urllib.parse import parse_qs, urlparse
+                self._handle_v1_memory_get(parse_qs(urlparse(self.path).query))
+            elif path == "/v1/memory/stats":
+                memory = self._chat_memory()
+                self._send_json(200, memory.stats() if memory else {"enabled": False})
             elif path == "/v1/audio/voices":
                 self._handle_v1_voices()
             elif path == "/v1/creative/status":
@@ -401,6 +533,10 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 self._handle_v1_chat(body)
             elif path == "/api/chat":
                 self._handle_ollama_chat(body)
+            elif path == "/v1/memory":
+                self._handle_v1_memory_add(body)
+            elif path in ("/v1/memory/forget", "/v1/memory/delete"):
+                self._handle_v1_memory_forget(body)
             elif path == "/api/show":
                 self._handle_ollama_show(body)
             elif path in ("/admin/select", "/v1/admin/select"):
@@ -447,11 +583,18 @@ class GatewayHandler(BaseHTTPRequestHandler):
     def _handle_v1_models(self):
         data = []
         for row in self.router.list_models():
+            mid = str(row.get("id") or "")
+            # 自研核实际序列只有 max_seq（百级 token），但对外语言由云端兜底生成，
+            # 这里按整条链路的能力声明上下文，否则 DSH 这类客户端会判定 context overflow。
+            ctx = row.get("context_length") or row.get("n_ctx")
+            if not ctx and mid.startswith("amika-super"):
+                ctx = 128000
             data.append({
-                "id": row["id"],
+                "id": mid,
                 "object": "model",
                 "created": 0,
                 "owned_by": row.get("provider") or "local",
+                "context_length": int(ctx) if ctx else None,
                 "amika": {
                     "type": row.get("type"),
                     "active": bool(row.get("active")),
@@ -500,6 +643,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         stream = bool(body.get("stream"))
         messages = self._apply_coding_skills(messages)
         model = self._long_context_model(messages, model)
+        # 长期记忆：先召回注入（system），回复后回写本轮
+        user_text = last_user_text(messages)
+        messages, memory = self._with_memory(messages, user_text)
         super_gate = self._super_gate_enabled() and self._is_super_model(model)
         fallback_model = self._super_fallback_model() if super_gate else ""
         if super_gate and stream:
@@ -518,24 +664,35 @@ class GatewayHandler(BaseHTTPRequestHandler):
             result, fell_back = self._gate_super_reply(
                 result, messages, max_tokens, temperature, tools, fallback_model)
             self._stream_buffered(result, fell_back or (model or "amika-super-1"), fell_back)
+            self._remember(memory, user_text, getattr(result, "content", "") or "",
+                           channel="chat", model=fell_back or (model or "amika-super-1"))
             return
         if not stream:
+            fb_model = None
             try:
                 result = self.router.chat(
                     messages, model=model, max_tokens=max_tokens,
                     temperature=temperature, tools=tools,
                 )
             except RouterError as exc:
-                self._send_error_json(503, str(exc), "service_unavailable")
-                return
+                log.warning("请求模型 %s 不可用: %s", model, exc)
+                result, fb_model = self._fallback_reply(messages, max_tokens, temperature, tools, model)
+                if result is None:
+                    self._send_error_json(503, str(exc), "service_unavailable")
+                    return
             except Exception as exc:
-                self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
-                return
-            fell_back = None
+                log.warning("请求模型 %s 推理失败: %s", model, exc)
+                result, fb_model = self._fallback_reply(messages, max_tokens, temperature, tools, model)
+                if result is None:
+                    self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
+                    return
+            fell_back = fb_model
             if super_gate:
                 result, fell_back = self._gate_super_reply(
                     result, messages, max_tokens, temperature, tools, fallback_model)
             usage = _usage_dict(result.usage)
+            self._remember(memory, user_text, getattr(result, "content", "") or "",
+                           channel="chat", model=result.model or model or "")
             self._send_json(200, {
                 "id": "chatcmpl-" + uuid.uuid4().hex[:16],
                 "object": "chat.completion",
@@ -563,10 +720,24 @@ class GatewayHandler(BaseHTTPRequestHandler):
         except StopIteration:
             first = None
         except RouterError as exc:
-            self._send_error_json(503, str(exc), "service_unavailable")
+            log.warning("流式请求模型 %s 不可用: %s", model, exc)
+            fb_result, fb_name = self._fallback_reply(messages, max_tokens, temperature, tools, model)
+            if fb_result is None:
+                self._send_error_json(503, str(exc), "service_unavailable")
+                return
+            self._remember(memory, user_text, getattr(fb_result, "content", "") or "",
+                           channel="chat", model=fb_name)
+            self._stream_buffered(fb_result, fb_name, fb_name)
             return
         except Exception as exc:
-            self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
+            log.warning("流式请求模型 %s 推理失败: %s", model, exc)
+            fb_result, fb_name = self._fallback_reply(messages, max_tokens, temperature, tools, model)
+            if fb_result is None:
+                self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
+                return
+            self._remember(memory, user_text, getattr(fb_result, "content", "") or "",
+                           channel="chat", model=fb_name)
+            self._stream_buffered(fb_result, fb_name, fb_name)
             return
 
         self._start_stream("text/event-stream; charset=utf-8")
@@ -575,6 +746,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
         model_name = model or "amika-local"
         finish_reason = "stop"
         usage = None
+        collected: list[str] = []
 
         def emit_chunk(chunk_obj: dict) -> bool:
             return self._write(("data: " + json.dumps(chunk_obj, ensure_ascii=False) + "\n\n").encode("utf-8"))
@@ -597,6 +769,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     usage = chunk.usage
                     return True
                 if chunk.delta:
+                    collected.append(chunk.delta)
                     return emit_delta(chunk.delta)
                 return True
 
@@ -614,6 +787,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
             }
             emit_chunk(final)
             self._write(b"data: [DONE]\n\n")
+            self._remember(memory, user_text, "".join(collected), channel="chat", model=model_name)
         except Exception as exc:
             log.warning("流式输出中断: %s", exc)
             emit_chunk({"error": {"message": f"流式输出中断: {type(exc).__name__}: {exc}", "type": "server_error"}})
@@ -695,6 +869,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         messages = self._apply_coding_skills(messages)
         model = self._long_context_model(messages, model)
 
+        user_text = last_user_text(messages)
+        messages, memory = self._with_memory(messages, user_text)
+
         if not stream:
             try:
                 result = self.router.chat(messages, model=model, max_tokens=max_tokens,
@@ -706,6 +883,8 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 self._send_ollama_error(500, f"推理失败: {type(exc).__name__}: {exc}")
                 return
             usage = _usage_dict(result.usage)
+            self._remember(memory, user_text, getattr(result, "content", "") or "",
+                           channel="ollama", model=result.model or model_name)
             self._send_json(200, {
                 "model": result.model or model_name,
                 "created_at": _now_iso(),
@@ -736,6 +915,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
         actual_model = model_name
         finish_reason = "stop"
         usage = None
+        collected_ollama: list[str] = []
 
         def emit(line_obj: dict) -> bool:
             return self._write((json.dumps(line_obj, ensure_ascii=False) + "\n").encode("utf-8"))
@@ -750,6 +930,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     usage = chunk.usage
                     return True
                 if chunk.delta:
+                    collected_ollama.append(chunk.delta)
                     return emit({
                         "model": actual_model, "created_at": _now_iso(),
                         "message": {"role": "assistant", "content": chunk.delta},
@@ -773,6 +954,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 "eval_count": u["completion_tokens"],
                 "total_duration": 0,
             })
+            self._remember(memory, user_text, "".join(collected_ollama), channel="ollama", model=actual_model)
         except Exception as exc:
             log.warning("Ollama 流式输出中断: %s", exc)
             emit({"error": f"流式输出中断: {type(exc).__name__}: {exc}"})

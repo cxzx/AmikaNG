@@ -145,7 +145,10 @@ class ProviderRouter:
             matching = [b for b in order if self._owns(b, model)]
             if matching:
                 return matching + [b for b in order if b not in matching]
-            log.info("请求的模型 '%s' 不在列表中，按默认顺序选择", model)
+            # 请求了一个没有后端认领的模型（例如通道已停用/令牌失效已下线）：
+            # 不能默默退回到自研核出碎片，交给上层走"整体兜底链"。
+            log.info("请求的模型 '%s' 没有对应后端，交由上层兜底", model)
+            raise RouterError(f"未知模型: {model}（没有可用后端认领该模型）")
         return order
 
     def list_models(self) -> list[dict]:

@@ -307,6 +307,60 @@ flowchart LR
   － DeepSeek 网页通道依赖登录态，token 过期会退化到下一档，需看护告警。
 - 验收口径：`POST /v1/chat/completions` 传 `model=amika-super-1`（非流式与流式各一次）返回
   以「我是 Amika，东方青龙」开头的正常回复，响应头 `X-Amika-Fallback: deepseek-web-chat`。
+## ADR-018：网关侧跨会话长期记忆 + 通道失效不再静默降级
+
+- 状态：Accepted（已实施并实测）
+- 背景（2026-12-23 用户诉求链）：
+  1. 用户要求「需要有长期记忆」——DSH 会话一关，前文全丢；网关侧虽早有 `memory` 配置段
+     （`db_path`、`embedding=hashing/256`）与 `selfmodel/memory_store.py`（SQLite+FTS5+NumPy 向量），
+     但 `gateway.py` **一行都没调用**，即配置在、能力在、链路没接。
+  2. 语音测试连续报错：先是 `pi-ai detected context overflow for model "amika-super-1"`，
+     换模型后又出现 `MODEL_SWITCH_COMPACTION_FAILED: …reserves 8192 completion tokens and
+     65536 headroom tokens of its 64000-token context window, leaving no pressure budget`。
+  3. 期间 DeepSeek 网页通道 token 报 `INVALID_TOKEN`。路由器对「无人认领的模型」的处理是
+     **静默退回默认后端**（自研核），于是界面表现为「回复不正确 / 空回复」，
+     请求的模型名与实际回答的通道完全不符，且没有任何提示。
+- 决策：
+  1. **记忆落在网关层，而不是某个客户端**：新增 `amika_ng/chat_memory.py`，复用自研
+     `MemoryStore`（按文件方式加载，绕开 `selfmodel/__init__` 的重量级依赖）。
+     - 写：每轮对话落 `kind="turn"`，另用正则从用户话里挑出「我叫/我住/我喜欢/记住…」存 `kind="fact"`；
+       内容按 `max_content_chars` 截断，`_looks_broken()` 拒收替换符/单字符刷屏/过短碎片，同内容去重。
+     - 读：用最近一条 user 消息做混合召回；`0.65×字面二元组覆盖 + 0.35×向量余弦(归一化)` 打分，
+       过 `min_score` 后取 top_k，压成一段 `【长期记忆·本地库自动召回】` 的 system 提示，
+       明确要求模型「不要复述、不要说根据记忆」。
+     - 作用面：`/v1/chat/completions`（流式/非流式/自研核 buffered 三条路径）与 `/api/chat`（Ollama）全部接入，
+       因此 DSH、桌宠、CLI、任何 OpenAI 兼容客户端共享同一份记忆。
+     - 管理面：`GET /v1/memory?q=&kind=&limit=`、`GET /v1/memory/stats`、`POST /v1/memory`、
+       `POST /v1/memory/forget`；数据全在 `config.memory.db_path`，可查、可删、可备份。
+  2. **客户端上下文声明按整条链路标，不按自研核标**：`/v1/models` 对 `amika-super-*` 输出
+     `context_length=128000`；DSH 侧 `cordis.patch.yml` 把 `amika-super-1` 从 `4096/1024`
+     提到 `128000/8192`，`deepseek-web-*` 从 `64000` 提到 `128000`（否则 8192+65536 的压实余量算不出正数）。
+     事实层面要写清：**自研核自身 `max_seq=160`，128000 是「自研核 + 云端语言」整条链路的能力声明**。
+  3. **通道失效必须显式兜底，不许静默换核**：
+     - `router._candidates()` 遇到没有任何后端认领的模型直接 `RouterError`，不再退回默认顺序；
+     - 网关新增 `_fallback_reply()`：请求的通道报错（令牌失效/网络错误/模型下线）时按
+       `supermode.fallback_chain` 换通道重试，成功则用 `X-Amika-Fallback` 响应头与
+       `amika.fallback_model` 字段标明真实出语言的通道；流式路径先取到完整回复再 `_stream_buffered` 吐出。
+     - 无 system 的请求自动补一层人格 system：实测网页通道在无 system 时会退化成自研核碎片输出。
+  4. 运行配置同步：`deepseek-web` 因 `INVALID_TOKEN` 置 `enabled=false`（备份 `config.json.bak-dsweb`），
+     兜底链调整为 `["gpt-6.2-sol", "copilot", "deepseek-web-chat"]`；`memory.chat` 增加
+     `top_k/max_chars/write_turns/min_user_chars/min_score/max_content_chars` 六个旋钮。
+- 备选与否决：
+  1. 装 DSH 市场的记忆插件（`dsh-memory-evolve`、`dsh-fish-memory` 等）——否决：记忆会锁在单个客户端里，
+     桌宠与 CLI 拿不到，且与自研 `MemoryStore` 形成两套库。
+  2. 调低 DSH 的 `maxTokens` 来绕开压实余量不足——否决：治标，且压缩真实回答长度。
+  3. 让自研核硬扛长上下文——否决：`max_seq=160`，物理上不可能。
+- 后果：＋ 跨会话记忆可用，且对所有接入网关的客户端一致；＋ 通道挂了会被指出并接管，不再出现
+  「选了 A 却由 B 回答且答错」；＋ 上下文声明与实际链路一致，语音模式不再触发 overflow。
+  － 记忆召回基于哈希向量 + 二元组覆盖，属于字面级近似，不做真语义（后续可换 bge-small-zh）；
+  － DeepSeek 网页通道仍处失效状态，需要重新登录拿 token 才能恢复该档。
+- 验收口径：
+  1. `POST /v1/memory` 写入一条，`GET /v1/memory?q=` 能检索到；`/v1/memory/stats` 计数增长。
+  2. 两个**互不相关**的会话：第一条说「我叫张还扣，在喀山读书」，第二条只问「我叫什么名字？在哪读书？」，
+     回答必须命中姓名与城市（2026-12-23 实测返回「你叫张还扣，在喀山读书」）。
+  3. 请求已下线的 `deepseek-web-reasoner`，返回正常中文并以 `X-Amika-Fallback: gpt-6.2-sol` 标头说明。
+  4. 无关问句（如「今天莫斯科天气如何」）召回为空，不注入任何记忆。
+
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
 - GDN 线性注意力与 Engram 条件记忆已于本轮作为 `TransformerLM` 的可选开关 clean-room 落地（默认关闭，见 ADR-010 / cleanroom §10），SiTU-GLU 与 Attention Residuals 见 ADR-009 / cleanroom §9；mHC 已实现为独立原语 `ManifoldHyperConnection`（gradcheck 通过）但尚未接入主核多流残差；harmony 线格式已实现为独立模块 `harmony_format.py`（往返测试通过）但尚未接入 CLI/聊天渲染；主力 `LatentMoELM` 仍未接入任何新原语；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。
