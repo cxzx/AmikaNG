@@ -151,7 +151,13 @@
   "ui": {
     "locale": "auto",
     "winml_provider": "auto",
-    "character": "longnv"
+    "character": "longnv",
+    "dragon_girl": {
+      "mode": "auto",
+      "auto_hide": true,
+      "open_on_voice": true,
+      "scale": 1.0
+    }
   },
   "smarthome": {
     "enabled": true,

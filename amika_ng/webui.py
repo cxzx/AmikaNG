@@ -127,588 +127,9 @@ def icon_png(size: int = 192) -> bytes:
 
 
 # ---------------------------------------------------------------------------- 前端页面
-_HTML = r"""<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#0c1422">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="AmikaNG">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="icon" type="image/png" href="/icon.png">
-<title>AmikaNG · 艾米卡数字人</title>
-<style>
-:root{--bg:#0c1422;--panel:#16233a;--line:#2a3d5c;--text:#e8f1ff;--muted:#8fa6c8;--accent:#4fd1c5;--gold:#f2c14e;--user:#1b7f8a}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;overscroll-behavior:none}
-body{display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);position:relative}
-header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(180deg,#16233a,#101826);border-bottom:1px solid var(--line);flex:none;z-index:5}
-header .name{font-weight:700;font-size:15px;letter-spacing:.3px;white-space:nowrap}
-header .sub{font-size:10.5px;color:var(--muted);max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;box-shadow:0 0 8px var(--accent)}
-.hbtn{flex:none;height:32px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:12.5px;cursor:pointer}
-.hbtn.on{border-color:var(--accent);color:var(--accent)}
-#stage{position:relative;flex:none;height:31vh;min-height:180px;max-height:300px;background:#0c1422;border-bottom:1px solid var(--line);overflow:hidden}
-#dh-canvas{width:100%;height:100%;display:block;touch-action:none}
-#stage .tag{position:absolute;left:10px;top:8px;padding:3px 9px;border-radius:999px;background:rgba(12,20,34,.72);border:1px solid rgba(79,209,197,.35);font-size:11.5px;color:var(--text);pointer-events:none}
-#stage .emo{position:absolute;right:10px;top:8px;padding:3px 9px;border-radius:999px;background:rgba(12,20,34,.72);border:1px solid rgba(242,193,78,.4);font-size:11.5px;color:var(--gold);pointer-events:none}
-#stage .tools{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
-#stage .tools button{height:30px;width:34px;border-radius:10px;border:1px solid var(--line);background:rgba(22,35,58,.82);color:var(--text);font-size:14px;line-height:1;cursor:pointer}
-#stage .tools button.on{border-color:var(--accent);color:var(--accent)}
-#stage .tools button:active{transform:scale(.94)}
-#chat{flex:1;overflow-y:auto;padding:10px 12px 4px;display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch}
-.msg{max-width:86%;padding:9px 12px;border-radius:16px;white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.6}
-.msg.bot{background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px;align-self:flex-start}
-.msg.user{background:var(--user);color:#fff;border-bottom-right-radius:4px;align-self:flex-end}
-.msg.sys{align-self:center;background:transparent;color:var(--muted);font-size:12px;padding:1px 4px;text-align:center}
-.msg a{color:var(--accent)}
-#chips{display:flex;gap:7px;overflow-x:auto;padding:5px 12px;flex:none;scrollbar-width:none}
-#chips::-webkit-scrollbar{display:none}
-.chip{flex:none;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:#101826;color:var(--muted);font-size:12px;white-space:nowrap;cursor:pointer}
-.chip:active{background:var(--panel);color:var(--text)}
-#composer{display:flex;align-items:flex-end;gap:7px;padding:7px 9px calc(7px + env(safe-area-inset-bottom));background:#101826;border-top:1px solid var(--line);flex:none}
-#attach{display:none}
-.cbtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:18px;flex:none;cursor:pointer;user-select:none}
-.cbtn:active{background:#1e3354}
-.cbtn.rec{background:#7a1f2b;border-color:#ff6b7d;color:#fff;animation:pulse 1s infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
-#input{flex:1;min-height:40px;max-height:110px;resize:none;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:9px 11px;font:inherit;font-size:16px;outline:none}
-#input:focus{border-color:var(--accent)}
-#send{height:40px;padding:0 15px;border-radius:12px;border:0;background:var(--accent);color:#062126;font-weight:700;font-size:14.5px;flex:none;cursor:pointer}
-#send:disabled{opacity:.45}
-#hint{display:none;margin:0 12px 4px;padding:8px 10px;border-radius:10px;background:#1a2b44;color:var(--muted);font-size:12px}
-#home-panel{position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(8,13,22,.97);z-index:20;display:none;flex-direction:column;padding-top:env(safe-area-inset-top)}
-#home-panel.show{display:flex}
-#home-panel .hp-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
-#home-panel .hp-head b{flex:1;font-size:16px}
-#home-panel .hp-actions{display:flex;gap:8px;padding:10px 12px;overflow-x:auto}
-#home-panel .hp-actions button{flex:none;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:13px;cursor:pointer}
-#home-panel .hp-actions button.primary{background:var(--accent);color:#062126;border:0;font-weight:700}
-#home-list{flex:1;overflow-y:auto;padding:4px 12px 20px;display:flex;flex-direction:column;gap:10px}
-.dev-card{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:10px 12px}
-.dev-card .top{display:flex;align-items:center;gap:8px}
-.dev-card .nm{font-weight:600;font-size:14.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dev-card .badge{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);flex:none}
-.dev-card .badge.on{color:#062126;background:var(--accent);border:0}
-.dev-card .meta{font-size:11.5px;color:var(--muted);margin-top:3px;word-break:break-all}
-.dev-card .ops{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-.dev-card .ops button{height:32px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:#101826;color:var(--text);font-size:13px;cursor:pointer}
-.dev-card .ops button:active{background:#1e3354}
-.empty{color:var(--muted);font-size:13px;text-align:center;padding:26px 10px;line-height:1.9}
-#toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);background:rgba(15,25,42,.95);border:1px solid var(--line);color:var(--text);padding:7px 13px;border-radius:999px;font-size:12.5px;z-index:30;display:none;max-width:86vw;text-align:center}
-</style>
-</head>
-<body>
-<header>
-  <div class="dot"></div>
-  <div style="flex:1;min-width:0">
-    <div class="name" id="h-name">Amika · 艾米卡</div>
-    <div class="sub" id="status">连接中…</div>
-  </div>
-  <button class="hbtn" id="btn-home" type="button">⌂ 家居</button>
-  <button class="hbtn" id="btn-home-refresh" type="button" title="刷新设备" style="display:none">↻</button>
-</header>
-<section id="stage">
-  <canvas id="dh-canvas"></canvas>
-  <div class="tag" id="dh-tag">艾米卡 · 龙女助手</div>
-  <div class="emo" id="dh-emo">平静</div>
-  <div class="tools">
-    <button id="btn-tts" type="button" title="语音朗读 / 口型同步">🔊</button>
-    <button id="btn-char" type="button" title="切换数字人角色">👤</button>
-    <button id="btn-pat" type="button" title="摸摸头">✋</button>
-  </div>
-</section>
-<div id="hint">需要访问口令：请在地址后加 <b>?token=你的口令</b> 重新打开本页。</div>
-<main id="chat"></main>
-<div id="chips">
-  <button class="chip" data-t="/平台">/平台</button>
-  <button class="chip" data-t="/家居 设备">/家居</button>
-  <button class="chip" data-t="/npu">/npu</button>
-  <button class="chip" data-t="/生成 docx 一份工作周报模板">/生成</button>
-  <button class="chip" data-t="/生意 开一家奶茶店怎么做">/生意</button>
-  <button class="chip" data-t="/技能覆盖">/技能</button>
-  <button class="chip" data-t="/数字人">/数字人</button>
-</div>
-<form id="composer" autocomplete="off">
-  <input id="attach" type="file" multiple>
-  <label class="cbtn" for="attach" title="上传图片/文件">＋</label>
-  <button class="cbtn" id="btn-mic" type="button" title="语音输入">🎤</button>
-  <textarea id="input" rows="1" placeholder="和 Amika 说点什么…（可上传图片/任意文件）"></textarea>
-  <button id="send" type="submit">发送</button>
-</form>
-<section id="home-panel">
-  <div class="hp-head">
-    <b>🏠 智能家居</b>
-    <button class="hbtn" id="hp-scan" type="button">局域网发现</button>
-    <button class="hbtn" id="hp-deep" type="button">深扫子网</button>
-    <button class="hbtn" id="hp-ha" type="button">同步 HA</button>
-    <button class="hbtn" id="hp-close" type="button">关闭</button>
-  </div>
-  <div class="hp-actions" id="hp-actions">
-    <button id="hp-reload" type="button">刷新列表</button>
-    <span style="font-size:11.5px;color:var(--muted);align-self:center;padding-left:4px">参考 Home Assistant：ARP/SSDP/mDNS/子网扫描 + HA REST + Tasmota/Shelly/Hue/Yeelight 直控</span>
-  </div>
-  <div id="home-list"><div class="empty">正在读取设备…</div></div>
-</section>
-<div id="toast"></div>
-<script>
-const $ = s => document.querySelector(s);
-const chat = $('#chat'), input = $('#input'), sendBtn = $('#send');
-let TOKEN = new URLSearchParams(location.search).get('token') || localStorage.getItem('amika_token') || '';
-if (TOKEN) localStorage.setItem('amika_token', TOKEN);
-function api(path, opts){
-  const u = new URL(path, location.origin);
-  if (TOKEN) u.searchParams.set('token', TOKEN);
-  return fetch(u, opts);
-}
-function esc(s){ return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
-function toast(t, ms){
-  const el = $('#toast'); el.textContent = t; el.style.display = 'block';
-  clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = 'none'; }, ms || 2200);
-}
-function add(role, text){
-  const d = document.createElement('div');
-  d.className = 'msg ' + role;
-  d.innerHTML = esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
-  chat.appendChild(d); chat.scrollTop = chat.scrollHeight; return d;
-}
-
-/* ---------------- 自研数字人 Canvas 引擎（参考开源数字人项目的表情/口型/TTS 交互思路） ---------------- */
-const DH = {
-  chars: [], ci: 0, emo: 'neutral', intensity: .4, gaze: {x: 0, y: 0},
-  speaking: false, speakStart: 0, speakDur: 0, visemes: [], visIdx: 0,
-  blinkAt: 0, patAt: 0, patEmo: '', petals: [], dpr: 1, w: 0, h: 0,
-};
-const EMO_LABEL = {neutral:'平静', happy:'开心', sad:'难过', angry:'生气', surprised:'惊讶', shy:'害羞', thinking:'思考'};
-const charNow = () => DH.chars[DH.ci] || {name:'艾米卡', title:'东方青龙 · 真人感 AI 助手', hair:'#121e2c', hair_dark:'#0a121c', horn:'#70cac4', horn_dark:'#2f8a86', skin:'#f7e0cd', eye:'#2e949c', dress:'#165474', dress_dark:'#0c2e48', accent:'#4fd1c5', blush:'#ee9696', bg_top:'#10202c', bg_bottom:'#081018', voice_lang:'zh-CN', voice_pitch:1.06, voice_rate:1.0};
-function setEmotion(emo, label, intensity){
-  if (emo && EMO_LABEL[emo] !== undefined) DH.emo = emo;
-  DH.intensity = Math.max(.2, Math.min(1, Number(intensity) || .45));
-  $('#dh-emo').textContent = label || EMO_LABEL[DH.emo] || DH.emo;
-}
-function dhResize(){
-  const c = $('#dh-canvas'), r = c.getBoundingClientRect();
-  DH.dpr = Math.min(2, window.devicePixelRatio || 1);
-  DH.w = Math.max(1, r.width); DH.h = Math.max(1, r.height);
-  c.width = Math.round(DH.w * DH.dpr); c.height = Math.round(DH.h * DH.dpr);
-}
-function ellipse(ctx, x, y, rx, ry, fill, stroke){
-  ctx.beginPath(); ctx.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), 0, 0, Math.PI * 2);
-  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-  if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
-}
-function mouthOpen(){
-  if (!DH.speaking) return 0;
-  const v = DH.visemes;
-  const map = {a:1.0, o:.85, e:.6, i:.34, u:.45, m:.06, f:.22, c:.3, rest:.05};
-  const idx = v.length ? DH.visIdx % v.length : 0;
-  const base = v.length ? (map[v[idx]] ?? .25) : .55;
-  const sway = .5 + .5 * Math.sin(performance.now() / 85);
-  return Math.max(.04, base * (.65 + .35 * sway));
-}
-function drawFrame(now){
-  const c = $('#dh-canvas'); const ctx = c.getContext('2d');
-  const ch = charNow();
-  const w = DH.w, h = DH.h;
-  ctx.setTransform(DH.dpr, 0, 0, DH.dpr, 0, 0);
-  // 背景渐变 + 光晕
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, ch.bg_top); g.addColorStop(1, ch.bg_bottom);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  const cx = w / 2, cy = h * 0.54;
-  const S = Math.min(w / 330, h / 250) * 1.05;
-  const halo = ctx.createRadialGradient(cx, cy - 6 * S, 6 * S, cx, cy, 120 * S);
-  halo.addColorStop(0, (ch.accent || '#4fd1c5') + '55'); halo.addColorStop(1, 'transparent');
-  ctx.fillStyle = halo; ctx.fillRect(0, 0, w, h);
-  // 呼吸/漂浮
-  const bob = Math.sin(now / 900) * 3 * S;
-  ctx.save(); ctx.translate(cx, cy + bob); ctx.scale(S, S);
-  // 肩/服装
-  ctx.beginPath();
-  ctx.moveTo(-74, 104); ctx.quadraticCurveTo(-66, 58, -26, 52);
-  ctx.lineTo(26, 52); ctx.quadraticCurveTo(66, 58, 74, 104); ctx.closePath();
-  ctx.fillStyle = ch.dress; ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-18, 50); ctx.quadraticCurveTo(0, 78, 18, 50); ctx.lineTo(8, 46); ctx.lineTo(-8, 46); ctx.closePath();
-  ctx.fillStyle = ch.skin; ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-10, 78); ctx.quadraticCurveTo(0, 86, 10, 78); ctx.strokeStyle = ch.horn; ctx.lineWidth = 2; ctx.stroke();
-  // 后发
-  ellipse(ctx, 0, -8, 62, 66, ch.hair_dark);
-  ctx.beginPath();
-  ctx.moveTo(-58, -8); ctx.quadraticCurveTo(-74, 52, -50, 84); ctx.quadraticCurveTo(-42, 40, -44, -2); ctx.closePath(); ctx.fillStyle = ch.hair_dark; ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(58, -8); ctx.quadraticCurveTo(74, 52, 50, 84); ctx.quadraticCurveTo(42, 40, 44, -2); ctx.closePath(); ctx.fillStyle = ch.hair_dark; ctx.fill();
-  // 龙角
-  for (const sx of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(sx * 28, -46);
-    ctx.quadraticCurveTo(sx * 44, -72, sx * 36, -86);
-    ctx.quadraticCurveTo(sx * 30, -70, sx * 18, -52); ctx.closePath();
-    ctx.fillStyle = ch.horn; ctx.fill();
-    ctx.strokeStyle = ch.horn_dark; ctx.lineWidth = 1.5; ctx.stroke();
-  }
-  // 耳朵
-  ellipse(ctx, -43, 6, 7, 10, ch.skin); ellipse(ctx, 43, 6, 7, 10, ch.skin);
-  // 脸
-  ellipse(ctx, 0, 0, 44, 46, ch.skin);
-  // 刘海：中分露额（东方青龙额印可见）
-  for (const sx of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(sx * 46, -6); ctx.quadraticCurveTo(sx * 43, -51, 0, -55);
-    ctx.quadraticCurveTo(sx * 16, -45, sx * 8, -29);
-    ctx.quadraticCurveTo(sx * 24, -27, sx * 36, -8); ctx.closePath();
-    ctx.fillStyle = ch.hair; ctx.fill();
-  }
-  // 东方青龙额印：青玉龙鳞菱形 + 两侧云纹
-  ctx.fillStyle = ch.horn; ctx.strokeStyle = '#e6fffb'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(0, -39); ctx.lineTo(4.5, -32); ctx.lineTo(0, -25); ctx.lineTo(-4.5, -32); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = ch.accent + 'bb'; ctx.lineWidth = 1.2;
-  for (const sx of [-1, 1]) {
-    ctx.beginPath(); ctx.arc(sx * 10, -33, 4.5, sx > 0 ? -0.7 : 1.7, sx > 0 ? 1.2 : 3.6); ctx.stroke();
-  }
-  // 呆毛
-  ctx.beginPath(); ctx.moveTo(0, -53); ctx.quadraticCurveTo(8, -66, 16, -60); ctx.strokeStyle = ch.hair; ctx.lineWidth = 3; ctx.stroke();
-  // 眨眼
-  if (now >= DH.blinkAt) { DH.blinkAt = now + 2600 + Math.random() * 3200; DH._blinkUntil = now + 120; }
-  const blink = now < (DH._blinkUntil || 0);
-  // 表情对眼睛/眉毛/嘴的影响
-  const em = DH.emo;
-  const eyeY = 5, gazeX = DH.gaze.x * 3.2, gazeY = DH.gaze.y * 2.4;
-  for (const sx of [-1, 1]) {
-    // 眉毛
-    ctx.strokeStyle = ch.hair_dark; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-    ctx.beginPath();
-    let by = -14, tilt = 0;
-    if (em === 'angry') tilt = sx * 3; else if (em === 'sad') tilt = -sx * 2.5; else if (em === 'surprised') by = -17;
-    ctx.moveTo(sx * 12, by + tilt); ctx.quadraticCurveTo(sx * 20, by - 3, sx * 28, by + tilt * .4); ctx.stroke();
-    // 眼睛
-    if (blink || em === 'happy' && DH.intensity > .6 && false) {
-      ctx.beginPath(); ctx.moveTo(sx * 12, eyeY); ctx.quadraticCurveTo(sx * 20, eyeY + 3, sx * 28, eyeY); ctx.strokeStyle = '#4a3b4f'; ctx.lineWidth = 2.2; ctx.stroke();
-    } else if (em === 'happy' && false) {
-      // reserved
-    } else {
-      const big = em === 'surprised' ? 1.22 : (em === 'shy' ? .9 : 1);
-      ellipse(ctx, sx * 20, eyeY, 8.2, 9.6 * big, '#ffffff');
-      ellipse(ctx, sx * 20 + gazeX, eyeY + gazeY, 5.6, 7.4 * big, ch.eye);
-      ellipse(ctx, sx * 20 + gazeX, eyeY + gazeY, 2.7, 3.6 * big, '#12202b');
-      ellipse(ctx, sx * 20 + gazeX - 2, eyeY + gazeY - 2.6 * big, 1.8, 2.0, '#ffffff');
-      // 上挑丹凤眼线
-      ctx.beginPath(); ctx.moveTo(sx * 11, eyeY - 4); ctx.quadraticCurveTo(sx * 20, eyeY - 12 * big, sx * 30, eyeY - 8); ctx.lineTo(sx * 33, eyeY - 11); ctx.strokeStyle = '#3b3147'; ctx.lineWidth = 2.4; ctx.stroke();
-    }
-  }
-  // 腮红（害羞 / 被摸头）
-  const patLeft = Math.max(0, 1 - (now - DH.patAt) / 1800);
-  const blushA = Math.min(.9, (em === 'shy' ? .55 : (em === 'happy' ? .35 : .18)) + patLeft * .6);
-  ellipse(ctx, -31, 16, 6.5, 3.6, 'rgba(255,154,162,' + blushA + ')');
-  ellipse(ctx, 31, 16, 6.5, 3.6, 'rgba(255,154,162,' + blushA + ')');
-  // 嘴：说话时口型同步；否则按情绪
-  const open = mouthOpen();
-  ctx.strokeStyle = '#b4545f'; ctx.fillStyle = '#7d2b3a'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-  if (DH.speaking && open > .08) {
-    ctx.beginPath(); ctx.ellipse(0, 22, 6 + open * 6, 1.5 + open * 8, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#8f3342'; ctx.fill(); ctx.strokeStyle = '#b4545f'; ctx.stroke();
-  } else if (em === 'happy') {
-    ctx.beginPath(); ctx.moveTo(-9, 20); ctx.quadraticCurveTo(0, 30, 9, 20); ctx.stroke();
-  } else if (em === 'sad') {
-    ctx.beginPath(); ctx.moveTo(-7, 25); ctx.quadraticCurveTo(0, 20, 7, 25); ctx.stroke();
-  } else if (em === 'angry') {
-    ctx.beginPath(); ctx.moveTo(-7, 24); ctx.lineTo(7, 24); ctx.stroke();
-  } else if (em === 'surprised') {
-    ctx.beginPath(); ctx.ellipse(0, 23, 3.4, 4.6, 0, 0, Math.PI * 2); ctx.fillStyle = '#8f3342'; ctx.fill();
-  } else if (em === 'shy') {
-    ctx.beginPath(); ctx.moveTo(-4, 22); ctx.quadraticCurveTo(0, 25, 4, 22); ctx.stroke();
-  } else if (em === 'thinking') {
-    ctx.beginPath(); ctx.moveTo(-3, 23); ctx.lineTo(5, 23); ctx.stroke();
-  } else {
-    ctx.beginPath(); ctx.moveTo(-7, 21); ctx.quadraticCurveTo(0, 26, 7, 21); ctx.stroke();
-  }
-  // 情绪粒子
-  if (em === 'happy') {
-    for (let i = 0; i < 3; i++) {
-      const px = -34 + i * 34 + Math.sin(now / 700 + i) * 4, py = -58 - ((now / 22 + i * 30) % 26);
-      ctx.fillStyle = ch.accent + 'cc'; ctx.beginPath();
-      ctx.moveTo(px, py - 4); ctx.lineTo(px + 2.6, py); ctx.lineTo(px, py + 4); ctx.lineTo(px - 2.6, py); ctx.closePath(); ctx.fill();
-    }
-  }
-  if (em === 'thinking') {
-    for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = 'rgba(232,241,255,' + (0.25 + 0.5 * ((Math.sin(now / 300 - i) + 1) / 2)) + ')';
-      ctx.beginPath(); ctx.arc(48 + i * 7, -40, 2.2, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-  // 摸头爱心
-  if (patLeft > 0) {
-    ctx.globalAlpha = patLeft; ctx.fillStyle = '#ff8fa3'; ctx.font = '16px sans-serif';
-    ctx.fillText('♥', 28 + (1 - patLeft) * 14, -62 - (1 - patLeft) * 26); ctx.globalAlpha = 1;
-  }
-  ctx.restore();
-  // 正在说话底栏进度微光
-  if (DH.speaking) {
-    const p = Math.min(1, (now - DH.speakStart) / Math.max(600, DH.speakDur));
-    ctx.fillStyle = ch.accent + '88'; ctx.fillRect(0, h - 2, w * Math.max(.04, 1 - p), 2);
-  }
-  requestAnimationFrame(drawFrame);
-}
-function startLip(visemes, durationMs){
-  DH.visemes = Array.isArray(visemes) ? visemes : [];
-  DH.speakDur = Math.max(600, Number(durationMs) || 2400);
-  DH.speakStart = performance.now(); DH.viTimer = DH.viTimer || setInterval(() => { DH.visIdx++; }, 105);
-  DH.speaking = true; clearTimeout(DH.endTimer);
-  DH.endTimer = setTimeout(() => { DH.speaking = false; }, DH.speakDur);
-}
-function stopLip(){ DH.speaking = false; clearTimeout(DH.endTimer); }
-let ttsOn = localStorage.getItem('amika_tts') !== '0';
-function refreshTtsBtn(){ $('#btn-tts').classList.toggle('on', ttsOn); $('#btn-tts').title = ttsOn ? '语音朗读：开' : '语音朗读：关'; }
-function dhSpeak(text, visemes, durationMs, emotion, intensity){
-  if (!text) return;
-  setEmotion(emotion, null, intensity);
-  const minimal = {speaking: true, visemes: visemes || [], duration_ms: durationMs || 2200};
-  startLip(minimal.visemes, minimal.duration_ms);
-  if (!ttsOn || !('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    const ch = charNow();
-    u.lang = ch.voice_lang || 'zh-CN'; u.pitch = Number(ch.voice_pitch) || 1.05; u.rate = Number(ch.voice_rate) || 1.02;
-    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-    const match = voices.find(v => (v.lang || '').toLowerCase().startsWith((u.lang || 'zh').slice(0, 2).toLowerCase()));
-    if (match) u.voice = match;
-    let est = Math.max(900, (durationMs || 2000));
-    u.onstart = () => { startLip(minimal.visemes, est); };
-    u.onboundary = () => { DH.visIdx += 2; };
-    u.onend = () => { stopLip(); };
-    u.onerror = () => { stopLip(); };
-    window.speechSynthesis.speak(u);
-  } catch (e) { /* 保持模拟口型 */ }
-}
-/* 触摸/鼠标：视线跟随 + 摸头 */
-(function bindStage(){
-  const c = $('#dh-canvas');
-  function setGaze(ev){
-    const r = c.getBoundingClientRect();
-    const pt = ev.touches ? ev.touches[0] : ev;
-    if (!pt) return;
-    DH.gaze.x = Math.max(-1, Math.min(1, ((pt.clientX - (r.left + r.width / 2)) / (r.width / 2))));
-    DH.gaze.y = Math.max(-1, Math.min(1, ((pt.clientY - (r.top + r.height * .45)) / (r.height / 2))));
-  }
-  c.addEventListener('pointermove', setGaze, {passive: true});
-  c.addEventListener('pointerdown', ev => {
-    setGaze(ev); DH.patAt = performance.now();
-    DH.speakDur = DH.speakDur || 0;
-    if (!DH.speaking) { setEmotion('shy', '害羞', .8); clearTimeout(DH._patEmoT); DH._patEmoT = setTimeout(() => setEmotion('neutral', null, .3), 1800); }
-    toast(charNow().name + '：嘿嘿，摸头会害羞啦～', 1400);
-  }, {passive: true});
-  $('#btn-pat').addEventListener('click', () => { DH.patAt = performance.now(); setEmotion('shy', '害羞', .85); toast('摸摸头 ♥', 1200); clearTimeout(DH._patEmoT); DH._patEmoT = setTimeout(() => setEmotion('neutral', null, .3), 1800); });
-  $('#btn-tts').addEventListener('click', () => { ttsOn = !ttsOn; localStorage.setItem('amika_tts', ttsOn ? '1' : '0'); refreshTtsBtn(); if (!ttsOn && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); stopLip(); } catch(e){} } toast(ttsOn ? '语音朗读：开（说话时口型同步）' : '语音朗读：关'); });
-  $('#btn-char').addEventListener('click', () => {
-    if (!DH.chars.length) return; DH.ci = (DH.ci + 1) % DH.chars.length;
-    const ch = charNow(); $('#h-name').textContent = 'Amika · ' + ch.name; $('#dh-tag').textContent = ch.name + ' · ' + (ch.title || '数字人');
-    $('#dh-emo').textContent = EMO_LABEL[DH.emo] || '平静'; toast('已切换数字人：' + ch.name + '（' + (ch.title || '') + '）', 1600);
-  });
-  window.addEventListener('resize', dhResize);
-  if (window.ResizeObserver) new ResizeObserver(dhResize).observe($('#stage'));
-})();
-
-/* ---------------- 对话 ---------------- */
-function replyOrOffline(j){
-  return (j && j.text) ? j.text : '（无回复）';
-}
-let busy = false;
-async function send(text){
-  text = (text || '').trim();
-  if (!text || busy) return;
-  busy = true; sendBtn.disabled = true;
-  add('user', text); input.value = ''; input.style.height = 'auto';
-  setEmotion('thinking', '思考', .5);
-  const pending = add('bot', '思考中…');
-  try {
-    const r = await api('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text})});
-    if (r.status === 401){ pending.remove(); $('#hint').style.display = 'block'; add('sys', '需要访问口令（在地址后加 ?token=...）'); setEmotion('neutral', null, .3); return; }
-    const j = await r.json();
-    const txt = replyOrOffline(j);
-    pending.textContent = txt;
-    // 融合化身：后端切换了角色时，Web/PWA 数字人立即换成同一角色与配色
-    if (j.digital_human && j.digital_human.character){
-      const idx = (DH.chars || []).findIndex(c => c.id === j.digital_human.character);
-      if (idx >= 0 && idx !== DH.ci){ DH.ci = idx; const c = charNow(); $('#h-name').textContent = 'Amika · ' + c.name; $('#dh-tag').textContent = c.name + ' · ' + (c.title || '数字人'); }
-    }
-    dhSpeak(j.speech_text || txt, j.visemes || [], j.duration_ms || 0, j.emotion || 'neutral', j.intensity);
-    if (j.emotion) setEmotion(j.emotion, j.emotion_label, j.intensity);
-  } catch(e) {
-    pending.textContent = '网络错误：' + e; setEmotion('sad', '难过', .5);
-  } finally {
-    busy = false; sendBtn.disabled = false; chat.scrollTop = chat.scrollHeight;
-  }
-}
-$('#composer').addEventListener('submit', e => { e.preventDefault(); send(input.value); });
-input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); send(input.value); } });
-input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(110, input.scrollHeight) + 'px'; });
-document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
-  const t = b.dataset.t;
-  if (t === '/upload') { $('#attach').click(); return; }
-  send(t);
-}));
-$('#attach').addEventListener('change', async e => {
-  const files = Array.from(e.target.files || []);
-  e.target.value = '';
-  for (const f of files){
-    add('sys', '正在上传：' + f.name + '（' + (f.size/1024).toFixed(1) + ' KB）');
-    const fd = new FormData(); fd.append('file', f, f.name);
-    try {
-      const r = await api('/api/upload', {method:'POST', body: fd});
-      if (r.status === 401){ $('#hint').style.display = 'block'; add('sys', '需要访问口令才能上传'); continue; }
-      const j = await r.json();
-      if (j.ok) {
-        const desc = (j.title || j.name || f.name) + ' · ' + (j.kind || 'file') + (j.chars ? ' · 提取 ' + j.chars + ' 字' : '') + (j.width ? ' · ' + j.width + '×' + j.height : '');
-        add('sys', '已存入附件库：' + desc + (j.warning ? '\n' + j.warning : ''));
-        send('/上传 ' + (j.title || j.name || f.name));
-      } else {
-        add('sys', '上传失败：' + (j.error || j.warning || '未知错误'));
-      }
-    } catch(err) { add('sys', '上传出错：' + err); }
-  }
-});
-/* ---------------- 语音输入（浏览器支持 WebKit SpeechRecognition 时可用） ---------------- */
-let rec = null, recOn = false;
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-$('#btn-mic').addEventListener('click', () => {
-  if (!SR) { toast('当前浏览器不支持语音输入，可用键盘听写或手动输入', 2400); return; }
-  if (recOn && rec) { try { rec.stop(); } catch(e){} return; }
-  try {
-    rec = new SR(); rec.lang = (charNow().voice_lang || 'zh-CN'); rec.interimResults = false; rec.maxAlternatives = 1;
-    rec.onstart = () => { recOn = true; $('#btn-mic').classList.add('rec'); toast('正在听你说话…', 1200); };
-    rec.onresult = ev => { const t = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : ''; if (t) send(t); };
-    rec.onerror = ev => { toast('语音识别失败：' + (ev.error || '未知'), 1800); };
-    rec.onend = () => { recOn = false; $('#btn-mic').classList.remove('rec'); };
-    rec.start();
-  } catch (e) { toast('语音输入不可用：' + e, 1800); }
-});
-
-/* ---------------- 智能家居面板（参考 HA：发现 + 控制） ---------------- */
-let homeDevices = [];
-const KIND_NAME = {light:'灯', switch:'开关/插座', fan:'风扇', climate:'空调', cover:'窗帘', lock:'门锁', media:'影音', camera:'摄像头', hub:'中枢', bridge:'桥接器', router:'路由器', printer:'打印机', sensor:'传感器', vacuum:'扫地机', homekit:'HomeKit', xiaomi:'小米', device:'设备'};
-function homeOpen(show){
-  $('#home-panel').classList.toggle('show', !!show);
-  $('#btn-home').classList.toggle('on', !!show);
-  $('#btn-home-refresh').style.display = show ? '' : 'none';
-  if (show) loadHome();
-}
-function stateBadge(d){
-  const st = d.state || {};
-  if (st.on === true) return '<span class="badge on">开</span>';
-  if (st.on === false) return '<span class="badge">关</span>';
-  if (st.state !== undefined && st.state !== null && st.state !== '') return '<span class="badge">' + esc(st.state) + '</span>';
-  if (st.brightness_pct !== undefined) return '<span class="badge">' + esc(st.brightness_pct) + '%</span>';
-  return '';
-}
-function renderHome(){
-  const box = $('#home-list');
-  if (!homeDevices.length){
-    box.innerHTML = '<div class="empty">还没有发现设备。<br>点上方「局域网发现」（ARP + SSDP + mDNS + 已配置的 HA/Hue），<br>或「深扫子网」扫描私有网段的 80/443/8080/8123/5000/55443 端口。<br>也可以在 config.json → smarthome.ha_url / ha_token 接入 Home Assistant。</div>';
-    return;
-  }
-  box.innerHTML = '';
-  for (const d of homeDevices){
-    const el = document.createElement('div'); el.className = 'dev-card';
-    const ctrl = d.controllable;
-    const ip = d.ip ? (' · ' + d.ip) : '';
-    const src = d.source || '';
-    const badge = stateBadge(d);
-    let ops = '';
-    if (ctrl) {
-      ops = '<button data-a="turn_on">开</button><button data-a="turn_off">关</button><button data-a="toggle">切换</button>';
-      if ((d.kind === 'light') || (d.capabilities || []).includes('light')) ops += '<button data-a="brightness">亮度 80%</button>';
-      if (d.kind === 'cover') ops += '<button data-a="open">打开</button><button data-a="close">关闭</button>';
-    } else {
-      ops = '<span style="font-size:11.5px;color:var(--muted)">只读 / 需通过 Home Assistant 接入后控制</span>';
-    }
-    el.innerHTML = '<div class="top"><div class="nm">' + (KIND_NAME[d.kind] ? '[' + KIND_NAME[d.kind] + '] ' : '') + esc(d.name || d.id) + '</div>' + badge + '</div>'
-      + '<div class="meta">' + esc(src) + esc(ip) + (d.model ? ' · ' + esc(d.model) : '') + (d.entity_id ? ' · ' + esc(d.entity_id) : '') + '<br>id: ' + esc(d.id) + '</div>'
-      + '<div class="ops">' + ops + '</div>';
-    el.querySelectorAll('.ops button').forEach(b => b.addEventListener('click', () => homeControl(d, b.dataset.a)));
-    box.appendChild(el);
-  }
-}
-async function loadHome(){
-  try {
-    const r = await api('/api/smarthome/devices');
-    if (r.status === 401){ toast('需要访问口令', 1800); return; }
-    const j = await r.json();
-    homeDevices = j.devices || [];
-    renderHome();
-  } catch(e) { $('#home-list').innerHTML = '<div class="empty">读取失败：' + esc(e) + '</div>'; }
-}
-async function homeDiscover(deep){
-  toast(deep ? '正在深扫私有子网（较慢，请稍候）…' : '正在局域网发现（ARP/SSDP/mDNS/HA/Hue）…', 2600);
-  $('#hp-scan').disabled = true; $('#hp-deep').disabled = true;
-  try {
-    const r = await api('/api/smarthome/discover', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({scan: !!deep, timeout: 1.5})});
-    if (r.status === 401){ toast('需要访问口令', 1800); return; }
-    const j = await r.json();
-    homeDevices = j.devices || [];
-    renderHome();
-    toast('发现完成：共 ' + (j.count || homeDevices.length) + ' 个设备' + (j.errors && j.errors.length ? '（提示：' + j.errors.length + ' 条）' : ''), 2600);
-  } catch(e) { toast('发现失败：' + e, 2600); }
-  finally { $('#hp-scan').disabled = false; $('#hp-deep').disabled = false; }
-}
-async function homeControl(d, action){
-  const body = {id: d.id, action};
-  if (action === 'brightness'){ body.action = 'turn_on'; body.brightness_pct = 80; }
-  toast('正在控制：' + (d.name || d.id) + ' → ' + action, 1600);
-  try {
-    const r = await api('/api/smarthome/control', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
-    if (r.status === 401){ toast('需要访问口令', 1800); return; }
-    const j = await r.json();
-    if (j.ok) toast('已执行：' + (d.name || d.id) + ' → ' + action, 1900);
-    else toast('控制失败：' + (j.error || '未知错误'), 3200);
-    setTimeout(loadHome, 600);
-  } catch(e) { toast('控制请求失败：' + e, 2400); }
-}
-async function homeHaSync(){
-  toast('正在从 Home Assistant 同步实体…', 2200);
-  try {
-    const r = await api('/api/smarthome/ha', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'sync'})});
-    const j = await r.json();
-    if (j.ok){ homeDevices = j.devices || []; renderHome(); toast('HA 同步完成：' + (j.new_count || 0) + ' 个实体', 2200); }
-    else toast('HA 同步失败：' + (j.error || '未配置 ha_url / ha_token'), 3200);
-  } catch(e) { toast('HA 同步失败：' + e, 2400); }
-}
-$('#btn-home').addEventListener('click', () => homeOpen(!$('#home-panel').classList.contains('show')));
-$('#btn-home-refresh').addEventListener('click', loadHome);
-$('#hp-close').addEventListener('click', () => homeOpen(false));
-$('#hp-reload').addEventListener('click', loadHome);
-$('#hp-scan').addEventListener('click', () => homeDiscover(false));
-$('#hp-deep').addEventListener('click', () => homeDiscover(true));
-$('#hp-ha').addEventListener('click', homeHaSync);
-
-/* ---------------- 启动 ---------------- */
-(async () => {
-  dhResize(); refreshTtsBtn(); requestAnimationFrame(drawFrame);
-  try {
-    const r = await api('/api/status'); const j = await r.json();
-    $('#status').textContent = (j.platform ? j.platform.os_label + ' · ' + j.platform.arch : 'AmikaNG') + ' · v' + j.version + ' · 数字人';
-  } catch(e) { $('#status').textContent = 'AmikaNG v__VERSION__'; }
-  try {
-    const r = await api('/api/avatar'); const j = await r.json();
-    DH.chars = j.characters || []; DH.ci = Math.max(0, (DH.chars || []).findIndex(c => c.id === (j.current && j.current.id)));
-    if (DH.ci < 0) DH.ci = 0;
-    const ch = charNow();
-    $('#h-name').textContent = 'Amika · ' + ch.name; $('#dh-tag').textContent = ch.name + ' · ' + (ch.title || '数字人');
-  } catch(e) {}
-  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) add('sys', '已作为主屏幕 App 运行');
-  else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) add('sys', '提示：点击 Safari 底部「分享」→「添加到主屏幕」，即可像 App 一样全屏使用。');
-  const ch = charNow();
-  add('bot', (ch.greeting || '你好呀～我是 Amika（艾米卡），有什么可以帮你？') + '\n\n支持数字人对话（表情 + 口型 + 语音朗读）、相册/文件上传、智能家居（右上角「家居」）。');
-  setEmotion('happy', '开心', .55);
-  setTimeout(() => { if (!DH.speaking) setEmotion('neutral', null, .3); }, 2600);
-})();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
-</script>
-</body>
-</html>"""
+# 0.43.0：AmikaNG 龙女 AI 助手自研桌面界面（左侧导航 + 聊天主区 + 设置并入 + 龙女按需侧载）
+# 模板位于 assets/desktop/index.html，由 desktop_ui 负责加载与版本注入。
+_HTML = ""
 
 _SW_JS = r"""// AmikaNG PWA Service Worker (0.20.0) — 缓存应用外壳；API 始终走网络
 const CACHE = 'amika-ng-shell-__VERSION__';
@@ -726,11 +147,11 @@ self.addEventListener('fetch', e => {
 _MANIFEST = {
     "name": "AmikaNG · 艾米卡",
     "short_name": "AmikaNG",
-    "description": "AmikaNG 本地优先 AI 助手（移动端 Web/PWA）",
+    "description": "AmikaNG 本地优先桌面 AI 助手（自研工作台 / PWA）",
     "start_url": "/",
     "scope": "/",
     "display": "standalone",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "background_color": "#0c1422",
     "theme_color": "#0c1422",
     "lang": "zh-CN",
@@ -874,9 +295,25 @@ def _build_handler():
             path, query = self._path(), self._query()
             srv = self.server
             if path in ("/", "/index.html"):
-                html = _HTML.replace("__VERSION__", __version__).encode("utf-8")
+                # 0.43.0：AmikaNG 龙女 AI 助手自研桌面界面（左侧导航 + 聊天 + 设置并入 + 龙女按需侧载）
+                try:
+                    from . import desktop_ui
+                    html = desktop_ui.render_html(__version__).encode("utf-8")
+                except Exception:
+                    html = _HTML.replace("__VERSION__", __version__).encode("utf-8")
                 self._send(200, html, "text/html; charset=utf-8")
                 return
+            if path in ("/branding/logo.png", "/branding/logo_square.png", "/branding/icon.png"):
+                fname = path.rsplit("/", 1)[-1]
+                fp = Path(__file__).resolve().parent / "assets" / "branding" / fname
+                if fp.is_file():
+                    self._send(200, fp.read_bytes(), "image/png", {"Cache-Control": "public, max-age=86400"})
+                    return
+            if path == "/branding/favicon.ico":
+                fp = Path(__file__).resolve().parent / "assets" / "branding" / "AmikaNG.ico"
+                if fp.is_file():
+                    self._send(200, fp.read_bytes(), "image/x-icon", {"Cache-Control": "public, max-age=86400"})
+                    return
             if path == "/manifest.webmanifest":
                 self._send(200, json.dumps(_MANIFEST, ensure_ascii=False).encode("utf-8"), "application/manifest+json; charset=utf-8")
                 return
@@ -899,6 +336,12 @@ def _build_handler():
                     return
                 if path == "/api/status":
                     self._json(200, self._status())
+                    return
+                if path == "/api/settings":
+                    try:
+                        self._json(200, self._settings_payload())
+                    except Exception as exc:
+                        self._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
                     return
                 if path == "/api/npu":
                     try:
@@ -978,7 +421,29 @@ def _build_handler():
                 if not text:
                     self._json(400, {"ok": False, "error": "没有输入内容"})
                     return
-                self._json(200, self._chat(text))
+                mode = str(data.get("mode") or "chat").strip().lower()
+                if mode not in ("chat", "agent"):
+                    mode = "chat"
+                self._json(200, self._chat(text, mode=mode))
+                return
+            if path in ("/api/settings", "/api/settings/test"):
+                if length > 512 * 1024:
+                    self._json(413, {"ok": False, "error": "请求过大"})
+                    return
+                raw = self.rfile.read(length) if length else b"{}"
+                try:
+                    data = json.loads(raw.decode("utf-8", "replace") or "{}")
+                except Exception:
+                    data = {}
+                if not isinstance(data, dict):
+                    data = {}
+                try:
+                    if path == "/api/settings":
+                        self._json(200, self._apply_settings(data))
+                    else:
+                        self._json(200, self._test_settings(data))
+                except Exception as exc:
+                    self._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
                 return
             if path == "/api/upload":
                 max_bytes = int(getattr(srv, "max_upload_bytes", 200 * 1024 * 1024))
@@ -1051,15 +516,129 @@ def _build_handler():
                     return
             self._json(404, {"ok": False, "error": "not found"})
 
+        # ---- 设置（0.43.0：设置中心并入 AmikaNG 龙女 AI 助手桌面界面）
+        def _settings_payload(self) -> dict:
+            srv = self.server
+            from . import settings_ui as su
+            cfg = srv.config if isinstance(srv.config, dict) else {}
+            form = su.form_from_config(cfg)
+            ui = cfg.get("ui") if isinstance(cfg.get("ui"), dict) else {}
+            dg = ui.get("dragon_girl") if isinstance(ui.get("dragon_girl"), dict) else {}
+            dg_out = {
+                "mode": str(dg.get("mode") or "auto"),
+                "auto_hide": bool(dg.get("auto_hide", True)),
+                "open_on_voice": bool(dg.get("open_on_voice", True)),
+                "scale": float(dg.get("scale") or 1.0),
+            }
+            if dg_out["mode"] not in ("auto", "always", "off"):
+                dg_out["mode"] = "auto"
+            dg_out["scale"] = max(0.85, min(1.35, dg_out["scale"]))
+            models = []
+            try:
+                for m in su._copilot_models():
+                    models.append({"id": m.get("id"), "label": m.get("label") or m.get("display") or m.get("id"),
+                                   "vendor": m.get("vendor") or "Microsoft", "desc": m.get("desc") or ""})
+            except Exception:
+                models = [{"id": "auto", "label": "自动", "vendor": "Microsoft", "desc": "任务的最佳模型"}]
+            p = {}
+            try:
+                from . import platforms as pl
+                p = pl.detect_platform()
+            except Exception:
+                pass
+            path = srv.config_path or cfg.get("_config_path") or ""
+            return {
+                "ok": True,
+                "mode": form.get("mode") or "local",
+                "base_url": form.get("base_url") or "",
+                "api_model": form.get("api_model") or "",
+                "timeout_s": float(form.get("timeout_s") or 120),
+                "api_key": "",
+                "api_key_set": bool(str(form.get("api_key") or "").strip()),
+                "copilot_model": form.get("copilot_model") or "auto",
+                "copilot_account": form.get("copilot_account") or "",
+                "copilot_models": models,
+                "language": form.get("language") or "auto",
+                "tts_enabled": bool(form.get("tts_enabled")),
+                "tts_rate": int(form.get("tts_rate") or 0),
+                "selfmodel_enabled": bool(form.get("selfmodel_enabled", True)),
+                "selfmodel_mode": form.get("selfmodel_mode") or "complement",
+                "agent_shell": bool(form.get("agent_shell")),
+                "dragon_girl": dg_out,
+                "config_path": str(path),
+                "version": __version__,
+                "platform": {"os": p.get("os"), "os_label": p.get("os_label"), "arch": p.get("arch")} if p else {},
+            }
+
+        def _apply_settings(self, data: dict) -> dict:
+            srv = self.server
+            from . import settings_ui as su
+            cfg = srv.config if isinstance(srv.config, dict) else {}
+            form = su.form_from_config(cfg)
+            for k in ("mode", "base_url", "api_model", "timeout_s", "copilot_model", "copilot_account",
+                      "tts_enabled", "tts_rate", "language", "selfmodel_enabled", "selfmodel_mode", "agent_shell"):
+                if k in data:
+                    form[k] = data[k]
+            if data.get("clear_api_key"):
+                form["api_key"] = ""
+            else:
+                new_key = str(data.get("api_key") or "").strip()
+                if new_key and new_key != "__KEEP__":
+                    form["api_key"] = new_key
+            dg_in = data.get("dragon_girl") if isinstance(data.get("dragon_girl"), dict) else None
+            ui = cfg.setdefault("ui", {}) if isinstance(cfg, dict) else {}
+            if dg_in is not None and isinstance(ui, dict):
+                dg = ui.get("dragon_girl") if isinstance(ui.get("dragon_girl"), dict) else {}
+                mode = str(dg_in.get("mode", dg.get("mode", "auto")) or "auto").lower()
+                dg["mode"] = mode if mode in ("auto", "always", "off") else "auto"
+                for key in ("auto_hide", "open_on_voice"):
+                    if key in dg_in:
+                        dg[key] = bool(dg_in[key])
+                if "scale" in dg_in:
+                    try:
+                        dg["scale"] = max(0.85, min(1.35, float(dg_in["scale"])))
+                    except (TypeError, ValueError):
+                        pass
+                ui["dragon_girl"] = dg
+            su.apply_form(cfg, form)
+            path = srv.config_path or cfg.get("_config_path")
+            persisted = False
+            if path:
+                su.save_config_file(cfg, path)
+                persisted = True
+            srv.config = cfg
+            # 下一次对话按新配置重建助手 / 路由
+            srv.assistant = None
+            out = self._settings_payload()
+            out["persisted"] = persisted
+            return out
+
+        def _test_settings(self, data: dict) -> dict:
+            srv = self.server
+            from . import settings_ui as su
+            cfg = srv.config if isinstance(srv.config, dict) else {}
+            form = su.form_from_config(cfg)
+            base = str(data.get("base_url") or form.get("base_url") or "").strip()
+            model = str(data.get("api_model") or form.get("api_model") or "").strip()
+            key = str(data.get("api_key") or "").strip()
+            if not key or key == "__KEEP__":
+                key = str(form.get("api_key") or "")
+            try:
+                timeout = float(data.get("timeout_s") or 15)
+            except (TypeError, ValueError):
+                timeout = 15.0
+            timeout = max(5.0, min(30.0, timeout))
+            return su.test_ai_endpoint(base, key, model, timeout=timeout)
+
         # ---- 业务
-        def _chat(self, text: str) -> dict:
+        def _chat(self, text: str, mode: str = "chat") -> dict:
             srv = self.server
             try:
                 with srv.assistant_lock:
                     if srv.assistant is None:
                         from . import crossui
                         srv.assistant = crossui._build_assistant(srv.config, crossui._Companion(config=srv.config))
-                    res = srv.assistant.handle(text)
+                    res = srv.assistant.handle(text, mode)
             except Exception as exc:
                 res = {"ok": False, "kind": "error", "text": f"处理失败（{type(exc).__name__}: {exc}）", "error": str(exc)}
             if not isinstance(res, dict):

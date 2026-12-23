@@ -210,6 +210,14 @@ graph TD
 - 后果：+ 部署/自检/启动/卸载闭环，安装可预览可卸载，三模块归口主核；− Inno Setup 需外部 `ISCC.exe` 才能产出 exe；旧路径 shim 保留为兼容层（toolbox 分类 writing_design_experts）待后续清理。
 - 证据：`tests/test_deploy.py` 8 passed、`tests/test_installer_modern.py` 4 passed、`test_selfmodel_humanize_taste` 12 passed、`test_selfmodel_industry_experts` 4 passed、`test_architecture_audit` 2 passed、`scripts/verify_selfmodel_toolbox.py` 预检 OK。
 
+## ADR-012：AmikaNG 龙女 AI 助手自研桌面界面（设置并入 + 龙女按需侧载）
+
+- 状态：Accepted（已实施）。
+- 决策：采用本机浏览器 `--app=<url>` 独立应用窗口 + 纯标准库 `webui` 本地 HTTP 服务，不引入 Electron/WebView2 或第三方桌面壳；界面源码自研于 `amika_ng/assets/desktop/index.html`，由 `amika_ng/desktop_ui.py` 注入版本并负责窗口启动。左侧导航含对话 / 智能家居 / 设置；原 Tk 设置中心通过 `/api/settings`（GET/POST，密钥脱敏、留空保持）与 `/api/settings/test` 并入主界面。东方青龙（龙女）形象位于右侧 `#sidecar`，默认 `translateX(105%)` 隐藏，首次打开才加载 `/api/avatar` 并启动 canvas；关闭时取消 RAF、停止口型与 TTS（懒加载 + 关闭停渲染）。
+- 触发与配置：`ui.dragon_girl.mode=auto|always|off`、`auto_hide`、`open_on_voice`、`scale`；支持手动按钮、发送消息、语音输入、TTS 朗读、`/数字人` 命令。
+- 后果：+ 零新增运行时依赖，PWA/移动端仍可使用同一入口；设置统一落盘 `config.json` 并在下次对话按新配置重建 assistant；− `--app` 窗口依赖本机 Chrome/Edge，无浏览器时回退系统默认浏览器；`dragon_girl` 仅在 webui 桌面界面生效，经典 Tk 桌宠不读取该项。
+- 证据：新增 `tests/test_desktop_ui_043.py` 8 项通过；`tests.test_features_017` WebUI 11 项通过；回归 `017+018+043` 共 64 项仅 1 项存量 iOS 脚本执行位失败。
+
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
 - GDN 线性注意力与 Engram 条件记忆已于本轮作为 `TransformerLM` 的可选开关 clean-room 落地（默认关闭，见 ADR-010 / cleanroom §10），SiTU-GLU 与 Attention Residuals 见 ADR-009 / cleanroom §9；mHC 已实现为独立原语 `ManifoldHyperConnection`（gradcheck 通过）但尚未接入主核多流残差；harmony 线格式已实现为独立模块 `harmony_format.py`（往返测试通过）但尚未接入 CLI/聊天渲染；主力 `LatentMoELM` 仍未接入任何新原语；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。

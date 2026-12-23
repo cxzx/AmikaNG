@@ -495,7 +495,26 @@ def cmd_settings(args) -> int:
         print("  python -m amika_ng models --download recommended   按本机配置下载推荐模型")
         print("  python -m amika_ng setup                     自动检测并补齐环境")
         return 2
+    # 0.43.0：设置已并入 AmikaNG 龙女 AI 助手桌面界面；无法启动时回退原 Tk 设置中心
+    try:
+        from . import desktop_ui
+        cfg_path = config.get("_config_path") or args.config
+        return desktop_ui.run_desktop_shell(config, config_path=cfg_path, page="settings")
+    except Exception as exc:
+        print(f"[提示] AmikaNG 龙女 AI 助手设置页启动失败（{type(exc).__name__}: {exc}），回退设置窗口…",
+              file=sys.stderr, flush=True)
     return settings_ui.run_settings_ui(root, settings_ui.settings_config_path(root) if args.config else None)
+
+
+def cmd_desktop(args) -> int:
+    """启动 AmikaNG 龙女 AI 助手桌面界面（聊天主界面 + 设置内嵌 + 龙女按需侧载）。"""
+    from . import desktop_ui
+    config = load_config(args.config)
+    return desktop_ui.run_desktop_shell(
+        config, config_path=args.config, page=getattr(args, "page", "chat") or "chat",
+        host=getattr(args, "host", "127.0.0.1") or "127.0.0.1", port=int(getattr(args, "port", 0) or 0),
+        token=getattr(args, "token", "") or "", width=int(getattr(args, "width", 1320) or 1320),
+        height=int(getattr(args, "height", 860) or 860), no_window=bool(getattr(args, "no_window", False)))
 
 
 def cmd_serve(args) -> int:
@@ -886,6 +905,17 @@ def cmd_run(args) -> int:
             print(format_report_text(report))
             return 2
 
+    # 0.43.0：默认进入 AmikaNG 龙女 AI 助手自研桌面界面（聊天主界面 + 设置内嵌 + 龙女按需侧载）。
+    # `--classic` 保留原 3D 龙女桌宠主程序，`--no-pet` 保留旧网关+托盘模式。
+    if not getattr(args, "classic", False) and not getattr(args, "no_pet", False):
+        try:
+            from . import desktop_ui
+            return desktop_ui.run_desktop_shell(
+                config, config_path=args.config, page=getattr(args, "page", "chat") or "chat",
+                host="127.0.0.1", port=0, no_window=bool(getattr(args, "no_window", False)))
+        except Exception as exc:
+            print(f"[警告] AmikaNG 龙女 AI 助手界面启动失败（{type(exc).__name__}: {exc}），回退经典桌宠模式…",
+                  file=sys.stderr, flush=True)
     if not getattr(args, "no_pet", False):
         from .pet_app import PetApp
         auto_speak = False if getattr(args, "no_speak", False) else None
@@ -3172,7 +3202,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_setup.add_argument("--json", action="store_true", help="以 JSON 输出检测与安装结果")
     p_setup.set_defaults(func=cmd_setup)
 
-    p_run = sub.add_parser("run", help="桌宠主程序启动（默认命令）：单进程单实例，3D 龙女桌宠为主界面 + AI 助手 + 网关 + 托盘")
+    p_run = sub.add_parser("run", help="龙女 AI 助手启动（默认命令）：自研聊天桌面界面 + 设置内嵌 + 龙女按需侧载；--classic 用经典 3D 桌宠")
     p_run.add_argument("--config")
     p_run.add_argument("--no-subtitle", action="store_true", help="不创建字幕窗（仅旧托盘模式生效）")
     p_run.add_argument("--no-auto", action="store_true", help="启动前只检测环境，不自动安装")
@@ -3182,6 +3212,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--no-tray", action="store_true", help="桌宠模式下不创建系统托盘")
     p_run.add_argument("--no-chat", action="store_true", help="桌宠模式下不启用 AI 对话面板")
     p_run.add_argument("--no-speak", action="store_true", help="桌宠模式下 AI 回复不自动语音播报")
+    p_run.add_argument("--classic", action="store_true", help="使用经典 3D 龙女桌宠主程序（旧界面）")
+    p_run.add_argument("--page", default="chat", choices=("chat", "home", "settings"), help="龙女 AI 助手启动页")
+    p_run.add_argument("--no-window", action="store_true", help="只起本地服务，不自动打开应用窗口")
     p_run.set_defaults(func=cmd_run)
 
     p_agent = sub.add_parser("agent", help="工具 Agent：让模型调用内置工具（时间/计算/文件/记忆/视觉/TTS）完成任务")
@@ -3324,6 +3357,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_ui.add_argument("--tk", action="store_true", help="Windows 也强制使用 Tk 跨平台窗口")
     p_ui.add_argument("--console", action="store_true", help="强制终端对话（适用于 SSH / Termux）")
     p_ui.set_defaults(func=cmd_ui)
+    p_desk = sub.add_parser("desktop", help="AmikaNG 龙女 AI 助手桌面界面：聊天主界面 + 设置并入 + 龙女按需侧载")
+    p_desk.add_argument("--config")
+    p_desk.add_argument("--page", default="chat", choices=("chat", "home", "settings"), help="启动页（默认 chat）")
+    p_desk.add_argument("--host", default="127.0.0.1", help="监听地址（默认仅本机）")
+    p_desk.add_argument("--port", type=int, default=0, help="端口（0=自动分配空闲端口）")
+    p_desk.add_argument("--token", default="", help="访问口令（默认自动生成随机口令）")
+    p_desk.add_argument("--width", type=int, default=1320, help="应用窗口宽度")
+    p_desk.add_argument("--height", type=int, default=860, help="应用窗口高度")
+    p_desk.add_argument("--no-window", action="store_true", help="只起本地服务，不自动打开应用窗口")
+    p_desk.set_defaults(func=cmd_desktop)
     p_web = sub.add_parser("web", help="移动端 Web/PWA 界面（0.20.0）：iPhone/iPad/Android Safari/Chrome 打开并添加到主屏幕，支持对话与上传")
     p_web.add_argument("--config")
     p_web.add_argument("--host", default="127.0.0.1", help="监听地址（默认仅本机 127.0.0.1；手机访问用 --lan 或 0.0.0.0）")

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amika-ng"
-version = "0.41.15"
+version = "0.43.0"
 description = "AmikaNG：本地优先 AI 桌面助手（跨平台：Windows / macOS / Linux 全发行版 / Android Termux / ARM）"
 readme = "README.md"
 requires-python = ">=3.9"

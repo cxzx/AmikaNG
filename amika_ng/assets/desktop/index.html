@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b111b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AmikaNG">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/icon.png">
+<title>AmikaNG · 龙女 AI 助手</title>
+<style>
+:root{
+  --bg:#0b111b;--bg2:#0f1725;--panel:#141f31;--panel2:#18263c;--line:#263854;--line2:#33496b;
+  --text:#eaf2ff;--muted:#8ea4c4;--dim:#6d82a3;--accent:#59d8cc;--accent2:#2aa9b8;--gold:#f2c14e;
+  --user:#1c7f8b;--danger:#ff7b89;--ok:#63e6a3;--radius:16px;--sidebar:264px;--dg-w:390px;--dg-scale:1;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);
+  font:15px/1.58 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+::selection{background:rgba(89,216,204,.3)}
+.app{display:flex;height:100dvh;width:100%;position:relative;overflow:hidden;background:
+  radial-gradient(900px 520px at 78% -12%,rgba(42,169,184,.12),transparent 62%),
+  radial-gradient(700px 420px at 8% 110%,rgba(242,193,78,.06),transparent 60%),var(--bg)}
+
+/* ---------------- 左侧导航（AmikaNG 龙女 AI 助手） ---------------- */
+.sidebar{width:var(--sidebar);flex:none;height:100%;display:flex;flex-direction:column;gap:10px;
+  padding:14px 12px 12px;background:rgba(13,20,33,.92);border-right:1px solid var(--line);
+  backdrop-filter:blur(14px);z-index:30;transition:transform .25s ease}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 4px 8px;min-width:0}
+.brand img{width:36px;height:36px;border-radius:10px;object-fit:cover;border:1px solid var(--line2);
+  box-shadow:0 0 14px rgba(89,216,204,.18)}
+.brand .bt{min-width:0;flex:1}
+.brand .name{font-weight:750;font-size:15.5px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .sub{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.new-chat{display:flex;align-items:center;justify-content:center;gap:8px;height:40px;border-radius:12px;
+  border:1px solid rgba(89,216,204,.35);background:linear-gradient(135deg,rgba(89,216,204,.16),rgba(42,169,184,.08));
+  color:var(--text);font-weight:650;font-size:14px}
+.new-chat:hover{border-color:var(--accent);background:rgba(89,216,204,.18)}
+.nav{display:flex;flex-direction:column;gap:3px}
+.nav-item{display:flex;align-items:center;gap:10px;height:38px;padding:0 11px;border:0;border-radius:11px;
+  background:transparent;color:var(--muted);font-size:13.5px;text-align:left;transition:.15s}
+.nav-item:hover{background:rgba(255,255,255,.05);color:var(--text)}
+.nav-item.active{background:rgba(89,216,204,.12);color:var(--accent);font-weight:650}
+.nav-item .ico{width:20px;text-align:center;font-size:15px}
+.hist-head{display:flex;align-items:center;justify-content:space-between;padding:8px 6px 2px;font-size:11px;
+  color:var(--dim);letter-spacing:.5px;text-transform:uppercase}
+#history-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;min-height:40px;padding-bottom:6px}
+.hist-item{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:10px;color:var(--muted);
+  font-size:12.5px;cursor:pointer;border:0;background:transparent;text-align:left;width:100%}
+.hist-item:hover{background:rgba(255,255,255,.05);color:var(--text)}
+.hist-item.active{background:rgba(255,255,255,.07);color:var(--text)}
+.hist-item .ht{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-item .hx{opacity:0;color:var(--dim);font-size:11px}
+.hist-item:hover .hx{opacity:1}
+.side-foot{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.status-line{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);padding:0 4px;min-width:0}
+.status-line .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);flex:none}
+#status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dg-trigger{height:38px;border-radius:11px;border:1px solid rgba(242,193,78,.35);background:rgba(242,193,78,.08);
+  color:var(--gold);font-size:13px;font-weight:620;display:flex;align-items:center;justify-content:center;gap:7px}
+.dg-trigger:hover{background:rgba(242,193,78,.15)}
+
+/* ---------------- 主区域 ---------------- */
+.main-wrap{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;position:relative}
+.topbar{height:54px;flex:none;display:flex;align-items:center;gap:10px;padding:0 16px;
+  border-bottom:1px solid rgba(38,56,84,.7);background:rgba(11,17,27,.72);backdrop-filter:blur(12px);z-index:5}
+#btn-menu{display:none;width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+.top-title{font-weight:680;font-size:14.5px;letter-spacing:.2px;white-space:nowrap}
+.mode-badge{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid rgba(89,216,204,.35);
+  color:var(--accent);background:rgba(89,216,204,.08);white-space:nowrap}
+.spacer{flex:1}
+.top-btn{height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);
+  color:var(--text);font-size:12.5px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.top-btn:hover{border-color:var(--line2);background:var(--panel2)}
+.top-btn.gold{border-color:rgba(242,193,78,.4);color:var(--gold);background:rgba(242,193,78,.07)}
+.content{flex:1;min-height:0;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;display:none;overflow-y:auto}
+.view.active{display:flex;flex-direction:column}
+
+/* ---------------- 聊天 ---------------- */
+#view-chat{overflow:hidden}
+#chat{flex:1;min-height:0;overflow-y:auto;padding:22px 18px 8px;scroll-behavior:smooth}
+.chat-inner{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.hero{padding:36px 8px 18px;text-align:center;animation:fadeUp .5s ease both}
+.hero-orb{width:76px;height:76px;border-radius:22px;margin:0 auto 16px;overflow:hidden;border:1px solid var(--line2);
+  box-shadow:0 0 38px rgba(89,216,204,.22);background:#0e1a2a}
+.hero-orb img{width:100%;height:100%;object-fit:cover}
+.hero h1{font-size:28px;line-height:1.25;margin:0 0 9px;font-weight:760;letter-spacing:-.3px}
+.hero h1 span{color:var(--accent)}
+.hero p{margin:0 auto;max-width:600px;color:var(--muted);font-size:13.5px;line-height:1.75}
+.suggest-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:24px auto 6px;max-width:700px;text-align:left}
+.sg-card{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,38,60,.72),rgba(20,31,49,.72));
+  border-radius:14px;padding:13px 14px;display:flex;gap:11px;align-items:flex-start;color:var(--text);transition:.16s}
+.sg-card:hover{border-color:rgba(89,216,204,.5);transform:translateY(-1px);background:var(--panel2)}
+.sg-card .si{font-size:18px;line-height:1.4;flex:none}
+.sg-card b{display:block;font-size:13px;margin-bottom:2px}
+.sg-card span{display:block;font-size:11.5px;color:var(--muted);line-height:1.5}
+.msg-row{display:flex;gap:10px;align-items:flex-start;animation:fadeUp .22s ease both}
+.msg-row.user{flex-direction:row-reverse}
+.avatar{width:30px;height:30px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--panel);color:var(--accent);overflow:hidden}
+.msg-row.user .avatar{background:var(--user);color:#fff;border-color:transparent}
+.msg-row.bot .avatar img{width:100%;height:100%;object-fit:cover}
+.bubble-wrap{max-width:min(78%,690px);min-width:0}
+.bubble{padding:10px 14px;border-radius:16px;white-space:normal;word-break:break-word;font-size:14.5px;line-height:1.68;
+  background:var(--panel);border:1px solid var(--line);border-top-left-radius:5px}
+.msg-row.user .bubble{background:linear-gradient(135deg,#1d7f8b,#166b78);border-color:transparent;color:#fff;border-top-left-radius:16px;border-top-right-radius:5px}
+.msg-row.sys{justify-content:center}
+.msg-row.sys .bubble{background:transparent;border:0;color:var(--muted);font-size:12px;text-align:center;padding:2px 8px}
+.bubble pre{background:#0a121e;border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto;font-size:12.5px;line-height:1.55;margin:8px 0}
+.bubble code{background:rgba(89,216,204,.11);color:#a8f0e8;padding:1px 5px;border-radius:5px;font-size:12.5px}
+.bubble pre code{background:none;padding:0;color:#d6e4f5}
+.bubble a{color:#8be8df}
+.bubble .md-h{font-weight:700;color:#fff;margin:4px 0}
+.bubble .md-li{padding-left:15px;position:relative}
+.bubble .md-li:before{content:"•";position:absolute;left:3px;color:var(--accent)}
+.bubble .copy-btn{display:inline-block;margin-top:6px;background:transparent;border:0;color:var(--dim);font-size:11px;padding:0}
+.bubble .copy-btn:hover{color:var(--accent)}
+.typing{display:inline-flex;gap:4px;align-items:center;height:20px}
+.typing i{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:blink 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.composer-wrap{flex:none;padding:6px 18px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,rgba(11,17,27,.94) 22%)}
+.composer-inner{max-width:860px;margin:0 auto}
+#chips{display:flex;gap:7px;overflow-x:auto;padding:5px 2px 8px;scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:rgba(20,31,49,.8);
+  color:var(--muted);font-size:11.5px;white-space:nowrap}
+.chip:hover{border-color:rgba(89,216,204,.45);color:var(--text)}
+#composer{display:flex;align-items:flex-end;gap:8px;padding:8px 9px;border-radius:18px;border:1px solid var(--line2);
+  background:rgba(20,31,49,.92);box-shadow:0 10px 34px rgba(0,0,0,.28);transition:border-color .16s}
+#composer:focus-within{border-color:rgba(89,216,204,.6);box-shadow:0 10px 36px rgba(0,0,0,.32),0 0 0 3px rgba(89,216,204,.08)}
+#attach{display:none}
+.cbtn{width:38px;height:38px;border-radius:11px;border:1px solid transparent;background:transparent;color:var(--muted);
+  display:flex;align-items:center;justify-content:center;font-size:17px;flex:none}
+.cbtn:hover{background:rgba(255,255,255,.06);color:var(--text)}
+.cbtn.rec{background:#7a1f2b;border-color:#ff6b7d;color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+#input{flex:1;min-height:38px;max-height:150px;resize:none;border:0;background:transparent;color:var(--text);
+  padding:8px 4px;font-size:14.5px;line-height:1.55;outline:none}
+#input::placeholder{color:var(--dim)}
+.mode-pill{height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:rgba(11,17,27,.5);
+  color:var(--muted);font-size:11.5px;white-space:nowrap;flex:none;margin-bottom:2px}
+.mode-pill.agent{border-color:rgba(242,193,78,.45);color:var(--gold)}
+#send{height:38px;padding:0 15px;border-radius:11px;border:0;background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#042026;font-weight:750;font-size:13.5px;flex:none}
+#send:disabled{opacity:.45}
+#hint{display:none;margin:6px 2px 0;padding:8px 10px;border-radius:10px;background:#1a2b44;color:var(--muted);font-size:12px}
+.composer-foot{text-align:center;font-size:10.5px;color:var(--dim);padding-top:7px}
+.drop-active #composer{border-color:var(--accent);background:rgba(42,169,184,.12)}
+
+/* ---------------- 智能家居 / 设置页面 ---------------- */
+.page-wrap{max-width:980px;width:100%;margin:0 auto;padding:22px 20px 40px}
+.page-head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.page-head h2{margin:0;font-size:21px;letter-spacing:-.2px}
+.page-head p{margin:3px 0 0;color:var(--muted);font-size:12.5px;flex-basis:100%}
+.hp-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.btn{height:34px;padding:0 13px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:12.5px}
+.btn:hover{border-color:var(--line2);background:var(--panel2)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:0;color:#042026;font-weight:720}
+.btn.gold{border-color:rgba(242,193,78,.4);color:var(--gold);background:rgba(242,193,78,.08)}
+.dev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.dev-card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel2),var(--panel));border-radius:14px;padding:12px 13px}
+.dev-card .top{display:flex;align-items:center;gap:8px}
+.dev-card .nm{font-weight:650;font-size:13.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dev-card .badge{font-size:10.5px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);flex:none}
+.dev-card .badge.on{color:#042026;background:var(--accent);border:0}
+.dev-card .meta{font-size:11px;color:var(--muted);margin-top:4px;word-break:break-all;line-height:1.55}
+.dev-card .ops{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.dev-card .ops button{height:29px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:#0e1828;color:var(--text);font-size:11.5px}
+.empty{color:var(--muted);font-size:13px;text-align:center;padding:30px 12px;line-height:1.9;border:1px dashed var(--line);border-radius:14px}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,38,60,.78),rgba(17,27,43,.85));
+  border-radius:16px;padding:16px 16px 15px;min-width:0}
+.card.wide{grid-column:1/-1}
+.card h3{margin:0 0 3px;font-size:14.5px;display:flex;align-items:center;gap:8px}
+.card .desc{color:var(--muted);font-size:11.5px;line-height:1.6;margin:0 0 12px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:11px}
+.field label,.field .lbl{font-size:11.5px;color:var(--muted)}
+.field input[type=text],.field input[type=password],.field input[type=number],.field select{
+  width:100%;height:36px;border-radius:10px;border:1px solid var(--line);background:#0c1523;color:var(--text);padding:0 10px;outline:none;font-size:13px}
+.field input:focus,.field select:focus{border-color:rgba(89,216,204,.65)}
+.field .row2{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.seg{display:flex;gap:5px;background:#0c1523;border:1px solid var(--line);border-radius:11px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;height:32px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:12px;white-space:nowrap}
+.seg button.on{background:rgba(89,216,204,.16);color:var(--accent);font-weight:650}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;font-size:12.5px;color:var(--text);cursor:pointer}
+.switch input{appearance:none;-webkit-appearance:none;width:36px;height:20px;border-radius:999px;background:#243650;position:relative;flex:none;transition:.16s;border:1px solid var(--line)}
+.switch input:before{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:#9fb3cf;top:2px;left:2px;transition:.16s}
+.switch input:checked{background:rgba(89,216,204,.35);border-color:rgba(89,216,204,.6)}
+.switch input:checked:before{left:18px;background:var(--accent)}
+.range-row{display:flex;align-items:center;gap:10px}
+.range-row input[type=range]{flex:1;accent-color:var(--accent)}
+.range-row output{font-size:11.5px;color:var(--muted);width:38px;text-align:right}
+.hidden{display:none!important}
+.settings-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.save-state{font-size:11.5px;color:var(--muted);margin-left:2px}
+.save-state.ok{color:var(--ok)}.save-state.err{color:var(--danger)}
+.about-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:12px;color:var(--muted)}
+.about-grid b{color:var(--text);font-weight:600}
+.about-box{background:#0c1523;border:1px solid var(--line);border-radius:10px;padding:9px 11px;word-break:break-word;line-height:1.65}
+.test-result{font-size:11.5px;margin-top:6px;min-height:17px;line-height:1.5;word-break:break-word}
+.test-result.ok{color:var(--ok)}.test-result.err{color:var(--danger)}
+
+/* ---------------- 龙女侧载侧栏 ---------------- */
+#sidecar-backdrop{position:fixed;inset:0;background:rgba(3,7,13,.55);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+#sidecar{position:fixed;top:0;right:0;bottom:0;width:min(var(--dg-w),100vw);z-index:50;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#0e1828,#0a121e);border-left:1px solid var(--line2);
+  box-shadow:-18px 0 50px rgba(0,0,0,.45);transform:translateX(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);
+  visibility:hidden}
+#sidecar.open{transform:none;visibility:visible}
+#sidecar-backdrop.open{opacity:1;pointer-events:auto}
+.sidecar-open #sidecar-backdrop{opacity:1;pointer-events:auto}
+.dg-head{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid var(--line);flex:none}
+.dg-head img{width:36px;height:36px;border-radius:10px;object-fit:cover;border:1px solid var(--line2)}
+.dg-head .ht{flex:1;min-width:0}
+.dg-title{font-weight:700;font-size:14px}
+.dg-sub{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:13px;flex:none}
+.icon:hover{color:var(--text);border-color:var(--line2)}
+.dg-scroll{flex:1;overflow-y:auto;padding:12px}
+.dg-stage{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line2);
+  background:radial-gradient(ellipse at 50% 18%,#1b3a4a,#0a121e 72%);aspect-ratio:4/5;max-height:52vh;margin-bottom:10px}
+.dg-portrait{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;transform:scale(calc(1.02 * var(--dg-scale)));
+  transition:transform .25s ease,filter .25s ease;filter:saturate(1.04) contrast(1.02)}
+#sidecar.speaking .dg-portrait{filter:saturate(1.12) contrast(1.04) drop-shadow(0 0 16px rgba(89,216,204,.25))}
+.dg-vignette{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,12,21,.08) 0%,transparent 44%,rgba(6,12,21,.75) 100%);pointer-events:none}
+.dg-badge,.dg-emo{position:absolute;top:10px;padding:4px 9px;border-radius:999px;font-size:10.5px;background:rgba(7,13,23,.7);
+  border:1px solid rgba(89,216,204,.3);backdrop-filter:blur(6px);pointer-events:none}
+.dg-badge{left:10px;color:var(--text)}
+.dg-emo{right:10px;color:var(--gold);border-color:rgba(242,193,78,.35)}
+.dg-lips{position:absolute;left:50%;bottom:15px;transform:translateX(-50%);display:flex;align-items:center;gap:3px;height:24px;
+  opacity:0;transition:opacity .2s;pointer-events:none}
+#sidecar.speaking .dg-lips{opacity:1}
+.dg-lips i{display:block;width:3px;height:6px;border-radius:99px;background:var(--accent);box-shadow:0 0 8px rgba(89,216,204,.6);animation:lip .45s ease-in-out infinite alternate}
+.dg-lips i:nth-child(1){height:8px;animation-delay:0s}.dg-lips i:nth-child(2){height:14px;animation-delay:.08s}
+.dg-lips i:nth-child(3){height:20px;animation-delay:.16s}.dg-lips i:nth-child(4){height:10px;animation-delay:.24s}
+.dg-lips i:nth-child(5){height:17px;animation-delay:.05s}.dg-lips i:nth-child(6){height:11px;animation-delay:.13s}
+.dg-lips i:nth-child(7){height:7px;animation-delay:.21s}
+@keyframes lip{from{transform:scaleY(.45)}to{transform:scaleY(1.15)}}
+.dg-live{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:rgba(20,31,49,.75);border-radius:13px;padding:8px 9px;margin-bottom:10px}
+#dh-canvas{width:86px;height:64px;border-radius:9px;border:1px solid var(--line);flex:none;background:#0a121e}
+.dg-live b{display:block;font-size:12px}
+.dg-live span{display:block;font-size:10.5px;color:var(--muted);margin-top:2px}
+.dg-tools{display:flex;gap:7px;margin-bottom:10px}
+.dg-tools button{flex:1;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:11.5px}
+.dg-tools button:hover{border-color:var(--line2);background:var(--panel2)}
+.dg-tools button.on{border-color:var(--accent);color:var(--accent)}
+.dg-note{font-size:10.5px;color:var(--dim);line-height:1.7;border-top:1px solid var(--line);padding-top:9px}
+
+/* ---------------- toast / 响应式 ---------------- */
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(8px);background:rgba(15,25,42,.96);
+  border:1px solid var(--line2);color:var(--text);padding:8px 15px;border-radius:999px;font-size:12px;z-index:70;
+  display:none;max-width:86vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#toast.show{display:block;animation:toastIn .2s ease both}
+@keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(12px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+@media (max-width:1000px){
+  .settings-grid{grid-template-columns:1fr}
+  .suggest-grid{grid-template-columns:1fr}
+}
+@media (max-width:900px){
+  .sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-105%);box-shadow:18px 0 44px rgba(0,0,0,.4)}
+  body.sidebar-open .sidebar{transform:none}
+  #btn-menu{display:flex;align-items:center;justify-content:center}
+  .top-btn span.txt{display:none}
+  .chat-inner,.composer-inner{max-width:100%}
+  #chat{padding:14px 12px 6px}
+  .composer-wrap{padding-left:10px;padding-right:10px}
+  .page-wrap{padding:16px 12px 34px}
+  .bubble-wrap{max-width:84%}
+  .about-grid{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+  .hero{padding-top:22px}.hero h1{font-size:23px}
+  .mode-badge{display:none}
+  .top-btn{padding:0 9px}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- 左侧导航 -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <img src="/branding/logo_square.png" alt="AmikaNG">
+      <div class="bt">
+        <div class="name" id="h-name">AmikaNG · 龙女</div>
+        <div class="sub">东方青龙 · 龙女 AI 助手</div>
+      </div>
+    </div>
+    <button class="new-chat" id="btn-new-chat" type="button">＋ 新建对话</button>
+    <nav class="nav">
+      <button class="nav-item active" data-view="chat" type="button"><span class="ico">💬</span>对话</button>
+      <button class="nav-item" data-view="home" type="button"><span class="ico">🏠</span>智能家居</button>
+      <button class="nav-item" data-view="settings" type="button"><span class="ico">⚙</span>设置</button>
+    </nav>
+    <div class="hist-head"><span>最近对话</span><span id="hist-count"></span></div>
+    <div id="history-list"></div>
+    <div class="side-foot">
+      <div class="status-line"><span class="dot"></span><span id="status">连接中…</span></div>
+      <button class="dg-trigger" id="btn-dragon-side" type="button">✦ 龙女 · 侧载形象</button>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <header class="topbar">
+      <button id="btn-menu" type="button" title="菜单">☰</button>
+      <div class="top-title" id="top-title">对话</div>
+      <span class="mode-badge" id="mode-badge">自研超模</span>
+      <div class="spacer"></div>
+      <button class="top-btn gold" id="btn-open-sidecar" type="button" title="侧载东方青龙龙女形象">✦ <span class="txt">龙女</span></button>
+      <button class="top-btn" id="btn-open-settings" type="button" title="打开设置">⚙ <span class="txt">设置</span></button>
+    </header>
+
+    <main class="content">
+      <!-- 对话主视图 -->
+      <section class="view active" id="view-chat">
+        <div id="chat">
+          <div class="chat-inner" id="chat-inner">
+            <div class="hero" id="hero">
+              <div class="hero-orb"><img src="/branding/logo_square.png" alt="东方青龙 龙女"></div>
+              <h1>你好，我是 <span>Amika</span></h1>
+              <p>东方青龙 · 龙女 AI 助手。聊天、写作、分析、任务自动化都在这里；龙女形象只在需要时从右侧侧载出现。</p>
+              <div class="suggest-grid">
+                <button class="sg-card" data-prompt="帮我写一份周报：本周完成了模型部署引擎和安装器，下周计划补齐测试。" type="button">
+                  <span class="si">✍️</span><div><b>写作润色</b><span>周报、方案、邮件，直接说主题</span></div>
+                </button>
+                <button class="sg-card" data-prompt="用 Python 写一个带校验的批量文件重命名脚本，并解释怎么用。" type="button">
+                  <span class="si">⌨️</span><div><b>代码与任务</b><span>写代码、排错、自动化任务</span></div>
+                </button>
+                <button class="sg-card" data-prompt="/平台" type="button">
+                  <span class="si">🧭</span><div><b>能力体检</b><span>查看平台、NPU 与可用能力</span></div>
+                </button>
+                <button class="sg-card" data-prompt="/数字人" type="button">
+                  <span class="si">🐉</span><div><b>召唤龙女</b><span>侧载东方青龙 AI 形象与语音口型</span></div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="composer-wrap">
+          <div class="composer-inner">
+            <div id="chips">
+              <button class="chip" data-t="/平台" type="button">/平台</button>
+              <button class="chip" data-t="/npu" type="button">/npu</button>
+              <button class="chip" data-t="/数字人" type="button">/数字人</button>
+              <button class="chip" data-t="/生成 docx 一份工作周报模板" type="button">/生成</button>
+              <button class="chip" data-t="/生意 开一家奶茶店怎么做" type="button">/生意</button>
+              <button class="chip" data-t="/技能覆盖" type="button">/技能</button>
+            </div>
+            <form id="composer" autocomplete="off">
+              <input id="attach" type="file" multiple>
+              <button class="cbtn" id="btn-attach" type="button" title="上传图片 / 文件">＋</button>
+              <button class="cbtn" id="btn-mic" type="button" title="语音输入">🎤</button>
+              <textarea id="input" rows="1" placeholder="给 Amika 发消息…（Enter 发送，Shift+Enter 换行，可拖入文件）"></textarea>
+              <button class="mode-pill" id="btn-mode" type="button" title="切换对话 / 任务模式">💬 对话</button>
+              <button id="send" type="submit">发送</button>
+            </form>
+            <div class="composer-foot">AmikaNG __VERSION__ · 本地优先 · 自研超模与界面 · 内容由 AI 生成，请核实关键信息</div>
+            <div id="hint">需要访问口令：请在地址后加 <b>?token=你的口令</b> 重新打开本页。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 智能家居视图 -->
+      <section class="view" id="home-panel">
+        <div class="page-wrap">
+          <div class="page-head">
+            <div>
+              <h2>🏠 智能家居</h2>
+              <p>参考 Home Assistant：局域网发现（ARP/SSDP/mDNS/子网扫描）+ Home Assistant REST + Tasmota/Shelly/Hue/Yeelight 直控。</p>
+            </div>
+          </div>
+          <div class="hp-actions">
+            <button class="btn primary" id="hp-reload" type="button">刷新列表</button>
+            <button class="btn" id="hp-scan" type="button">局域网发现</button>
+            <button class="btn" id="hp-deep" type="button">深扫子网</button>
+            <button class="btn" id="hp-ha" type="button">同步 HA</button>
+            <button class="btn" id="hp-close" type="button">返回对话</button>
+          </div>
+          <div id="home-list"><div class="empty">正在读取设备…</div></div>
+        </div>
+      </section>
+
+      <!-- 设置视图（原设置中心并入本界面） -->
+      <section class="view" id="view-settings">
+        <div class="page-wrap">
+          <div class="page-head">
+            <div>
+              <h2>⚙ 设置</h2>
+              <p>设置已并入龙女 AI 助手主界面：AI 接口、龙女侧载、语音与同传、自研超模都在这里，保存后立即生效。</p>
+            </div>
+          </div>
+          <div class="settings-grid">
+            <section class="card wide">
+              <h3>🧠 AI 接口</h3>
+              <p class="desc">选择回复使用的推理后端：内置自研 Amika-Super、OpenAI 兼容接口，或微软 Copilot 直连。</p>
+              <div class="seg" id="mode-seg">
+                <button type="button" data-mode="local">内置自研</button>
+                <button type="button" data-mode="api">OpenAI 兼容</button>
+                <button type="button" data-mode="copilot">Microsoft Copilot</button>
+              </div>
+              <input type="hidden" id="set-mode" value="local">
+              <div id="api-fields">
+                <div class="field"><label for="set-base-url">接口地址（Base URL）</label>
+                  <input type="text" id="set-base-url" placeholder="https://api.openai.com/v1" spellcheck="false"></div>
+                <div class="field"><div class="row2">
+                  <div><label for="set-api-model">模型名</label><input type="text" id="set-api-model" placeholder="gpt-4o-mini" spellcheck="false"></div>
+                  <div><label for="set-timeout">超时（秒）</label><input type="number" id="set-timeout" min="5" max="600" step="1"></div>
+                </div></div>
+                <div class="field"><label for="set-api-key">API Key <span id="api-key-hint"></span></label>
+                  <input type="password" id="set-api-key" placeholder="留空保持当前 Key 不变" autocomplete="new-password" spellcheck="false"></div>
+                <button class="btn" id="btn-test-ai" type="button">测试连接</button>
+                <div class="test-result" id="test-result"></div>
+              </div>
+              <div id="copilot-fields" class="hidden">
+                <div class="field"><label for="set-copilot-model">Copilot 模型</label>
+                  <select id="set-copilot-model"></select></div>
+                <div class="field"><label for="set-copilot-account">微软帐号（可选，用于登录提示）</label>
+                  <input type="text" id="set-copilot-account" placeholder="name@outlook.com" spellcheck="false"></div>
+                <p class="desc" style="margin-bottom:0">Copilot 登录态由自研直连引擎保存在本机 data/copilot/token.json；也可运行 <code>amika-ng copilot login</code>。</p>
+              </div>
+            </section>
+
+            <section class="card">
+              <h3>🐉 龙女侧载</h3>
+              <p class="desc">龙女默认隐藏，需要时从右侧滑出；关闭后停止 canvas 渲染与口型动画，不占主界面。</p>
+              <div class="field"><label for="set-dg-mode">侧载模式</label>
+                <select id="set-dg-mode">
+                  <option value="auto">按需自动侧载（推荐）</option>
+                  <option value="always">常驻侧栏</option>
+                  <option value="off">关闭侧载</option>
+                </select></div>
+              <label class="switch"><span>空闲后自动收起</span><input type="checkbox" id="set-dg-autohide" checked></label>
+              <label class="switch"><span>语音输入 / 朗读时自动侧载</span><input type="checkbox" id="set-dg-voice" checked></label>
+              <div class="field" style="margin-top:6px"><span class="lbl">形象大小</span>
+                <div class="range-row"><input type="range" id="set-dg-scale" min="0.85" max="1.35" step="0.05" value="1"><output id="dg-scale-out">100%</output></div>
+              </div>
+            </section>
+
+            <section class="card">
+              <h3>🔊 语音与同传</h3>
+              <p class="desc">控制助手自动朗读与口型同步（浏览器语音合成 + 自研数字人 viseme）。</p>
+              <label class="switch"><span>自动语音朗读（口型同步）</span><input type="checkbox" id="set-tts"></label>
+              <div class="field" style="margin-top:8px"><label for="set-tts-rate">语速（-10 ～ 10）</label>
+                <input type="number" id="set-tts-rate" min="-10" max="10" step="1" value="0"></div>
+              <div class="field"><label for="set-language">界面语言</label>
+                <select id="set-language">
+                  <option value="auto">跟随系统</option>
+                  <option value="zh-CN">简体中文</option>
+                  <option value="en-US">English</option>
+                  <option value="ru-RU">Русский</option>
+                </select></div>
+            </section>
+
+            <section class="card">
+              <h3>🧬 自研超模 Amika-Super</h3>
+              <p class="desc">NumPy 主核本地模型与自进化能力（不依赖第三方深度学习框架）。</p>
+              <label class="switch"><span>启用自研超模</span><input type="checkbox" id="set-sm" checked></label>
+              <div class="field" style="margin-top:8px"><label for="set-sm-mode">运行模式</label>
+                <select id="set-sm-mode">
+                  <option value="complement">互补（推荐）</option>
+                  <option value="own">纯自研</option>
+                  <option value="remote">远程兜底</option>
+                </select></div>
+              <label class="switch"><span>允许 Agent 调用 shell（高风险）</span><input type="checkbox" id="set-agent-shell"></label>
+            </section>
+
+            <section class="card wide">
+              <h3>ℹ️ 系统与关于</h3>
+              <div class="about-grid" id="about-info">
+                <div class="about-box"><b>版本</b><br>AmikaNG __VERSION__</div>
+                <div class="about-box"><b>平台</b><br><span id="about-platform">读取中…</span></div>
+                <div class="about-box"><b>配置文件</b><br><span id="about-config">—</span></div>
+                <div class="about-box"><b>界面</b><br>AmikaNG 龙女 AI 助手 · 自研桌面界面（本地 HTTP + 应用窗口）</div>
+              </div>
+              <div class="settings-actions" style="margin-top:14px">
+                <button class="btn primary" id="btn-settings-save" type="button">保存设置</button>
+                <button class="btn" id="btn-settings-reload" type="button">重新载入</button>
+                <span class="save-state" id="save-state"></span>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 龙女侧载侧栏（默认隐藏；首次打开才加载形象与动画） -->
+  <div id="sidecar-backdrop"></div>
+  <aside id="sidecar" aria-hidden="true">
+    <div class="dg-head">
+      <img src="/branding/logo_square.png" alt="东方青龙">
+      <div class="ht">
+        <div class="dg-title">东方青龙 · 龙女</div>
+        <div class="dg-sub" id="dg-state">按需侧载 · 关闭即停渲染</div>
+      </div>
+      <button class="icon" id="btn-dg-close" type="button" title="收起龙女">✕</button>
+    </div>
+    <div class="dg-scroll">
+      <div class="dg-stage" id="stage">
+        <img class="dg-portrait" id="dg-portrait" src="/branding/logo.png" alt="东方青龙 龙女立绘">
+        <div class="dg-vignette"></div>
+        <div class="dg-badge" id="dh-tag">龙女 · 东方青龙</div>
+        <div class="dg-emo" id="dh-emo">平静</div>
+        <div class="dg-lips" id="dg-lips" title="口型同步"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="dg-live">
+        <canvas id="dh-canvas"></canvas>
+        <div><b>实时数字人</b><span>表情 + 口型同步 · 关闭即停止渲染</span></div>
+      </div>
+      <div class="dg-tools">
+        <button id="btn-tts" type="button" title="语音朗读 / 口型同步">🔊 朗读</button>
+        <button id="btn-char" type="button" title="切换数字人角色">👤 角色</button>
+        <button id="btn-pat" type="button" title="摸摸头">✋ 摸摸头</button>
+      </div>
+      <div class="dg-note">龙女形象默认不占用聊天主界面：点击顶栏「龙女」、语音输入、语音回复或发送「/数字人」时从右侧滑出；空闲后自动收起。</div>
+    </div>
+  </aside>
+
+  <div id="toast"></div>
+</div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const chat = $('#chat'), chatInner = $('#chat-inner'), input = $('#input'), sendBtn = $('#send');
+const hero = $('#hero');
+let TOKEN = new URLSearchParams(location.search).get('token') || localStorage.getItem('amika_token') || '';
+if (TOKEN) localStorage.setItem('amika_token', TOKEN);
+function api(path, opts){
+  const u = new URL(path, location.origin);
+  if (TOKEN) u.searchParams.set('token', TOKEN);
+  return fetch(u, opts);
+}
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+let toastTimer = null;
+function toast(t, ms){
+  const el = $('#toast'); el.textContent = t; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms || 2200);
+}
+let DRAGON_CFG = {mode:'auto', auto_hide:true, open_on_voice:true, scale:1};
+let SETTINGS = null;
+let busy = false, agentMode = false;
+let ttsOn = localStorage.getItem('amika_tts') !== '0';
+
+/* =====================================================================
+   东方青龙 · 龙女侧载控制器（懒加载 + 关闭即停）
+   ===================================================================== */
+const DH = {
+  loaded:false, running:false, raf:0, chars:[], ci:0, emo:'neutral', intensity:.4, gaze:{x:0,y:0},
+  speaking:false, speakStart:0, speakDur:0, visemes:[], visIdx:0, blinkAt:0, patAt:0, patEmo:'',
+  dpr:1, w:0, h:0, hideTimer:null, lastAction:0, viTimer:null, endTimer:null, patTimer:null, _blinkUntil:0
+};
+const EMO_LABEL = {neutral:'平静', happy:'开心', sad:'难过', angry:'生气', surprised:'惊讶', shy:'害羞', thinking:'思考'};
+function charNow(){
+  if (DH.chars.length) return DH.chars[DH.ci] || DH.chars[0];
+  return {id:'longnv', name:'龙女', title:'东方青龙 · 真人感 AI 助手', hair:'#121e2c', hair_dark:'#0a121c', horn:'#70cac4',
+    horn_dark:'#2f8a86', skin:'#f7e0cd', eye:'#2e949c', dress:'#165474', dress_dark:'#0c2e48', accent:'#4fd1c5',
+    blush:'#ee9696', bg_top:'#10202c', bg_bottom:'#081018', voice_lang:'zh-CN', voice_pitch:1.06, voice_rate:1.0,
+    greeting:'你好呀～我是东方青龙·龙女，需要我的时候从右侧侧载出来就好。'};
+}
+function setEmotion(emo, label, intensity){
+  if (emo && EMO_LABEL[emo] !== undefined) DH.emo = emo;
+  if (intensity !== undefined) DH.intensity = Math.max(.2, Math.min(1, Number(intensity) || .45));
+  const el = $('#dh-emo'); if (el) el.textContent = label || EMO_LABEL[DH.emo] || DH.emo;
+}
+function ellipse(ctx, x, y, rx, ry, fill, stroke){
+  ctx.beginPath(); ctx.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), 0, 0, Math.PI * 2);
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke){ ctx.strokeStyle = stroke; ctx.stroke(); }
+}
+function mouthOpen(){
+  if (!DH.speaking) return 0;
+  const map = {a:1.0, o:.85, e:.6, i:.34, u:.45, m:.06, f:.22, c:.3, rest:.05};
+  const idx = DH.visemes.length ? DH.visIdx % DH.visemes.length : 0;
+  const base = DH.visemes.length ? (map[DH.visemes[idx]] ?? .25) : .55;
+  const sway = .5 + .5 * Math.sin(performance.now() / 85);
+  return Math.max(.04, base * (.65 + .35 * sway));
+}
+function dhResize(){
+  const c = $('#dh-canvas'); if (!c) return;
+  const r = c.getBoundingClientRect();
+  DH.dpr = Math.min(2, window.devicePixelRatio || 1);
+  DH.w = Math.max(1, r.width); DH.h = Math.max(1, r.height);
+  c.width = Math.round(DH.w * DH.dpr); c.height = Math.round(DH.h * DH.dpr);
+}
+function drawFrame(now){
+  if (!DH.running) return;
+  const c = $('#dh-canvas'); if (!c) return;
+  const ctx = c.getContext('2d');
+  const ch = charNow();
+  const w = DH.w || 86, h = DH.h || 64;
+  ctx.setTransform(DH.dpr, 0, 0, DH.dpr, 0, 0);
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, ch.bg_top || '#10202c'); g.addColorStop(1, ch.bg_bottom || '#081018');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  const cx = w / 2, cy = h * 0.56;
+  const S = Math.min(w / 150, h / 115) * 1.04;
+  const halo = ctx.createRadialGradient(cx, cy - 4 * S, 3 * S, cx, cy, 56 * S);
+  halo.addColorStop(0, (ch.accent || '#4fd1c5') + '55'); halo.addColorStop(1, 'transparent');
+  ctx.fillStyle = halo; ctx.fillRect(0, 0, w, h);
+  const bob = Math.sin(now / 900) * 2.2 * S;
+  ctx.save(); ctx.translate(cx, cy + bob); ctx.scale(S, S);
+  // 肩/服装
+  ctx.beginPath(); ctx.moveTo(-44, 34); ctx.quadraticCurveTo(-38, 18, -14, 15);
+  ctx.lineTo(14, 15); ctx.quadraticCurveTo(38, 18, 44, 34); ctx.closePath();
+  ctx.fillStyle = ch.dress; ctx.fill();
+  // 后发
+  ellipse(ctx, 0, -5, 27, 29, ch.hair_dark);
+  ctx.beginPath(); ctx.moveTo(-26, -4); ctx.quadraticCurveTo(-32, 20, -22, 34);
+  ctx.quadraticCurveTo(-18, 16, -19, -1); ctx.closePath(); ctx.fillStyle = ch.hair_dark; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(26, -4); ctx.quadraticCurveTo(32, 20, 22, 34);
+  ctx.quadraticCurveTo(18, 16, 19, -1); ctx.closePath(); ctx.fillStyle = ch.hair_dark; ctx.fill();
+  // 龙角
+  for (const sx of [-1, 1]){
+    ctx.beginPath(); ctx.moveTo(sx * 13, -21); ctx.quadraticCurveTo(sx * 20, -33, sx * 16, -39);
+    ctx.quadraticCurveTo(sx * 13, -31, sx * 8, -23); ctx.closePath(); ctx.fillStyle = ch.horn; ctx.fill();
+    ctx.strokeStyle = ch.horn_dark; ctx.lineWidth = 1; ctx.stroke();
+  }
+  // 脸
+  ellipse(ctx, 0, 0, 19, 20, ch.skin);
+  // 刘海
+  for (const sx of [-1, 1]){
+    ctx.beginPath(); ctx.moveTo(sx * 20, -3); ctx.quadraticCurveTo(sx * 18, -22, 0, -24);
+    ctx.quadraticCurveTo(sx * 7, -19, sx * 3, -12); ctx.quadraticCurveTo(sx * 10, -11, sx * 15, -3); ctx.closePath();
+    ctx.fillStyle = ch.hair; ctx.fill();
+  }
+  // 额印
+  ctx.fillStyle = ch.horn; ctx.strokeStyle = '#e6fffb'; ctx.lineWidth = .8;
+  ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(2, -14); ctx.lineTo(0, -11); ctx.lineTo(-2, -14); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // 眨眼
+  if (now >= DH.blinkAt){ DH.blinkAt = now + 2600 + Math.random() * 3200; DH._blinkUntil = now + 120; }
+  const blink = now < DH._blinkUntil;
+  const em = DH.emo, eyeY = 2, gazeX = DH.gaze.x * 1.4, gazeY = DH.gaze.y * 1.1;
+  for (const sx of [-1, 1]){
+    ctx.strokeStyle = ch.hair_dark; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+    ctx.beginPath(); let by = -7, tilt = 0;
+    if (em === 'angry') tilt = sx * 1.5; else if (em === 'sad') tilt = -sx * 1.2;
+    ctx.moveTo(sx * 5, by + tilt); ctx.quadraticCurveTo(sx * 9, by - 1.5, sx * 13, by + tilt * .4); ctx.stroke();
+    if (blink){
+      ctx.beginPath(); ctx.moveTo(sx * 5, eyeY); ctx.quadraticCurveTo(sx * 9, eyeY + 1.5, sx * 13, eyeY);
+      ctx.strokeStyle = '#4a3b4f'; ctx.lineWidth = 1.1; ctx.stroke();
+    } else {
+      const big = em === 'surprised' ? 1.2 : (em === 'shy' ? .9 : 1);
+      ellipse(ctx, sx * 9, eyeY, 3.8, 4.5 * big, '#ffffff');
+      ellipse(ctx, sx * 9 + gazeX, eyeY + gazeY, 2.6, 3.4 * big, ch.eye);
+      ellipse(ctx, sx * 9 + gazeX, eyeY + gazeY, 1.3, 1.7 * big, '#12202b');
+      ellipse(ctx, sx * 9 + gazeX - 1, eyeY + gazeY - 1.2 * big, .8, .9, '#ffffff');
+    }
+  }
+  // 腮红
+  const patLeft = Math.max(0, 1 - (now - DH.patAt) / 1800);
+  const blushA = Math.min(.9, (em === 'shy' ? .55 : (em === 'happy' ? .35 : .18)) + patLeft * .6);
+  ellipse(ctx, -14, 8, 3, 1.6, 'rgba(255,154,162,' + blushA + ')');
+  ellipse(ctx, 14, 8, 3, 1.6, 'rgba(255,154,162,' + blushA + ')');
+  // 嘴：说话口型 / 情绪
+  const open = mouthOpen();
+  ctx.strokeStyle = '#b4545f'; ctx.fillStyle = '#8f3342'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+  if (DH.speaking && open > .08){
+    ctx.beginPath(); ctx.ellipse(0, 10, 2.6 + open * 2.4, .8 + open * 3.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else if (em === 'happy'){
+    ctx.beginPath(); ctx.moveTo(-4, 9); ctx.quadraticCurveTo(0, 13, 4, 9); ctx.stroke();
+  } else if (em === 'sad'){
+    ctx.beginPath(); ctx.moveTo(-3, 11); ctx.quadraticCurveTo(0, 9, 3, 11); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(-3, 10); ctx.quadraticCurveTo(0, 12, 3, 10); ctx.stroke();
+  }
+  if (em === 'happy'){
+    for (let i = 0; i < 3; i++){
+      const px = -15 + i * 15 + Math.sin(now / 700 + i) * 2, py = -25 - ((now / 22 + i * 30) % 12);
+      ctx.fillStyle = (ch.accent || '#4fd1c5') + 'cc'; ctx.beginPath();
+      ctx.moveTo(px, py - 2); ctx.lineTo(px + 1.3, py); ctx.lineTo(px, py + 2); ctx.lineTo(px - 1.3, py); ctx.closePath(); ctx.fill();
+    }
+  }
+  if (patLeft > 0){
+    ctx.globalAlpha = patLeft; ctx.fillStyle = '#ff8fa3'; ctx.font = '8px sans-serif';
+    ctx.fillText('♥', 13 + (1 - patLeft) * 7, -26 - (1 - patLeft) * 12); ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+  DH.raf = requestAnimationFrame(drawFrame);
+}
+function startLip(visemes, durationMs){
+  DH.visemes = Array.isArray(visemes) ? visemes : [];
+  DH.speakDur = Math.max(600, Number(durationMs) || 2400);
+  DH.speakStart = performance.now();
+  if (DH.viTimer) clearInterval(DH.viTimer);
+  DH.viTimer = setInterval(() => { DH.visIdx++; }, 105);
+  DH.speaking = true;
+  $('#sidecar').classList.add('speaking');
+  if (DH.endTimer) clearTimeout(DH.endTimer);
+  DH.endTimer = setTimeout(() => { stopLip(); DragonGirl.scheduleHide(); }, DH.speakDur);
+}
+function stopLip(){
+  DH.speaking = false;
+  const sc = $('#sidecar'); if (sc) sc.classList.remove('speaking');
+  if (DH.endTimer){ clearTimeout(DH.endTimer); DH.endTimer = null; }
+}
+function refreshTtsBtn(){
+  const b = $('#btn-tts'); if (!b) return;
+  b.classList.toggle('on', ttsOn);
+  b.title = ttsOn ? '语音朗读：开（口型同步）' : '语音朗读：关';
+  b.textContent = ttsOn ? '🔊 朗读' : '🔇 静音';
+}
+function dhSpeak(text, visemes, durationMs, emotion, intensity){
+  if (emotion) setEmotion(emotion, null, intensity);
+  if (!text) return;
+  if (DRAGON_CFG.mode !== 'off' && DRAGON_CFG.open_on_voice) DragonGirl.open('speak');
+  if (!DH.loaded) return;
+  startLip(visemes || [], durationMs || 2200);
+  let estimated = Math.max(900, Number(durationMs) || Math.max(1500, String(text).length * 90));
+  if (!ttsOn || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text).slice(0, 1200));
+    const ch = charNow();
+    u.lang = ch.voice_lang || 'zh-CN'; u.pitch = Number(ch.voice_pitch) || 1.05; u.rate = Number(ch.voice_rate) || 1.02;
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    const match = voices.find(v => (v.lang || '').toLowerCase().startsWith((u.lang || 'zh').slice(0, 2).toLowerCase()));
+    if (match) u.voice = match;
+    u.onstart = () => { startLip(visemes || [], estimated); };
+    u.onboundary = () => { DH.visIdx += 2; };
+    u.onend = () => { stopLip(); DragonGirl.scheduleHide(); };
+    u.onerror = () => { stopLip(); DragonGirl.scheduleHide(); };
+    window.speechSynthesis.speak(u);
+  } catch (e) { /* 保持模拟口型 */ }
+}
+const DragonGirl = {
+  ensureLoaded(){
+    if (DH.loaded) return;
+    DH.loaded = true;
+    dhResize();
+    if (window.ResizeObserver) new ResizeObserver(() => { if ($('#sidecar').classList.contains('open')) dhResize(); }).observe($('#stage'));
+    (async () => {
+      try {
+        const r = await api('/api/avatar'); const j = await r.json();
+        DH.chars = j.characters || [];
+        DH.ci = Math.max(0, (DH.chars || []).findIndex(c => c.id === (j.current && j.current.id)));
+        if (DH.ci < 0) DH.ci = 0;
+        const ch = charNow();
+        const hn = $('#h-name'); if (hn) hn.textContent = 'Amika · ' + ch.name;
+        const tag = $('#dh-tag'); if (tag) tag.textContent = ch.name + ' · ' + (ch.title || '东方青龙');
+        const em = $('#dh-emo'); if (em) em.textContent = EMO_LABEL[DH.emo] || '平静';
+      } catch (e) { /* 使用内置默认角色 */ }
+    })();
+    DH.running = true;
+    DH.raf = requestAnimationFrame(drawFrame);
+    // 画布指针视线 + 摸头（仅侧栏打开时绑定一次）
+    const c = $('#dh-canvas');
+    if (c){
+      c.addEventListener('pointermove', ev => {
+        const r = c.getBoundingClientRect();
+        DH.gaze.x = Math.max(-1, Math.min(1, ((ev.clientX - (r.left + r.width / 2)) / (r.width / 2))));
+        DH.gaze.y = Math.max(-1, Math.min(1, ((ev.clientY - (r.top + r.height * .45)) / (r.height / 2))));
+      }, {passive: true});
+      c.addEventListener('pointerdown', () => DragonGirl.pat(), {passive: true});
+    }
+    const portrait = $('#dg-portrait');
+    if (portrait) portrait.addEventListener('click', () => DragonGirl.pat());
+  },
+  pat(){
+    if (!DH.loaded) return;
+    DH.patAt = performance.now(); setEmotion('shy', '害羞', .85);
+    toast('龙女：嘿嘿，摸头会害羞啦～', 1400);
+    if (DH.patTimer) clearTimeout(DH.patTimer);
+    DH.patTimer = setTimeout(() => setEmotion('neutral', null, .3), 1800);
+  },
+  open(reason, force){
+    if (DRAGON_CFG.mode === 'off' && !force){ toast('龙女侧载已关闭（可在设置 → 龙女侧载中开启）', 1800); return; }
+    this.ensureLoaded();
+    if (!DH.running){ DH.running = true; dhResize(); DH.raf = requestAnimationFrame(drawFrame); }
+    const sc = $('#sidecar'), bd = $('#sidecar-backdrop');
+    sc.classList.add('open'); bd.classList.add('open'); sc.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('sidecar-open');
+    const st = $('#dg-state'); if (st) st.textContent = ({manual:'手动侧载', speak:'语音回复 · 侧载中', voice:'语音输入 · 侧载中', thinking:'思考中 · 侧载中', command:'/数字人 · 侧载中'}[reason] || '按需侧载 · 关闭即停渲染');
+    if (reason && reason !== 'manual') toast('东方青龙·龙女已侧载', 1100);
+    if (DRAGON_CFG.mode === 'always' || !DRAGON_CFG.auto_hide) this.cancelHide(); else this.scheduleHide();
+  },
+  close(){
+    const sc = $('#sidecar'), bd = $('#sidecar-backdrop');
+    sc.classList.remove('open'); sc.classList.remove('speaking'); bd.classList.remove('open');
+    sc.setAttribute('aria-hidden', 'true'); document.body.classList.remove('sidecar-open');
+    stopLip(); this.cancelHide();
+    // 关闭即停止 canvas 渲染，下次打开重新启动
+    if (DH.running){ DH.running = false; if (DH.raf) cancelAnimationFrame(DH.raf); DH.raf = 0; }
+  },
+  toggle(){ if ($('#sidecar').classList.contains('open')) this.close(); else this.open('manual'); },
+  cancelHide(){ if (DH.hideTimer){ clearTimeout(DH.hideTimer); DH.hideTimer = null; } },
+  scheduleHide(){
+    if (DRAGON_CFG.mode !== 'auto' || !DRAGON_CFG.auto_hide) return;
+    this.cancelHide();
+    DH.hideTimer = setTimeout(() => { if (!DH.speaking) this.close(); }, 14000);
+  }
+};
+function bindDragonOnce(){
+  $('#btn-dg-close').addEventListener('click', () => DragonGirl.close());
+  $('#sidecar-backdrop').addEventListener('click', () => DragonGirl.close());
+  $('#btn-tts').addEventListener('click', () => {
+    ttsOn = !ttsOn; localStorage.setItem('amika_tts', ttsOn ? '1' : '0'); refreshTtsBtn();
+    if (!ttsOn && 'speechSynthesis' in window){ try { window.speechSynthesis.cancel(); stopLip(); } catch(e){} }
+    toast(ttsOn ? '语音朗读：开（说话时口型同步）' : '语音朗读：关');
+  });
+  $('#btn-char').addEventListener('click', () => {
+    if (!DH.chars.length){ toast('角色库尚未加载', 1200); return; }
+    DH.ci = (DH.ci + 1) % DH.chars.length;
+    const ch = charNow();
+    $('#dh-tag').textContent = ch.name + ' · ' + (ch.title || '东方青龙');
+    $('#dh-emo').textContent = EMO_LABEL[DH.emo] || '平静';
+    toast('已切换数字人：' + ch.name, 1400);
+  });
+  $('#btn-pat').addEventListener('click', () => DragonGirl.pat());
+}
+
+/* =====================================================================
+   自研聊天界面：会话历史 + 消息渲染 + 上传 + 语音
+   ===================================================================== */
+const LS_SESS = 'amika_desktop_sessions_v1', LS_CUR = 'amika_desktop_current_v1';
+let SESSIONS = [], CUR = null;
+function loadStored(){
+  try { const raw = JSON.parse(localStorage.getItem(LS_SESS) || '[]'); SESSIONS = Array.isArray(raw) ? raw.slice(0, 30) : []; } catch (e) { SESSIONS = []; }
+  const curId = localStorage.getItem(LS_CUR);
+  CUR = SESSIONS.find(s => s.id === curId) || SESSIONS[0] || null;
+  if (!CUR) newSession(true);
+  renderHistory();
+}
+function persist(){
+  try {
+    SESSIONS = SESSIONS.slice(0, 30);
+    localStorage.setItem(LS_SESS, JSON.stringify(SESSIONS));
+    if (CUR) localStorage.setItem(LS_CUR, CUR.id);
+  } catch (e) {}
+}
+function newSession(skipWelcome){
+  CUR = {id:'s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title:'新对话', ts:Date.now(), messages:[]};
+  SESSIONS.unshift(CUR); persist(); renderHistory();
+  clearChat(); hideHero(false);
+  if (!skipWelcome){
+    const ch = charNow();
+    add('bot', (ch.greeting || '你好呀～我是 Amika（艾米卡），有什么可以帮你？') + '\n\n聊天、写作、分析、任务自动化都可以；需要龙女时点顶栏「龙女」侧载出来。', {record:true, welcome:true});
+  }
+}
+function renderHistory(){
+  const box = $('#history-list'); if (!box) return;
+  box.innerHTML = '';
+  $('#hist-count').textContent = SESSIONS.length ? String(SESSIONS.length) : '';
+  for (const s of SESSIONS){
+    const el = document.createElement('button'); el.type = 'button';
+    el.className = 'hist-item' + (CUR && s.id === CUR.id ? ' active' : '');
+    el.innerHTML = '<span>💬</span><span class="ht">' + esc(s.title || '新对话') + '</span><span class="hx" title="删除">✕</span>';
+    el.addEventListener('click', ev => {
+      if (ev.target.classList.contains('hx')){
+        ev.stopPropagation();
+        SESSIONS = SESSIONS.filter(x => x.id !== s.id);
+        if (CUR && CUR.id === s.id){ CUR = null; }
+        persist(); if (!CUR){ if (SESSIONS.length){ CUR = SESSIONS[0]; openSession(CUR); } else newSession(false); } else renderHistory();
+        return;
+      }
+      openSession(s);
+    });
+    box.appendChild(el);
+  }
+}
+function openSession(s){
+  CUR = s; persist(); renderHistory();
+  clearChat();
+  for (const m of (s.messages || [])) add(m.role, m.text, {record:false});
+  hideHero((s.messages || []).length > 0);
+  scrollChat();
+}
+function clearChat(){
+  Array.from(chatInner.children).forEach(el => { if (el !== hero) el.remove(); });
+  hideHero(false);
+}
+function hideHero(hide){ if (hero) hero.style.display = hide ? 'none' : ''; }
+function scrollChat(){ try { chat.scrollTop = chat.scrollHeight; } catch (e) {} }
+
+function fmtText(text){
+  let s = esc(text);
+  // 代码块 ```
+  const parts = s.split(/```/);
+  let out = '';
+  for (let i = 0; i < parts.length; i++){
+    if (i % 2 === 1){
+      let code = parts[i].replace(/^[a-zA-Z0-9_+-]*\n/, '');
+      out += '<pre><code>' + code + '</code></pre>';
+    } else {
+      let p = parts[i];
+      p = p.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+      p = p.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+      p = p.replace(/(^|\n)(#{1,3})\s+([^\n]+)/g, '$1<span class="md-h">$3</span>');
+      p = p.replace(/(^|\n)[•\-]\s+([^\n]+)/g, '$1<span class="md-li">$2</span>');
+      p = p.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+      p = p.replace(/\n/g, '<br>');
+      out += p;
+    }
+  }
+  return out;
+}
+function add(role, text, opts){
+  opts = opts || {};
+  if (role !== 'sys' && !opts.welcome) hideHero(true);
+  const row = document.createElement('div');
+  row.className = 'msg-row ' + role;
+  if (role !== 'sys'){
+    const av = document.createElement('div'); av.className = 'avatar';
+    if (role === 'bot'){ av.innerHTML = '<img src="/branding/logo_square.png" alt="Amika">'; }
+    else av.textContent = '我';
+    row.appendChild(av);
+  }
+  const wrap = document.createElement('div'); wrap.className = 'bubble-wrap';
+  const bubble = document.createElement('div'); bubble.className = 'bubble';
+  if (opts.typing){
+    bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+  } else {
+    bubble.innerHTML = fmtText(text);
+    if (role === 'bot' && !opts.welcome){
+      const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'copy-btn'; cb.textContent = '复制';
+      cb.addEventListener('click', () => {
+        try { navigator.clipboard.writeText(String(text)).then(() => toast('已复制', 1000)); } catch (e) {}
+      });
+      bubble.appendChild(cb);
+    }
+  }
+  wrap.appendChild(bubble); row.appendChild(wrap);
+  chatInner.appendChild(row); scrollChat();
+  if (opts.record !== false && CUR && !opts.typing){
+    CUR.messages.push({role, text:String(text)});
+    if (role === 'user' && (CUR.title === '新对话' || !CUR.title)){
+      CUR.title = String(text).replace(/\s+/g, ' ').slice(0, 24);
+    }
+    CUR.ts = Date.now(); persist(); renderHistory();
+  }
+  return {row, bubble, wrap};
+}
+function setBubbleText(el, text, role){
+  el.innerHTML = fmtText(text);
+  if (role === 'bot'){
+    const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'copy-btn'; cb.textContent = '复制';
+    cb.addEventListener('click', () => { try { navigator.clipboard.writeText(String(text)).then(() => toast('已复制', 1000)); } catch (e) {} });
+    el.appendChild(cb);
+  }
+}
+async function send(text, opts){
+  text = String(text || '').trim();
+  if (!text || busy) return;
+  opts = opts || {};
+  busy = true; sendBtn.disabled = true;
+  add('user', text, {record:true});
+  input.value = ''; input.style.height = 'auto';
+  if (DRAGON_CFG.mode === 'auto' || DRAGON_CFG.mode === 'always') DragonGirl.open('thinking');
+  if (DH.loaded) setEmotion('thinking', '思考', .5);
+  const pending = add('bot', '思考中…', {typing:true, record:false});
+  try {
+    const r = await api('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text, mode: agentMode ? 'agent' : 'chat'})});
+    if (r.status === 401){
+      pending.row.remove(); $('#hint').style.display = 'block';
+      add('sys', '需要访问口令（在地址后加 ?token=...）', {record:false});
+      if (DH.loaded) setEmotion('neutral', null, .3);
+      return;
+    }
+    const j = await r.json();
+    const txt = (j && j.text) ? j.text : '（无回复）';
+    setBubbleText(pending.bubble, txt, 'bot');
+    // 写入会话历史
+    if (CUR){ CUR.messages.push({role:'bot', text:txt}); CUR.ts = Date.now(); persist(); }
+    if (j && j.digital_human && j.digital_human.character && DH.chars.length){
+      const idx = DH.chars.findIndex(c => c.id === j.digital_human.character);
+      if (idx >= 0 && idx !== DH.ci){
+        DH.ci = idx; const c = charNow();
+        const hn = $('#h-name'); if (hn) hn.textContent = 'Amika · ' + c.name;
+        const tag = $('#dh-tag'); if (tag) tag.textContent = c.name + ' · ' + (c.title || '东方青龙');
+      }
+    }
+    if (j && j.emotion) setEmotion(j.emotion, j.emotion_label, j.intensity);
+    const shouldSpeak = (j && j.speech_text) || (/\/数字人|龙女/.test(text));
+    if (shouldSpeak && (opts.speak !== false)){
+      dhSpeak(j.speech_text || txt, j.visemes || [], j.duration_ms || 0, j.emotion || 'neutral', j.intensity);
+    }
+    if (/\/数字人|龙女/.test(text)) DragonGirl.open('command');
+  } catch (e) {
+    setBubbleText(pending.bubble, '网络错误：' + e, 'bot');
+  } finally {
+    busy = false; sendBtn.disabled = false; scrollChat();
+    if (DRAGON_CFG.mode === 'auto') DragonGirl.scheduleHide();
+  }
+}
+
+/* 上传 */
+function uploadFiles(files){
+  const arr = Array.from(files || []);
+  if (!arr.length) return;
+  for (const f of arr){
+    add('sys', '正在上传：' + f.name + '（' + (f.size / 1024).toFixed(1) + ' KB）', {record:false});
+    const fd = new FormData(); fd.append('file', f, f.name);
+    api('/api/upload', {method:'POST', body: fd}).then(async r => {
+      if (r.status === 401){ $('#hint').style.display = 'block'; add('sys', '需要访问口令才能上传', {record:false}); return; }
+      const j = await r.json();
+      if (j.ok){
+        const desc = (j.title || j.name || f.name) + ' · ' + (j.kind || 'file')
+          + (j.chars ? ' · 提取 ' + j.chars + ' 字' : '') + (j.width ? ' · ' + j.width + '×' + j.height : '');
+        add('sys', '已存入附件库：' + desc + (j.warning ? '\n' + j.warning : ''), {record:false});
+        send('/上传 ' + (j.title || j.name || f.name));
+      } else {
+        add('sys', '上传失败：' + (j.error || j.warning || '未知错误'), {record:false});
+      }
+    }).catch(e => add('sys', '上传出错：' + e, {record:false}));
+  }
+}
+function bindComposer(){
+  $('#composer').addEventListener('submit', e => { e.preventDefault(); send(input.value); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(input.value); }
+  });
+  input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(150, input.scrollHeight) + 'px'; });
+  $('#btn-attach').addEventListener('click', () => $('#attach').click());
+  $('#attach').addEventListener('change', e => { uploadFiles(e.target.files); e.target.value = ''; });
+  $('#btn-mode').addEventListener('click', () => {
+    agentMode = !agentMode;
+    const b = $('#btn-mode'); b.classList.toggle('agent', agentMode);
+    b.textContent = agentMode ? '🛠 任务' : '💬 对话';
+    toast(agentMode ? '任务模式：将调用工具 Agent 完成任务' : '对话模式：普通对话与指令', 1500);
+  });
+  document.querySelectorAll('.sg-card').forEach(b => b.addEventListener('click', () => send(b.dataset.prompt)));
+  document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+    const t = b.dataset.t;
+    if (t === '/upload'){ $('#attach').click(); return; }
+    if (t === '/数字人'){ DragonGirl.open('command'); send(t); return; }
+    send(t);
+  }));
+  // 拖拽上传
+  const app = $('#app');
+  ['dragenter', 'dragover'].forEach(ev => app.addEventListener(ev, e => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')){ e.preventDefault(); document.body.classList.add('drop-active'); }
+  }));
+  ['dragleave', 'drop'].forEach(ev => app.addEventListener(ev, e => {
+    if (ev === 'drop'){ e.preventDefault(); document.body.classList.remove('drop-active'); uploadFiles(e.dataTransfer ? e.dataTransfer.files : []); }
+    else if (e.target === app || !app.contains(e.relatedTarget)) document.body.classList.remove('drop-active');
+  }));
+  // 语音输入
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, recOn = false;
+  $('#btn-mic').addEventListener('click', () => {
+    if (!SR){ toast('当前浏览器不支持语音输入，可用键盘听写或手动输入', 2400); return; }
+    if (recOn && rec){ try { rec.stop(); } catch (e) {} return; }
+    try {
+      rec = new SR(); rec.lang = (charNow().voice_lang || 'zh-CN'); rec.interimResults = false; rec.maxAlternatives = 1;
+      rec.onstart = () => {
+        recOn = true; $('#btn-mic').classList.add('rec'); toast('正在听你说话…', 1200);
+        if (DRAGON_CFG.mode !== 'off' && DRAGON_CFG.open_on_voice){ DragonGirl.open('voice'); if (DH.loaded) setEmotion('thinking', '聆听', .5); }
+      };
+      rec.onresult = ev => {
+        const t = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+        if (t) send(t);
+      };
+      rec.onerror = ev => toast('语音识别失败：' + (ev.error || '未知'), 1800);
+      rec.onend = () => { recOn = false; $('#btn-mic').classList.remove('rec'); };
+      rec.start();
+    } catch (e) { toast('语音输入不可用：' + e, 1800); }
+  });
+}
+
+/* =====================================================================
+   智能家居
+   ===================================================================== */
+let homeDevices = [];
+const KIND_NAME = {light:'灯', switch:'开关/插座', fan:'风扇', climate:'空调', cover:'窗帘', lock:'门锁', media:'影音', camera:'摄像头', hub:'中枢', bridge:'桥接器', router:'路由器', printer:'打印机', sensor:'传感器', vacuum:'扫地机', homekit:'HomeKit', xiaomi:'小米', device:'设备'};
+function stateBadge(d){
+  const st = d.state || {};
+  if (st.on === true) return '<span class="badge on">开</span>';
+  if (st.on === false) return '<span class="badge">关</span>';
+  if (st.state !== undefined && st.state !== null && st.state !== '') return '<span class="badge">' + esc(st.state) + '</span>';
+  if (st.brightness_pct !== undefined) return '<span class="badge">' + esc(st.brightness_pct) + '%</span>';
+  return '';
+}
+function renderHome(){
+  const box = $('#home-list');
+  if (!homeDevices.length){
+    box.innerHTML = '<div class="empty">还没有发现设备。<br>点上方「局域网发现」（ARP + SSDP + mDNS + 已配置的 HA/Hue），<br>或「深扫子网」扫描私有网段的 80/443/8080/8123/5000/55443 端口。<br>也可以在 config.json → smarthome.ha_url / ha_token 接入 Home Assistant。</div>';
+    return;
+  }
+  box.innerHTML = '<div class="dev-grid"></div>';
+  const grid = box.firstElementChild;
+  for (const d of homeDevices){
+    const el = document.createElement('div'); el.className = 'dev-card';
+    const ctrl = d.controllable;
+    const ip = d.ip ? (' · ' + d.ip) : '';
+    const src = d.source || '';
+    const badge = stateBadge(d);
+    let ops = '';
+    if (ctrl){
+      ops = '<button data-a="turn_on">开</button><button data-a="turn_off">关</button><button data-a="toggle">切换</button>';
+      if ((d.kind === 'light') || (d.capabilities || []).includes('light')) ops += '<button data-a="brightness">亮度 80%</button>';
+      if (d.kind === 'cover') ops += '<button data-a="open">打开</button><button data-a="close">关闭</button>';
+    } else {
+      ops = '<span style="font-size:11.5px;color:var(--muted)">只读 / 需通过 Home Assistant 接入后控制</span>';
+    }
+    el.innerHTML = '<div class="top"><div class="nm">' + (KIND_NAME[d.kind] ? '[' + KIND_NAME[d.kind] + '] ' : '') + esc(d.name || d.id) + '</div>' + badge + '</div>'
+      + '<div class="meta">' + esc(src) + esc(ip) + (d.model ? ' · ' + esc(d.model) : '') + (d.entity_id ? ' · ' + esc(d.entity_id) : '') + '<br>id: ' + esc(d.id) + '</div>'
+      + '<div class="ops">' + ops + '</div>';
+    el.querySelectorAll('.ops button').forEach(b => b.addEventListener('click', () => homeControl(d, b.dataset.a)));
+    grid.appendChild(el);
+  }
+}
+async function loadHome(){
+  try {
+    const r = await api('/api/smarthome/devices');
+    if (r.status === 401){ toast('需要访问口令', 1800); return; }
+    const j = await r.json();
+    homeDevices = j.devices || [];
+    renderHome();
+  } catch (e) { $('#home-list').innerHTML = '<div class="empty">读取失败：' + esc(e) + '</div>'; }
+}
+async function homeDiscover(deep){
+  toast(deep ? '正在深扫私有子网（较慢，请稍候）…' : '正在局域网发现（ARP/SSDP/mDNS/HA/Hue）…', 2600);
+  $('#hp-scan').disabled = true; $('#hp-deep').disabled = true;
+  try {
+    const r = await api('/api/smarthome/discover', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({scan: !!deep, timeout: 1.5})});
+    if (r.status === 401){ toast('需要访问口令', 1800); return; }
+    const j = await r.json();
+    homeDevices = j.devices || []; renderHome();
+    toast('发现完成：共 ' + (j.count || homeDevices.length) + ' 个设备' + (j.errors && j.errors.length ? '（提示：' + j.errors.length + ' 条）' : ''), 2600);
+  } catch (e) { toast('发现失败：' + e, 2600); }
+  finally { $('#hp-scan').disabled = false; $('#hp-deep').disabled = false; }
+}
+async function homeControl(d, action){
+  const body = {id: d.id, action};
+  if (action === 'brightness'){ body.action = 'turn_on'; body.brightness_pct = 80; }
+  toast('正在控制：' + (d.name || d.id) + ' → ' + action, 1600);
+  try {
+    const r = await api('/api/smarthome/control', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    if (r.status === 401){ toast('需要访问口令', 1800); return; }
+    const j = await r.json();
+    if (j.ok) toast('已执行：' + (d.name || d.id) + ' → ' + action, 1900);
+    else toast('控制失败：' + (j.error || '未知错误'), 3200);
+    setTimeout(loadHome, 600);
+  } catch (e) { toast('控制请求失败：' + e, 2400); }
+}
+async function homeHaSync(){
+  toast('正在从 Home Assistant 同步实体…', 2200);
+  try {
+    const r = await api('/api/smarthome/ha', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'sync'})});
+    const j = await r.json();
+    if (j.ok){ homeDevices = j.devices || []; renderHome(); toast('HA 同步完成：' + (j.new_count || 0) + ' 个实体', 2200); }
+    else toast('HA 同步失败：' + (j.error || '未配置 ha_url / ha_token'), 3200);
+  } catch (e) { toast('HA 同步失败：' + e, 2400); }
+}
+
+/* =====================================================================
+   视图切换 + 设置页（设置已并入主界面）
+   ===================================================================== */
+function switchView(name){
+  if (!['chat', 'home', 'settings'].includes(name)) name = 'chat';
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === (name === 'chat' ? 'view-chat' : name === 'home' ? 'home-panel' : 'view-settings')));
+  $('#top-title').textContent = name === 'chat' ? '对话' : name === 'home' ? '智能家居' : '设置';
+  document.body.classList.remove('sidebar-open');
+  if (location.hash !== '#' + name) history.replaceState(null, '', location.pathname + location.search + '#' + name);
+  if (name === 'home') loadHome();
+  if (name === 'settings') loadSettings();
+}
+function modeLabel(mode){
+  return mode === 'api' ? 'OpenAI 兼容' : mode === 'copilot' ? 'Microsoft Copilot' : '自研超模';
+}
+function syncModeBadge(){
+  if (!SETTINGS) return;
+  const b = $('#mode-badge'); if (b) b.textContent = modeLabel(SETTINGS.mode || 'local');
+}
+function setSettingsModeUI(mode){
+  $('#set-mode').value = mode;
+  document.querySelectorAll('#mode-seg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  $('#api-fields').classList.toggle('hidden', mode !== 'api');
+  $('#copilot-fields').classList.toggle('hidden', mode !== 'copilot');
+}
+function applyDragonCfg(){
+  const sc = $('#sidecar');
+  if (sc) sc.style.setProperty('--dg-scale', String(DRAGON_CFG.scale || 1));
+  if (DRAGON_CFG.mode === 'always'){
+    DragonGirl.open('manual', true);
+  } else if (DRAGON_CFG.mode === 'off'){
+    DragonGirl.close();
+  }
+}
+async function loadSettings(){
+  const st = $('#save-state'); if (st){ st.textContent = ''; st.className = 'save-state'; }
+  try {
+    const r = await api('/api/settings'); const j = await r.json();
+    if (!j.ok){ toast('读取设置失败：' + (j.error || r.status), 2200); return; }
+    SETTINGS = j;
+    $('#set-mode').value = j.mode || 'local';
+    setSettingsModeUI(j.mode || 'local');
+    $('#set-base-url').value = j.base_url || '';
+    $('#set-api-model').value = j.api_model || '';
+    $('#set-timeout').value = j.timeout_s || 120;
+    $('#set-api-key').value = '';
+    $('#api-key-hint').textContent = j.api_key_set ? '（已保存，留空不修改）' : '（未设置）';
+    const cm = $('#set-copilot-model'); cm.innerHTML = '';
+    for (const m of (j.copilot_models || [])){
+      const o = document.createElement('option'); o.value = m.id; o.textContent = (m.label || m.id) + '（' + (m.vendor || 'Microsoft') + '）' + (m.desc ? ' · ' + m.desc : '');
+      cm.appendChild(o);
+    }
+    cm.value = j.copilot_model || 'auto';
+    $('#set-copilot-account').value = j.copilot_account || '';
+    $('#set-tts').checked = !!j.tts_enabled;
+    $('#set-tts-rate').value = Number(j.tts_rate || 0);
+    $('#set-language').value = j.language || 'auto';
+    $('#set-sm').checked = j.selfmodel_enabled !== false;
+    $('#set-sm-mode').value = j.selfmodel_mode || 'complement';
+    $('#set-agent-shell').checked = !!j.agent_shell;
+    DRAGON_CFG = Object.assign({mode:'auto', auto_hide:true, open_on_voice:true, scale:1}, j.dragon_girl || {});
+    $('#set-dg-mode').value = DRAGON_CFG.mode || 'auto';
+    $('#set-dg-autohide').checked = DRAGON_CFG.auto_hide !== false;
+    $('#set-dg-voice').checked = DRAGON_CFG.open_on_voice !== false;
+    $('#set-dg-scale').value = DRAGON_CFG.scale || 1;
+    $('#dg-scale-out').textContent = Math.round((DRAGON_CFG.scale || 1) * 100) + '%';
+    $('#about-platform').textContent = (j.platform ? (j.platform.os_label || j.platform.os || '') + ' · ' + (j.platform.arch || '') : '—');
+    $('#about-config').textContent = j.config_path || '（内存配置，未指定 config.json）';
+    syncModeBadge(); applyDragonCfg();
+  } catch (e) { toast('读取设置失败：' + e, 2400); }
+}
+async function saveSettings(){
+  const btn = $('#btn-settings-save'), st = $('#save-state');
+  const mode = $('#set-mode').value || 'local';
+  const payload = {
+    mode, base_url: $('#set-base-url').value.trim(), api_model: $('#set-api-model').value.trim(),
+    timeout_s: Number($('#set-timeout').value || 120), copilot_model: $('#set-copilot-model').value,
+    copilot_account: $('#set-copilot-account').value.trim(),
+    tts_enabled: $('#set-tts').checked, tts_rate: Number($('#set-tts-rate').value || 0),
+    language: $('#set-language').value, selfmodel_enabled: $('#set-sm').checked,
+    selfmodel_mode: $('#set-sm-mode').value, agent_shell: $('#set-agent-shell').checked,
+    dragon_girl: {
+      mode: $('#set-dg-mode').value, auto_hide: $('#set-dg-autohide').checked,
+      open_on_voice: $('#set-dg-voice').checked, scale: Number($('#set-dg-scale').value || 1)
+    }
+  };
+  const key = $('#set-api-key').value.trim();
+  if (key) payload.api_key = key;
+  btn.disabled = true; st.textContent = '正在保存…'; st.className = 'save-state';
+  try {
+    const r = await api('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const j = await r.json();
+    if (!j.ok){ st.textContent = '保存失败：' + (j.error || r.status); st.className = 'save-state err'; return; }
+    SETTINGS = j; DRAGON_CFG = Object.assign(DRAGON_CFG, j.dragon_girl || {});
+    ttsOn = !!j.tts_enabled; localStorage.setItem('amika_tts', ttsOn ? '1' : '0'); refreshTtsBtn();
+    $('#set-api-key').value = ''; $('#api-key-hint').textContent = j.api_key_set ? '（已保存，留空不修改）' : '（未设置）';
+    syncModeBadge(); applyDragonCfg();
+    st.textContent = (j.persisted ? '已保存到配置文件' : '已应用到当前会话（未找到 config.json，仅内存生效）');
+    st.className = 'save-state ok'; toast('设置已保存', 1600);
+  } catch (e) { st.textContent = '保存失败：' + e; st.className = 'save-state err'; }
+  finally { btn.disabled = false; }
+}
+async function testAIConnection(){
+  const out = $('#test-result'), btn = $('#btn-test-ai');
+  out.textContent = '正在测试…'; out.className = 'test-result';
+  btn.disabled = true;
+  try {
+    const r = await api('/api/settings/test', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+      base_url: $('#set-base-url').value.trim(), api_model: $('#set-api-model').value.trim(), api_key: $('#set-api-key').value.trim()
+    })});
+    const j = await r.json();
+    out.textContent = j.message || (j.ok ? '连接成功' : (j.error || '连接失败'));
+    out.className = 'test-result ' + (j.ok ? 'ok' : 'err');
+  } catch (e) { out.textContent = '测试请求失败：' + e; out.className = 'test-result err'; }
+  finally { btn.disabled = false; }
+}
+function bindSettings(){
+  document.querySelectorAll('#mode-seg button').forEach(b => b.addEventListener('click', () => setSettingsModeUI(b.dataset.mode)));
+  $('#btn-settings-save').addEventListener('click', saveSettings);
+  $('#btn-settings-reload').addEventListener('click', loadSettings);
+  $('#btn-test-ai').addEventListener('click', testAIConnection);
+  $('#set-dg-scale').addEventListener('input', e => {
+    const v = Number(e.target.value || 1);
+    $('#dg-scale-out').textContent = Math.round(v * 100) + '%';
+    const sc = $('#sidecar'); if (sc) sc.style.setProperty('--dg-scale', String(v));
+  });
+  $('#set-dg-mode').addEventListener('change', e => {
+    if (e.target.value === 'always') DragonGirl.open('manual', true);
+    else if (e.target.value === 'off') DragonGirl.close();
+  });
+}
+
+/* =====================================================================
+   启动 & 绑定
+   ===================================================================== */
+function bindShell(){
+  document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+  $('#btn-new-chat').addEventListener('click', () => { newSession(false); switchView('chat'); });
+  $('#btn-open-settings').addEventListener('click', () => switchView('settings'));
+  $('#btn-open-sidecar').addEventListener('click', () => DragonGirl.toggle());
+  $('#btn-dragon-side').addEventListener('click', () => DragonGirl.toggle());
+  $('#btn-menu').addEventListener('click', () => document.body.classList.toggle('sidebar-open'));
+  $('#home-panel').addEventListener('click', e => { if (e.target === $('#home-panel')) document.body.classList.remove('sidebar-open'); });
+  $('#hp-reload').addEventListener('click', loadHome);
+  $('#hp-scan').addEventListener('click', () => homeDiscover(false));
+  $('#hp-deep').addEventListener('click', () => homeDiscover(true));
+  $('#hp-ha').addEventListener('click', homeHaSync);
+  $('#hp-close').addEventListener('click', () => switchView('chat'));
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape'){
+      if ($('#sidecar').classList.contains('open')) DragonGirl.close();
+      else document.body.classList.remove('sidebar-open');
+    }
+  });
+}
+(async () => {
+  bindShell(); bindDragonOnce(); bindComposer(); bindSettings();
+  refreshTtsBtn(); loadStored();
+  if (CUR && (CUR.messages || []).length) openSession(CUR);
+  const initView = new URLSearchParams(location.search).get('view') || (location.hash || '').replace('#', '');
+  if (initView && initView !== 'chat') switchView(initView);
+  try {
+    const r = await api('/api/status'); const j = await r.json();
+    $('#status').textContent = (j.platform ? j.platform.os_label + ' · ' + j.platform.arch : 'AmikaNG') + ' · v' + j.version;
+    $('#about-platform').textContent = j.platform ? (j.platform.os_label || '') + ' · ' + (j.platform.arch || '') : '—';
+  } catch (e) { $('#status').textContent = 'AmikaNG v__VERSION__'; }
+  try {
+    const r = await api('/api/settings'); const j = await r.json();
+    if (j.ok){ SETTINGS = j; syncModeBadge(); DRAGON_CFG = Object.assign(DRAGON_CFG, j.dragon_girl || {}); ttsOn = !!j.tts_enabled; refreshTtsBtn(); applyDragonCfg(); }
+  } catch (e) {}
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) add('sys', '已作为主屏幕 App 运行', {record:false});
+  else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) add('sys', '提示：点击 Safari 底部「分享」→「添加到主屏幕」，即可像 App 一样全屏使用。', {record:false});
+  if (!CUR || !(CUR.messages || []).length){
+    const ch = charNow();
+    add('bot', (ch.greeting || '你好呀～我是 Amika（艾米卡），有什么可以帮你？') + '\n\n支持对话、写作、任务 Agent、文件上传、智能家居；龙女形象默认隐藏，点顶栏「龙女」即可从右侧侧载出来。', {record:false, welcome:true});
+  }
+})();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script>
+</body>
+</html>

@@ -37,7 +37,7 @@ def _classify(parts: tuple[str, ...]) -> tuple[str, str]:
         "entry_cli": {"__init__", "__main__", "cli", "cli_deploy", "selfmodel_toolbox_cli", "frontier_api"},
         "orchestration": {"agent", "superbody", "supermode", "router", "planner",
                           "selfchat", "gateway", "selfiterate", "deepthink", "selfcode", "coding_skills"},
-        "ui_companion": {"webui", "tray", "settings_ui", "pet_app", "pet_assistant", "pet_chat",
+        "ui_companion": {"webui", "desktop_ui", "tray", "settings_ui", "pet_app", "pet_assistant", "pet_chat",
                          "live2d", "live2d_3d", "live2d_gl", "crossui", "presence_cast",
                          "digitalhuman", "design_studio", "cad_viewer", "inkos_story"},
         "media_voice_vision": {"image_gen", "selfmedia", "attachments", "voice_studio", "voicebank",

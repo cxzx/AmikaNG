@@ -524,7 +524,15 @@ class PetApp:
 
     # ------------------------------------------------------------------ 设置 / 显示切换
     def open_settings(self) -> None:
-        """同进程线程内打开 Tk 设置中心（不拉起子进程）。"""
+        """打开设置：0.43.0 起优先打开 AmikaNG 龙女 AI 助手的设置页；不可用时回退 Tk 设置中心。"""
+        try:
+            from . import desktop_ui
+            desk = desktop_ui.open_desktop_nonblocking(
+                self.config, self.config_path, page="settings")
+            if desk is not None:
+                return
+        except Exception:
+            pass
         if not self._settings_lock.acquire(blocking=False):
             return
 
