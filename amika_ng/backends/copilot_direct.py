@@ -53,6 +53,12 @@ DEVICECODE_URL = f"{AUTHORITY}/devicecode"
 TOKEN_URL = f"{AUTHORITY}/token"
 # 微软公共客户端（设备码流程可用；scopes 指向 Copilot 的 substrate 资源）
 CLIENT_ID = "d3590ed6-52b3-4102-aeff-aad2292ab01c"
+# copilot.com 网页真正使用的 broker 客户端（SPA + PKCE）：用它换到的令牌才能连上
+# substrate.office.com 的 Copilot 聊天通道；设备码客户端换来的令牌会被通道 403。
+BROKER_CLIENT_ID = "4765445b-32c6-49b0-83e6-1d93765276ca"
+BROKER_REDIRECT_URI = "https://copilot.com/spalanding"
+BROKER_AUTHORITY = "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad"
+TOKEN_ORIGIN = "https://copilot.com"
 CHAT_SCOPE = "https://substrate.office.com/sydney/v2/.default openid profile offline_access"
 TOKEN_REFRESH_MARGIN = 300.0
 
@@ -120,6 +126,56 @@ ALLOWED_MESSAGE_TYPES = [
 _UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
        "Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0")
 
+# --------------------------------------------------- 付费消费者通道（M365 Premium 权益）
+# 实测（copilot.cloud.microsoft 抓包）：付费消费者走的是
+#   scenario=OfficeWebPremiumConsumerCopilot & licenseType=Premium
+# 而不是 earlier 猜测的 OfficeWebPaidCopilot（那个值服务端直接 403）。
+SCENARIO_PREMIUM_CONSUMER = "OfficeWebPremiumConsumerCopilot"
+LICENSE_PREMIUM_CONSUMER = "Premium"
+
+PREMIUM_OPTIONS_SETS = [
+    "search_result_progress_messages_with_search_queries", "update_textdoc_response_after_streaming",
+    "deepleo_networking_timeout_10minutes_canmore", "enable_search_result_progress_messages",
+    "cwc_flux_image", "cwc_code_interpreter", "cwc_code_interpreter_amsfix", "enable_msa_user", "cwcgptv",
+    "flux_v3_gptv_enable_upload_multi_image_in_turn_wo_ch", "gptvnorm2048", "pdnascan",
+    "cwc_code_interpreter_citation_fix", "code_interpreter_interactive_charts",
+    "cwc_code_interpreter_interactive_charts_inline_image", "code_interpreter_matplotlib_patching",
+    "cwc_fileupload_odb", "update_memory_plugin", "add_custom_instructions", "cwc_flux_v3",
+    "flux_v3_progress_messages", "enable_batch_token_processing", "enable_gg_gpt",
+    "enable_inferred_memory_read", "flux_v3_references", "flux_v3_references_entities",
+    "flux_v3_references_ci", "add_filestore_filetype", "cwc_code_interpreter_citation_sourceannotations",
+    "cdxcwc_code_interpreter_hallucinated_url_filter", "flux_v3_image_gen_enable_non_watermarked_storage",
+    "flux_v3_image_gen_enable_story", "rich_responses",
+    "enable_strongly_typed_bing_grounding_conversion", "web_search_citations_answer_cards",
+    "writingblocks_email_provider", "pages_citations", "pages_citations_multiturn",
+]
+PREMIUM_ALLOWED_MESSAGE_TYPES = [
+    "Chat", "BillingInfo", "Suggestion", "InternalSearchQuery", "Disengaged", "InternalLoaderMessage",
+    "Progress", "GeneratedCode", "RenderCardRequest", "AdsQuery", "SemanticSerp", "GenerateContentQuery",
+    "GenerateGraphicArt", "SearchQuery", "ConfirmationCard", "AuthError", "DeveloperLogs", "TriggerPlugin",
+    "HintInvocation", "MemoryUpdate", "EndOfRequest", "TriggerConfirmation", "ResumeInvokeAction",
+    "ResumeUserInputRequest", "TriggerUserInputRequest", "EscapeHatch", "TriggerPluginAuth",
+    "ResumePluginAuth", "SideBySide", "ReferencesListComplete", "CompleteExtension", "TriggerExtension",
+    "SwitchRespondingEndpoint", "PromotedCapabilities", "NetworkInfo", "AdBlock",
+]
+PREMIUM_GPTS = [{
+    "id": "cwc-as-gpt-scenario",
+    "source": "BuiltInAgents",
+    "clientOverrides": {
+        "capabilities": [{"name": "WebSearch"}, {"name": "WorkSearch"}],
+        "deepResearchModels@odata.type": "Collection(String)",
+    },
+}]
+AD_PREFERENCES = {
+    "requestAds": True,
+    "adCount": 2,
+    "supportedAdTypes": ["text", "product"],
+    "supportedBehaviors": ["expanded", "noAdVoice"],
+    "supportedAdExtensions": ["logo", "productRating", "badge", "callout", "freeShipping",
+                              "localInventory", "strikethroughPrice", "priceHighlight", "officialSite",
+                              "image", "siteLink", "promotion"],
+}
+
 STATE_LABELS = {
     "ready": "已登录，可直连对话（无浏览器 / 无窗口）",
     "need_login": "未登录：请在设置中心『AI 接口』的 Microsoft Copilot 区域填微软帐号并点『登录此微软帐号』",
@@ -142,10 +198,12 @@ STATE_LABELS = {
 AUTO_MODEL = "auto"
 SCENARIO_FREE = "OfficeWebFreeConsumerCopilot"
 LICENSE_FREE = "Free"
-SCENARIO_INCLUDED = "OfficeWebIncludedCopilot"
-LICENSE_INCLUDED = "Starter"
-SCENARIO_PAID = "OfficeWebPaidCopilot"
-LICENSE_PAID = "Premium"
+# 实测：带 Copilot 权益的消费者订阅（Microsoft 365 Premium）统一走 Premium 消费者场景，
+# Claude / GPT 各档都在同一场景下按 tone 选择，不再区分 Paid / Included 两个旧场景。
+SCENARIO_INCLUDED = SCENARIO_PREMIUM_CONSUMER
+LICENSE_INCLUDED = LICENSE_PREMIUM_CONSUMER
+SCENARIO_PAID = SCENARIO_PREMIUM_CONSUMER
+LICENSE_PAID = LICENSE_PREMIUM_CONSUMER
 
 COPILOT_MODELS: list[dict] = [
     {
@@ -158,7 +216,7 @@ COPILOT_MODELS: list[dict] = [
         "id": "claude-sonnet-5.5", "label": "Claude Sonnet 5.5", "display": "Claude Sonnet 5.5",
         "vendor": "Anthropic", "group": "Claude",
         "desc": "Anthropic Claude Sonnet 5.5 · 通用对话 / 写作 / 分析（需 Copilot 付费权益）",
-        "tone": "Claude_Sonnet", "scenario": SCENARIO_PAID, "license_type": LICENSE_PAID, "credits": False,
+        "tone": "Claude_Sonnet_Reasoning", "scenario": SCENARIO_PAID, "license_type": LICENSE_PAID, "credits": False,
         "aliases": ["claude", "claude-sonnet", "claude-sonnet-5.5", "claude-sonnet-5-5", "claude-sonnet-55",
                     "sonnet", "sonnet-5.5", "sonnet-5-5", "sonnet5.5", "sonnet 5.5"],
     },
@@ -358,8 +416,17 @@ def _http_post_form(url: str, data: dict, *, timeout: float = 30.0,
         "Content-Type": "application/x-www-form-urlencoded",
         "Accept": "application/json",
         "User-Agent": _UA,
-        "Origin": "https://copilot.com",
     }
+    # Origin 头必须按客户端类型区分：
+    #  * 设备码用的公用客户端（非 SPA）一旦收到 Origin，微软会判定为“跨域换令牌”，返回
+    #    AADSTS90023: Cross-origin token redemption is permitted only for the
+    #    'Single-Page Application' client-type；
+    #  * copilot.com 网页实际使用的 broker 客户端（SPA）反过来强制要求 Origin，
+    #    否则报 invalid_request: Proof Key for Code Exchange is required ...。
+    if str(data.get("client_id") or "") == BROKER_CLIENT_ID:
+        hdrs["Origin"] = TOKEN_ORIGIN
+    elif "/oauth2/v2.0/token" not in url:
+        hdrs["Origin"] = "https://copilot.com"
     if headers:
         hdrs.update(headers)
     last_err: dict = {}
@@ -707,11 +774,14 @@ def copilot_status(root: Optional[str | os.PathLike] = None, cfg: Optional[dict]
 
 
 # ====================================================================== SignalR 协议
-def _client_info(session_id: str) -> dict:
+def _client_info(session_id: str, entry: str = "copilotcom") -> dict:
+    # 付费消费者通道（copilot.cloud.microsoft / M365 Copilot 应用）自报的是 ccmcopilot-* 身份，
+    # 用 copilotcom-* 身份发帧会被服务端软拒绝（Sorry, I wasn't able to respond to that.）。
+    premium = str(entry or "").strip().lower() in {"premium", "ccmcopilot", "m365"}
     return {
-        "clientPlatform": "copilotcom-web",
+        "clientPlatform": "ccmcopilot-web" if premium else "copilotcom-web",
         "clientAppName": "Office",
-        "clientEntrypoint": "copilotcom-officeweb",
+        "clientEntrypoint": "ccmcopilot-officeweb" if premium else "copilotcom-officeweb",
         "clientSessionId": session_id,
         "ProductCategory": "Chat",
         "clientAppType": "Web",
@@ -722,9 +792,32 @@ def _client_info(session_id: str) -> dict:
     }
 
 
+# 实测：locationInfo.timeZone 必须是 IANA 名称（如 Europe/Moscow）。Windows 上
+# time.tzname 返回的是本地化名称（例如“俄罗斯 TZ 2 标准时间”），服务端会直接软拒绝
+# （Sorry, I wasn't able to respond to that.），所以这里按 UTC 偏移映射到 IANA。
+_IANA_BY_OFFSET = {
+    -10: "Pacific/Honolulu", -8: "America/Los_Angeles", -7: "America/Denver",
+    -6: "America/Chicago", -5: "America/New_York", -4: "America/Halifax",
+    -3: "America/Sao_Paulo", 0: "Europe/London", 1: "Europe/Berlin", 2: "Europe/Kaliningrad",
+    3: "Europe/Moscow", 4: "Asia/Dubai", 5: "Asia/Karachi", 5.5: "Asia/Kolkata",
+    6: "Asia/Dhaka", 7: "Asia/Bangkok", 8: "Asia/Shanghai", 9: "Asia/Tokyo",
+    10: "Australia/Sydney", 12: "Pacific/Auckland",
+}
+
+
+def _iana_timezone(offset_hours: float) -> str:
+    env = str(os.environ.get("AMIKA_COPILOT_TZ") or "").strip()
+    if env:
+        return env
+    key = round(float(offset_hours) * 2) / 2
+    return _IANA_BY_OFFSET.get(key, "UTC")
+
+
 def _location_info() -> dict:
     off = time.localtime().tm_gmtoff or 0
-    return {"timeZoneOffset": off / 3600.0, "timeZone": time.tzname[0] if time.tzname else "UTC"}
+    hours = off / 3600.0
+    value = int(hours) if float(hours).is_integer() else hours
+    return {"timeZoneOffset": value, "timeZone": _iana_timezone(hours)}
 
 
 def encode_record(record: dict) -> str:
@@ -746,44 +839,50 @@ def chat_frame(text: str, request_id: str, session_id: str, start_of_session: bo
     client_info = _client_info(session_id)
     routing = resolve_model_routing(model, scenario=scenario, license_type=license_type,
                                     thinking_level=thinking_level)
-    return {
-        "arguments": [{
-            "source": "officeweb",
-            "clientCorrelationId": request_id,
-            "sessionId": session_id,
-            "optionsSets": OPTIONS_SETS,
-            "streamingMode": "ConciseWithPadding",
-            "options": {},
-            "extraExtensionParameters": {},
-            "allowedMessageTypes": ALLOWED_MESSAGE_TYPES,
-            "sliceIds": [],
-            "threadLevelGptId": {},
+    premium = str(routing["scenario"]) == SCENARIO_PREMIUM_CONSUMER
+    client_info = _client_info(session_id, "premium" if premium else "copilotcom")
+    argument = {
+        "source": "officeweb",
+        "clientCorrelationId": request_id,
+        "sessionId": session_id,
+        "optionsSets": PREMIUM_OPTIONS_SETS if premium else OPTIONS_SETS,
+        "streamingMode": "ConciseWithPadding",
+        "options": {},
+        "extraExtensionParameters": {},
+        "allowedMessageTypes": PREMIUM_ALLOWED_MESSAGE_TYPES if premium else ALLOWED_MESSAGE_TYPES,
+        "sliceIds": [],
+        "threadLevelGptId": {},
+        "requestId": request_id,
+        "traceId": request_id,
+        "isStartOfSession": start_of_session,
+        "clientInfo": client_info,
+        "message": {
+            "author": "user",
+            "inputMethod": "Keyboard",
+            "text": text,
+            "entityAnnotationTypes": ["People", "File", "Event", "Email", "TeamsMessage"],
             "requestId": request_id,
-            "traceId": request_id,
-            "isStartOfSession": start_of_session,
+            "locationInfo": _location_info(),
+            "locale": "zh-cn" if premium else "en-us",
+            "messageType": "Chat",
+            "experienceType": "Default",
+            "adaptiveCards": [],
+            "clientPreferences": {"executionControls": {"web": {}, "work": {}}},
+            "connectedFederatedConnections": ["dummyId"],
             "clientInfo": client_info,
-            "message": {
-                "author": "user",
-                "inputMethod": "Keyboard",
-                "text": text,
-                "entityAnnotationTypes": ["People", "File", "Event", "Email", "TeamsMessage"],
-                "requestId": request_id,
-                "locationInfo": _location_info(),
-                "locale": "en-us",
-                "messageType": "Chat",
-                "experienceType": "Default",
-                "adaptiveCards": [],
-                "clientPreferences": {"executionControls": {"web": {}, "work": {}}},
-                "connectedFederatedConnections": ["dummyId"],
-                "clientInfo": client_info,
-            },
-            "plugins": [{"Id": "BingWebSearch", "Source": "BuiltIn"}],
-            "isSbsSupported": True,
-            "tone": routing["tone"],
-            **({"thinkingLevel": routing["thinking_level"]} if routing.get("thinking_level") else {}),
-            "renderReferencesBehindEOS": True,
-            "disconnectBehavior": "continue",
-        }],
+        },
+        "plugins": [{"Id": "BingWebSearch", "Source": "BuiltIn"}],
+        "isSbsSupported": True,
+        "tone": routing["tone"],
+        **({"thinkingLevel": routing["thinking_level"]} if routing.get("thinking_level") else {}),
+        "renderReferencesBehindEOS": True,
+        "disconnectBehavior": "continue",
+    }
+    if premium:
+        argument["gpts"] = PREMIUM_GPTS
+        argument["adsPreferences"] = AD_PREFERENCES
+    return {
+        "arguments": [argument],
         "invocationId": "0",
         "target": "chat",
         "type": 4,
@@ -1294,8 +1393,13 @@ class CopilotDirectBackend:
                                "thinking_level": routing.get("thinking_level") or ""})
 
     def stream_chat(self, messages, *, max_tokens: Optional[int] = None, temperature: Optional[float] = None,
-                    tools: Optional[list] = None, **_: object) -> Iterator[StreamChunk]:
+                    tools: Optional[list] = None, **kwargs: object) -> Iterator[StreamChunk]:
         prompt = flatten_messages(messages)
+        override_model = self._call_model_choice(kwargs.get("model"))
+        use_model = override_model or self.model_choice
+        override_thinking = kwargs.get("thinking_level")
+        use_thinking = (str(override_thinking).strip() if override_thinking else self.thinking_level)
+        out_model = "copilot" if use_model == AUTO_MODEL else use_model
         queue: list[str] = []
         done_evt = threading.Event()
         state: dict = {"err": None}
@@ -1305,7 +1409,8 @@ class CopilotDirectBackend:
 
         def worker() -> None:
             try:
-                state["text"] = self._run(prompt, on_delta=cb)
+                state["text"] = self._run(prompt, on_delta=cb, model_choice=use_model,
+                                          thinking_level=use_thinking)
             except Exception as exc:  # noqa: BLE001
                 state["err"] = exc
             finally:
@@ -1318,7 +1423,7 @@ class CopilotDirectBackend:
             while queue:
                 delta = queue.pop(0)
                 first_sent = True
-                yield StreamChunk(delta=str(delta), model=self.model)
+                yield StreamChunk(delta=str(delta), model=out_model)
             if done_evt.is_set() and not queue:
                 break
             if state["err"] is not None and not first_sent and not queue:
@@ -1332,10 +1437,40 @@ class CopilotDirectBackend:
             if isinstance(err, (BackendUnavailable, BackendError)):
                 raise err
             raise BackendUnavailable(str(err))
-        yield StreamChunk(done=True, finish_reason="stop", model=self.model,
+        yield StreamChunk(done=True, finish_reason="stop", model=out_model,
                           usage={"prompt_tokens": max(1, len(prompt) // 3),
                                  "completion_tokens": max(1, len(str(state.get("text") or "")) // 3),
                                  "total_tokens": 0})
+
+    # ------------------------------------------------ 模型目录（OpenAI 兼容层用）
+    def list_models(self) -> list[dict]:
+        """把整个 Copilot 模型选择器（自动 / Claude 三档 / GPT 两档）暴露成独立模型 id。"""
+        logged_in = bool(copilot_status(self.root, {"providers": [self.cfg]}).get("logged_in"))
+        rows: list[dict] = []
+        for m in COPILOT_MODELS:
+            mid = "copilot" if m["id"] == AUTO_MODEL else m["id"]
+            rows.append({
+                "id": mid,
+                "provider": self.name,
+                "type": self.provider_type,
+                "active": mid == (self.model or "copilot"),
+                "loaded": logged_in,
+                "label": m["display"],
+                "vendor": m["vendor"],
+                "group": m["group"],
+                "desc": m["desc"],
+                "credits": bool(m.get("credits")),
+            })
+        return rows
+
+    def owns_model(self, model: object) -> bool:
+        """判断某个模型 id/别名是否属于 Copilot 目录（供 router 精确路由）。"""
+        raw = str(model or "").strip().lower()
+        if not raw:
+            return False
+        if raw in ("copilot", self.name.lower()):
+            return True
+        return raw in _MODEL_ALIASES
 
     def close(self) -> None:
         # 直连模式没有长连接/浏览器需要关闭，每次对话独立建立 WebSocket 并在结束时关闭
