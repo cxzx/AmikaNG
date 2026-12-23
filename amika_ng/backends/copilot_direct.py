@@ -1198,6 +1198,19 @@ def _lock_for(root: Path) -> threading.Lock:
         return lock
 
 
+_CITE_RE = re.compile(r"[\ue000-\uf8ff]|cite\s*turn\d+[a-z]*\d*|\bturn\d+(?:search|news|web|image)\d*\b|(?<=[\u4e00-\u9fff])cite")
+
+
+def clean_citations(text: object) -> str:
+    """清掉 Copilot 正文里的检索引用标记（\ue200cite\ue202turn1search1\ue201 这类），
+    不然用户会看到 "cite turn1search1" 这种噪声。"""
+    out = _CITE_RE.sub("", str(text or "")).replace("  ", " ").strip()
+    # 引用标记有时会被拆成单独一块 delta（"cite" / "cite；"），这里兜住
+    if re.fullmatch(r"cite\s*[；;。,，]?", out or ""):
+        return ""
+    return out
+
+
 class CopilotDirectBackend:
     """把 Microsoft Copilot（自研直连引擎）包装成 AmikaNG 的推理后端。"""
 
@@ -1388,7 +1401,7 @@ class CopilotDirectBackend:
         use_model = override_model or self.model_choice
         override_thinking = kwargs.get("thinking_level")
         use_thinking = (str(override_thinking).strip() if override_thinking else self.thinking_level)
-        text = self._run(prompt, model_choice=use_model, thinking_level=use_thinking) or ""
+        text = clean_citations(self._run(prompt, model_choice=use_model, thinking_level=use_thinking) or "")
         usage = {"prompt_tokens": max(1, len(prompt) // 3), "completion_tokens": max(1, len(text) // 3),
                  "total_tokens": max(1, len(prompt) // 3) + max(1, len(text) // 3)}
         routing = resolve_model_routing(use_model, scenario=self.scenario_override,
@@ -1432,7 +1445,10 @@ class CopilotDirectBackend:
             while queue:
                 delta = queue.pop(0)
                 first_sent = True
-                yield StreamChunk(delta=str(delta), model=out_model)
+                piece = clean_citations(delta)
+                if not piece:
+                    continue
+                yield StreamChunk(delta=piece, model=out_model)
             if done_evt.is_set() and not queue:
                 break
             if state["err"] is not None and not first_sent and not queue:
