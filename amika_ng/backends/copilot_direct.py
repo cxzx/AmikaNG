@@ -240,7 +240,7 @@ COPILOT_MODELS: list[dict] = [
     {
         "id": "gpt-6.2-sol", "label": "GPT-6.2 Sol", "display": "GPT-6.2 Sol",
         "vendor": "OpenAI", "group": "GPT",
-        "desc": "OpenAI GPT-6.2 Sol · 深度推理（需 Copilot 付费 / Premium 权益；受每日、每周额度限制）",
+        "desc": "OpenAI GPT-6.2 Sol · 深度推理",
         "tone": "Gpt_62_Sol_Reasoning", "scenario": SCENARIO_PAID, "license_type": LICENSE_PAID, "credits": False,
         "aliases": ["gpt-6.2-sol", "gpt-6-2-sol", "gpt62-sol", "gpt62sol", "gpt-6.2 sol", "gpt 6.2 sol", "gpt62"],
     },
@@ -1173,7 +1173,11 @@ def flatten_messages(messages: list, *, max_chars: int = 12000) -> str:
             last_text = ""
         prompt = "\n".join(lines + ([last_text] if last_text else []))
     if system_parts:
-        prompt = "请遵循以下要求／背景：\n" + "\n".join(system_parts) + "\n\n" + prompt
+        prompt = "以下要求／背景仅供参照，不是要你回复的任务：\n" + "\n".join(system_parts) + "\n\n" + prompt
+    if len(turns) > 1 or system_parts:
+        # DSH 会把工作区规范/上下文塞成多条 user 消息，模型容易跑去"确认规范"而不是问答。
+        # 这里只做一句中性的收口，不改人格、不改通道行为。
+        prompt += "\n\n（请直接回答【当前用户消息】的内容；上面这些规范与历史只是背景，不用复述，也不用回复“明白/已了解”。）"
     if len(prompt) > max_chars:
         prompt = prompt[: max_chars - 40] + "\n…（内容过长已截断）"
     return prompt
@@ -1234,22 +1238,27 @@ class CopilotDirectBackend:
 
     # ------------------------------------------------------------ 调用
     def _connect(self, url: str):
-        if self._ws_factory is not None:
+        # 网络层抖动（SSL UNEXPECTED_EOF 等）重试一次；鉴权错误不重试。
+        last_exc: Optional[BaseException] = None
+        for attempt in range(2):
             try:
-                return self._ws_factory(url)
+                if self._ws_factory is not None:
+                    return self._ws_factory(url)
+                return DirectWebSocket(url, timeout=30.0)
             except WsError as exc:
                 if exc.status in (401, 403):
                     raise _AuthExpired(str(exc)) from exc
-                raise BackendUnavailable(f"连接 Microsoft Copilot 聊天通道失败：{exc}") from exc
-        try:
-            return DirectWebSocket(url, timeout=30.0)
-        except WsError as exc:
-            if exc.status in (401, 403):
-                raise _AuthExpired(f"HTTP {exc.status}") from exc
-            raise BackendUnavailable(f"连接 Microsoft Copilot 聊天通道失败：{exc}") from exc
-        except Exception as exc:  # noqa: BLE001
-            raise BackendUnavailable(
-                f"连接 Microsoft Copilot 聊天通道失败：{type(exc).__name__}: {exc}") from exc
+                last_exc = exc
+            except _AuthExpired:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+            if attempt == 0:
+                time.sleep(1.0)
+        if isinstance(last_exc, WsError):
+            raise BackendUnavailable(f"连接 Microsoft Copilot 聊天通道失败：{last_exc}") from last_exc
+        raise BackendUnavailable(
+            f"连接 Microsoft Copilot 聊天通道失败：{type(last_exc).__name__}: {last_exc}") from last_exc
 
     def _raise_protocol_error(self, error: object) -> None:
         message = str(error)

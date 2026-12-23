@@ -198,14 +198,20 @@ class ChatMemory:
                 break
         return picked
 
-    def recall_block(self, query: str) -> str:
-        """把相关记忆压成一段可直接塞进 messages 的 system 文本；没有命中返回空串。"""
+    def recall_block(self, query: str, scope: Optional[str] = None) -> str:
+        """把相关记忆压成一段可直接塞进 messages 的 system 文本；没有命中返回空串。
+
+        ``scope`` 非空时只召回 ``source == scope`` 的条目——记忆按项目隔离，
+        别的项目/别的对话不会读到这里的记忆。
+        """
         if not self.enabled:
             return ""
         query = _clean(query)
         if len(query) < self.min_user_chars:
             return ""
         hits = self._pick(query, self.search(query, k=max(8, self.top_k * 5)))
+        if scope:
+            hits = [h for h in hits if str(h.get("source") or "") == scope]
         if not hits:
             return ""
         lines = []
@@ -234,11 +240,14 @@ class ChatMemory:
         )
 
     # ------------------------------------------------------------------ 写
-    def _exists(self, content: str) -> bool:
+    def _exists(self, content: str, source: str = "") -> bool:
+        sql = "SELECT id FROM memories WHERE content=?"
+        params: list[Any] = [content]
+        if source:
+            sql += " AND source=?"
+            params.append(source)
         with self.store()._lock:  # noqa: SLF001 - 自有模块，直接复用连接
-            row = self.store()._conn.execute(
-                "SELECT id FROM memories WHERE content=? LIMIT 1", (content,)
-            ).fetchone()
+            row = self.store()._conn.execute(sql + " LIMIT 1", params).fetchone()
         return row is not None
 
     def add(self, content: str, *, title: str = "", kind: str = "note",
@@ -260,8 +269,8 @@ class ChatMemory:
         return out[:3]
 
     def remember_turn(self, user_text: str, assistant_text: str, *,
-                      channel: str = "", model: str = "") -> int:
-        """落一轮对话；返回新记忆 id，跳过时返回 0。"""
+                      channel: str = "", model: str = "", scope: str = "") -> int:
+        """落一轮对话；返回新记忆 id，跳过时返回 0。scope 落进 source 字段做项目隔离。"""
         if not self.enabled or not self.write_turns:
             return 0
         user_text = _clean(user_text)
@@ -271,21 +280,21 @@ class ChatMemory:
         if _looks_broken(assistant_text):
             log.info("回复质量不达标，跳过记忆写入")
             return 0
+        source = scope or channel or "gateway"
         content = _clean(
             f"用户：{user_text[:self.max_content_chars]} Amika：{assistant_text[:self.max_content_chars]}"
         )
         title = user_text[:32]
         new_id = 0
         try:
-            if not self._exists(content):
+            if not self._exists(content, source):
                 new_id = self.add(content, title=title, kind="turn",
-                                  source=channel or "gateway",
+                                  source=source,
                                   tags=[t for t in (model,) if t])
             for fact in self._facts(user_text):
                 fact_content = f"用户自述：{fact}"
-                if not self._exists(fact_content):
-                    self.add(fact_content, title=fact[:32], kind="fact",
-                             source=channel or "gateway")
+                if not self._exists(fact_content, source):
+                    self.add(fact_content, title=fact[:32], kind="fact", source=source)
         except Exception as exc:
             log.warning("记忆写入失败: %s", exc)
         return new_id

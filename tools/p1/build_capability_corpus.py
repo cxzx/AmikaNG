@@ -29,11 +29,57 @@ TRAIN_TEMPLATES = (
 )
 
 # 能力知识模板：不调用工具箱，直接由模型权重回答“我有什么能力、能做什么、属于哪类”。
-KNOWLEDGE_TEMPLATES = (
-    ("请介绍你的能力「{name}」。", "「{name}」（{category}）：{desc}。"),
-    ("能力「{name}」属于什么分类？能做什么？", "「{name}」属于「{category}」能力，作用是：{desc}。"),
-    ("你具备「{name}」这项能力吗？", "具备。「{name}」属于「{category}」，用于：{desc}。"),
-    ("如果用户需要「{desc}」，你会用哪项能力？直接回答能力名。", "{name}"),
+# 注意：这里的问法与 capability_eval 的固定评测 prompt 必须不同，避免评测泄漏。
+# 问法必须**多样化**：小模型若只见过单一措辞，会退化成“按字面记忆”，
+# 换一句问法（如评测里的「请介绍你的能力「x」。」）就答不出。因此每类给 8~10 种改写。
+NAME_TEMPLATES = (  # 描述 → 能力名
+    "需求：{desc}。只输出能力名。",
+    "这句话对应哪项能力：{desc}  只回答能力名",
+    "把下面的需求映射成能力名，不要调用工具：{desc}",
+    "用户想{desc}，你会用哪项能力？只回答名字",
+    "能力匹配（只答名称）：{desc}",
+    "从能力表里选出唯一对应的名字：{desc}",
+    "请只输出能力名，不要解释：{desc}",
+    "{desc} —— 最合适的能力是？只答名称",
+    "不调用工具，直接判断该用什么能力：{desc}",
+    "能力名？{desc}",
+)
+
+DESC_TEMPLATES = (  # 能力名 → 描述
+    "介绍一下「{name}」这项能力。",
+    "能力「{name}」是做什么的？",
+    "「{name}」能帮我做什么？",
+    "说明一下 {name} 的用途。",
+    "{name} 这项能力负责什么？",
+    "不调用工具，用一句话解释「{name}」。",
+    "你能用 {name} 做什么？",
+    "简述「{name}」的作用。",
+    "「{name}」的功能是什么？",
+    "帮我理解一下能力 {name}。",
+)
+
+CATEGORY_TEMPLATES = (  # 能力名 → 分类 + 用途
+    "「{name}」属于哪个能力分类？",
+    "{name} 归在哪个分类下？",
+    "「{name}」的分类是什么，作用呢？",
+    "不查工具箱，回答 {name} 的分类和用途。",
+    "{name} 是哪一类能力，用来干什么？",
+    "给「{name}」标注分类并说明用途。",
+    "「{name}」应该归到哪类能力里？",
+    "{name}：分类 + 用途，各一句。",
+)
+
+# 回答风格轮换，避免模型只记住一种句式。
+DESC_ANSWERS = ("{desc}", "「{name}」的作用是：{desc}。", "{name} 属于「{category}」，用于{desc}。")
+CATEGORY_ANSWERS = ("「{name}」属于「{category}」能力，作用是：{desc}。",
+                    "分类：{category}；用途：{desc}。",
+                    "{name} 属于「{category}」；它{desc}。")
+
+# 拼写锚点：能力名本身作为独立目标，抑制前缀截断与拼写漂移。
+SPELLING_TEMPLATES = (
+    ("能力名拼写：{name}", "{name}"),
+    ("请原样复述能力名：{name}", "{name}"),
+    ("能力名逐段确认：「{name}」写作什么？", "{name}"),
 )
 
 SPECIAL_ROWS = [
@@ -82,22 +128,86 @@ def _json(obj) -> str:
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
 
 
-def build_rows():
-    rows = []
+def _specs_index():
+    specs = []
     for cap in capability_specs():
         name = str(cap.get("name") or "").strip()
-        desc = str(cap.get("desc") or name).strip()
-        category = str(cap.get("category") or "未分类").strip()
         if not name:
             continue
+        specs.append({
+            "name": name,
+            "desc": str(cap.get("desc") or name).strip(),
+            "category": str(cap.get("category") or "未分类").strip(),
+        })
+    return specs
+
+
+def _confusable_pairs(specs):
+    """同分类内的相近能力对：用于训练“不要把 A 的需求交给 B”。"""
+    by_cat = {}
+    for s in specs:
+        by_cat.setdefault(s["category"], []).append(s)
+    pairs = []
+    for cat, items in by_cat.items():
+        if len(items) < 2:
+            continue
+        for i, a in enumerate(items):
+            b = items[(i + 1) % len(items)]
+            pairs.append((a, b))
+    return pairs
+
+
+def _unique_prefixes(specs):
+    """最短唯一前缀：前缀补全样本，避免歧义前缀污染训练。"""
+    out = []
+    names = [s["name"] for s in specs]
+    for s in specs:
+        name = s["name"]
+        for cut in range(3, len(name)):
+            prefix = name[:cut]
+            if sum(1 for n in names if n.startswith(prefix)) == 1:
+                out.append((prefix, name))
+                break
+    return out
+
+
+def build_rows():
+    specs = _specs_index()
+    rows = []
+    for s in specs:
+        name, desc, category = s["name"], s["desc"], s["category"]
         resp = _json({"tool": name, "arguments": {}})
         for tmpl in TRAIN_TEMPLATES:
             rows.append({"prompt": tmpl.format(desc=desc), "response": resp,
                          "source": "capability_tool", "capability": name})
-        for qtmpl, atempl in KNOWLEDGE_TEMPLATES:
-            rows.append({"prompt": qtmpl.format(name=name, desc=desc),
-                         "response": atempl.format(name=name, category=category, desc=desc),
+        for i, tmpl in enumerate(NAME_TEMPLATES):
+            rows.append({"prompt": tmpl.format(name=name, desc=desc),
+                         "response": name,
                          "source": "capability_knowledge", "capability": name})
+        for i, tmpl in enumerate(DESC_TEMPLATES):
+            rows.append({"prompt": tmpl.format(name=name, desc=desc),
+                         "response": DESC_ANSWERS[i % len(DESC_ANSWERS)].format(
+                             name=name, category=category, desc=desc),
+                         "source": "capability_knowledge", "capability": name})
+        for i, tmpl in enumerate(CATEGORY_TEMPLATES):
+            rows.append({"prompt": tmpl.format(name=name, desc=desc),
+                         "response": CATEGORY_ANSWERS[i % len(CATEGORY_ANSWERS)].format(
+                             name=name, category=category, desc=desc),
+                         "source": "capability_knowledge", "capability": name})
+        rows.append({"prompt": f"你是否具备「{name}」？",
+                     "response": f"具备。「{name}」属于「{category}」，用于：{desc}。",
+                     "source": "capability_knowledge", "capability": name})
+        for qtmpl, atempl in SPELLING_TEMPLATES:
+            rows.append({"prompt": qtmpl.format(name=name), "response": atempl.format(name=name),
+                         "source": "capability_spelling", "capability": name})
+    for prefix, name in _unique_prefixes(specs):
+        rows.append({"prompt": f"补全能力名：{prefix}", "response": name,
+                     "source": "capability_spelling", "capability": name})
+    for a, b in _confusable_pairs(specs):
+        rows.append({"prompt": f"不要误用 {a['name']}：需要「{b['desc']}」时，正确能力名是什么？",
+                     "response": b["name"], "source": "capability_contrast", "capability": b["name"]})
+        rows.append({"prompt": f"区分 {a['name']} 与 {b['name']}：谁负责「{a['desc']}」？只答能力名。",
+                     "response": a["name"], "source": "capability_contrast", "capability": a["name"]})
     for src, prompt, obj in SPECIAL_ROWS:
         rows.append({"prompt": prompt, "response": _json(obj), "source": src, "capability": ""})
     return rows
@@ -126,6 +236,8 @@ def main():
     ap.add_argument("--capability-repeat", type=int, default=3)
     ap.add_argument("--general-corpus", action="append", default=[],
                     help="可选通用回放 jsonl，可重复传入")
+    ap.add_argument("--tokens-out", default="",
+                    help="可选：写出应注册为单 token 的能力名与分类名列表（供分词器构建）")
     a = ap.parse_args()
 
     rows = build_rows()
@@ -156,6 +268,12 @@ def main():
         replay_n += len(replay)
     rng.shuffle(mixed)
     dump("capability_train_mixed.jsonl", mixed)
+    if a.tokens_out:
+        specs = _specs_index()
+        tokens = sorted({s["name"] for s in specs} | {s["category"] for s in specs})
+        Path(a.tokens_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.tokens_out).write_text(json.dumps(tokens, ensure_ascii=False, indent=2),
+                                      encoding="utf-8")
     meta = {
         "capabilities": len(capability_specs()),
         "total": len(rows),
@@ -166,7 +284,7 @@ def main():
         "mixed_train": len(mixed),
         "sources": dict(Counter(r["source"] for r in rows)),
         "categories": dict(Counter(str(c.get("category") or "") for c in capability_specs())),
-        "note": "165 项能力全部进入语言模型训练；固定评测 prompt 与训练模板分离，防泄漏。",
+        "note": "165 项能力全部进入语言模型训练（调用 JSON、知识问答、拼写锚点、相近能力对照、唯一前缀补全）；固定评测 prompt 与训练模板分离，防泄漏。",
     }
     (out / "capability_corpus_meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")

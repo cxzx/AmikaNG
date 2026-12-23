@@ -41,13 +41,14 @@
     {
       "name": "copilot",
       "type": "copilot",
-      "enabled": false,
-      "model": "auto"
+      "enabled": true,
+      "model": "auto",
+      "thinking_level": "auto"
     },
     {
       "name": "deepseek-web",
       "type": "deepseek_web",
-      "enabled": false,
+      "enabled": true,
       "model": "deepseek-web-chat",
       "token_env": "DEEPSEEK_WEB_TOKEN",
       "timeout_s": 180,

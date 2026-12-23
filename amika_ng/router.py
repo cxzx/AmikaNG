@@ -144,7 +144,9 @@ class ProviderRouter:
         if model and str(model).strip().lower() not in ("", "auto", "amika-auto"):
             matching = [b for b in order if self._owns(b, model)]
             if matching:
-                return matching + [b for b in order if b not in matching]
+                # 指定了模型就只走认领它的后端：不允许偷偷换别的通道出答案，
+                # 否则用户选 DeepSeek 却拿到别的模型的回复（"回复不正确"的根源）。
+                return matching
             # 请求了一个没有后端认领的模型（例如通道已停用/令牌失效已下线）：
             # 不能默默退回到自研核出碎片，交给上层走"整体兜底链"。
             log.info("请求的模型 '%s' 没有对应后端，交由上层兜底", model)

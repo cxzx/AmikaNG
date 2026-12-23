@@ -404,7 +404,17 @@ class DeepSeekWebBackend:
                 raise BackendUnavailable(f"DeepSeek 网页版限流（HTTP 429）：{detail}") from exc
             raise BackendUnavailable(f"DeepSeek 网页版请求失败（HTTP {exc.code}）：{detail}") from exc
         except (urllib.error.URLError, TimeoutError, socket.timeout, ConnectionError) as exc:
-            raise BackendUnavailable(f"DeepSeek 网页版网络错误：{type(exc).__name__}: {exc}") from exc
+            # 网络抖动/连接被掐（常见 SSL UNEXPECTED_EOF）重试一次，仍失败再上报
+            time.sleep(1.2)
+            try:
+                if self._transport is not None:
+                    return self._transport(req, to)
+                return urllib.request.urlopen(req, timeout=to)
+            except (urllib.error.URLError, TimeoutError, socket.timeout, ConnectionError) as exc2:
+                raise BackendUnavailable(
+                    f"DeepSeek 网页版网络错误（已重试）：{type(exc2).__name__}: {exc2}") from exc2
+            except urllib.error.HTTPError:
+                raise
 
     @staticmethod
     def _envelope_error(obj: dict) -> Optional[str]:

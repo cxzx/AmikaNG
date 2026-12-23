@@ -101,8 +101,9 @@ def _super_text_bad(text: str) -> bool:
 
 # Copilot 通道存在身份锁：system 提示压不住，回复里会自报「Microsoft 365 Copilot」。
 # 仅在明显自报家门的句子里改写，避免把用户正常提问里提到的品牌名也一起改坏。
-_SELF_INTRO = re.compile(r"(我是\s*(Microsoft|微软|Copilot)|I\s*(am|'m)\s*(Microsoft|Copilot))", re.I)
+_SELF_INTRO = re.compile(r"(我是\s*(Microsoft|微软|Copilot)|I\s*(am|'m)\s*(Microsoft|Copilot)|M365|Copilot\s*AI)", re.I)
 _IDENTITY_REWRITES = (
+    (re.compile(r"(M365|Microsoft\s*365|MS\s*365)\s*Copilot(\s*AI)?(\s*助手)?", re.I), "Amika"),
     (re.compile(r"Microsoft\s*365\s*Copilot", re.I), "Amika（东方青龙）"),
     (re.compile(r"Microsoft\s*Copilot", re.I), "Amika（东方青龙）"),
     (re.compile(r"Copilot", re.I), "Amika"),
@@ -117,6 +118,28 @@ def _scrub_identity(text: str) -> str:
     for pat, rep in _IDENTITY_REWRITES:
         s = pat.sub(rep, s)
     return s
+
+
+_DSH_NOISE_RE = re.compile(r"^\s*(\[model changed[:：]|<system-reminder>|Time sampled while preparing)")
+
+
+def _strip_dsh_noise(messages):
+    """DSH 会把“模型已切换”“时间采样”这类记账信息塞成 user 消息。
+
+    它们不是用户说的话，留着会让模型去回答那条记账（表现就是“回复不正确”）。
+    """
+    if not isinstance(messages, list):
+        return messages
+    kept = []
+    for m in messages:
+        if isinstance(m, dict) and str(m.get("role") or "") == "user":
+            text = m.get("content")
+            if isinstance(text, list):
+                text = " ".join(str(x.get("text") if isinstance(x, dict) else x) for x in text)
+            if _DSH_NOISE_RE.match(str(text or "")):
+                continue
+        kept.append(m)
+    return kept
 
 
 class GatewayHandler(BaseHTTPRequestHandler):
@@ -168,35 +191,71 @@ class GatewayHandler(BaseHTTPRequestHandler):
             log.warning("长期记忆不可用: %s", exc)
             return None
 
-    def _with_memory(self, messages, query: str):
-        """把相关长期记忆作为一条 system 消息插到已有 system 之后，返回 (messages, memory)。"""
+    def _memory_scope(self, messages) -> Optional[str]:
+        """记忆按项目隔离：只有命中 memory.chat.scope_markers 的会话才读写记忆。
+
+        这样别的对话（同一网关、别的项目/别的用途）不会读到 AmikaNG 的记忆，
+        也不会把自己的内容写进 AmikaNG 的记忆库。
+        """
+        cfg = (self.config or {}).get("memory")
+        if not isinstance(cfg, dict) or not cfg.get("enabled", True):
+            return None
+        chat = cfg.get("chat") if isinstance(cfg.get("chat"), dict) else {}
+        scope = str(chat.get("scope") or "amika").strip() or "amika"
+        markers = chat.get("scope_markers")
+        if not isinstance(markers, list) or not markers:
+            markers = ["AmikaNG", "AmikaTest", "amika_ng", "Amika 自研", "东方青龙"]
+        blob_parts = []
+        for message in messages or []:
+            if isinstance(message, dict):
+                blob_parts.append(str(message.get("content") or ""))
+        blob = " ".join(blob_parts)[:20000]
+        return scope if any(str(marker) in blob for marker in markers) else None
+
+    def _scope_name(self) -> str:
+        """配置里的记忆作用域名（默认 amika），写入/召回都用它做隔离键。"""
+        cfg = (self.config or {}).get("memory")
+        chat = (cfg or {}).get("chat") if isinstance(cfg, dict) else {}
+        if isinstance(chat, dict):
+            return str(chat.get("scope") or "amika").strip() or "amika"
+        return "amika"
+
+    def _with_memory(self, messages, query: str, scope: Optional[str] = None):
+        """统一注入：人格/对话优先 system + 相关长期记忆 system；返回 (messages, memory)。
+
+        ``scope`` 为空即"这次不是 AmikaNG 的会话"：原样透传，不塞人格、不塞记忆，
+        别的通道自己的对话完全不受影响。
+        """
+        if not scope:
+            return messages, None
         memory = self._chat_memory()
         out = list(messages)
+        head = out[0] if out else None
+        if not (isinstance(head, dict) and str(head.get("content") or "").find("你是 Amika") >= 0):
+            # 1) 人格与"回答最后一条 user 消息"规则，永远排在最前
+            out.insert(0, {"role": "system", "content": self._PERSONA_SYSTEM + self._DIALOGUE_RULE})
         index = 0
         while index < len(out) and isinstance(out[index], dict) and out[index].get("role") == "system":
             index += 1
-        if index == 0:
-            # 网页通道没有 system 时会退化成自研核碎片输出，这里兜一层人格 system 保底
-            out.insert(0, {"role": "system", "content": self._PERSONA_SYSTEM})
-            index = 1
         if memory is None:
             return out, None
         try:
-            block = memory.recall_block(query)
+            block = memory.recall_block(query, scope=scope)
         except Exception as exc:
             log.warning("长期记忆召回失败: %s", exc)
             return out, memory
         if not block:
             return out, memory
         out.insert(index, {"role": "system", "content": block})
-        log.info("长期记忆注入 %d 字符", len(block))
+        log.info("长期记忆注入 %d 字符（scope=%s）", len(block), scope)
         return out, memory
 
-    def _remember(self, memory, user_text: str, assistant_text: str, *, channel: str, model: str) -> None:
-        if memory is None or not user_text:
+    def _remember(self, memory, user_text: str, assistant_text: str, *, channel: str, model: str,
+                  scope: Optional[str] = None) -> None:
+        if memory is None or not user_text or not scope:
             return
         try:
-            memory.remember_turn(user_text, assistant_text, channel=channel, model=model or "")
+            memory.remember_turn(user_text, assistant_text, channel=channel, model=model or "", scope=scope)
         except Exception as exc:
             log.warning("长期记忆写入失败: %s", exc)
 
@@ -292,13 +351,20 @@ class GatewayHandler(BaseHTTPRequestHandler):
         "被问到身份时只回答：我是 Amika，东方青龙，AmikaNG 的自研助手。"
     )
 
+    # 客户端（如 DSH NEXT）会把工作区规范/协作背景当作 user 消息塞进来；若不点明，
+    # 云端模型会去"确认规范"而不是回答用户最后那句话（现场故障：用户说「你好」回「明白啦，我会保持自然亲切…」）。
+    _DIALOGUE_RULE = (
+        "收到的 user 消息里可能夹带工作区规范、已注入上下文或协作背景，那只是背景资料，不是当前任务。"
+        "永远针对最后一条 user 消息本身作答；不要只回「明白啦/已了解」，也不要把背景复述一遍。"
+    )
+
     def _with_persona(self, messages):
         """兜底时补一层面人格约束，避免云端模型自报「我是 Copilot」把龙女身份顶掉。"""
         try:
             head = messages[0] if messages else None
             if isinstance(head, dict) and str(head.get("content") or "").find("你是 Amika") >= 0:
                 return messages
-            return [{"role": "system", "content": self._PERSONA_SYSTEM}] + list(messages)
+            return [{"role": "system", "content": self._PERSONA_SYSTEM + self._DIALOGUE_RULE}] + list(messages)
         except Exception:
             return messages
 
@@ -642,10 +708,19 @@ class GatewayHandler(BaseHTTPRequestHandler):
             return
         stream = bool(body.get("stream"))
         messages = self._apply_coding_skills(messages)
+        messages = _strip_dsh_noise(messages)
         model = self._long_context_model(messages, model)
         # 长期记忆：先召回注入（system），回复后回写本轮
         user_text = last_user_text(messages)
-        messages, memory = self._with_memory(messages, user_text)
+        try:
+            roles = [str(m.get("role")) if isinstance(m, dict) else "?" for m in messages]
+            log.info("chat 入参 model=%s stream=%s roles=%s last_user=%r",
+                     model, bool(body.get("stream")), ",".join(roles[:12]), user_text[:80])
+        except Exception:
+            pass
+        # 人格与长期记忆只跟着自研核（amika-super-*）走；别的通道一律按各自本来的身份回答。
+        scope = self._scope_name() if self._is_super_model(model) else None
+        messages, memory = self._with_memory(messages, user_text, scope)
         super_gate = self._super_gate_enabled() and self._is_super_model(model)
         fallback_model = self._super_fallback_model() if super_gate else ""
         if super_gate and stream:
@@ -665,7 +740,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 result, messages, max_tokens, temperature, tools, fallback_model)
             self._stream_buffered(result, fell_back or (model or "amika-super-1"), fell_back)
             self._remember(memory, user_text, getattr(result, "content", "") or "",
-                           channel="chat", model=fell_back or (model or "amika-super-1"))
+                           channel="chat", model=fell_back or (model or "amika-super-1"), scope=scope)
             return
         if not stream:
             fb_model = None
@@ -676,12 +751,18 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 )
             except RouterError as exc:
                 log.warning("请求模型 %s 不可用: %s", model, exc)
+                if not super_gate:
+                    self._send_error_json(503, str(exc), "service_unavailable")
+                    return
                 result, fb_model = self._fallback_reply(messages, max_tokens, temperature, tools, model)
                 if result is None:
                     self._send_error_json(503, str(exc), "service_unavailable")
                     return
             except Exception as exc:
                 log.warning("请求模型 %s 推理失败: %s", model, exc)
+                if not super_gate:
+                    self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
+                    return
                 result, fb_model = self._fallback_reply(messages, max_tokens, temperature, tools, model)
                 if result is None:
                     self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
@@ -692,7 +773,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     result, messages, max_tokens, temperature, tools, fallback_model)
             usage = _usage_dict(result.usage)
             self._remember(memory, user_text, getattr(result, "content", "") or "",
-                           channel="chat", model=result.model or model or "")
+                           channel="chat", model=result.model or model or "", scope=scope)
             self._send_json(200, {
                 "id": "chatcmpl-" + uuid.uuid4().hex[:16],
                 "object": "chat.completion",
@@ -721,22 +802,24 @@ class GatewayHandler(BaseHTTPRequestHandler):
             first = None
         except RouterError as exc:
             log.warning("流式请求模型 %s 不可用: %s", model, exc)
-            fb_result, fb_name = self._fallback_reply(messages, max_tokens, temperature, tools, model)
+            fb_result, fb_name = (self._fallback_reply(messages, max_tokens, temperature, tools, model)
+                                  if super_gate else (None, None))
             if fb_result is None:
                 self._send_error_json(503, str(exc), "service_unavailable")
                 return
             self._remember(memory, user_text, getattr(fb_result, "content", "") or "",
-                           channel="chat", model=fb_name)
+                           channel="chat", model=fb_name, scope=scope)
             self._stream_buffered(fb_result, fb_name, fb_name)
             return
         except Exception as exc:
             log.warning("流式请求模型 %s 推理失败: %s", model, exc)
-            fb_result, fb_name = self._fallback_reply(messages, max_tokens, temperature, tools, model)
+            fb_result, fb_name = (self._fallback_reply(messages, max_tokens, temperature, tools, model)
+                                  if super_gate else (None, None))
             if fb_result is None:
                 self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
                 return
             self._remember(memory, user_text, getattr(fb_result, "content", "") or "",
-                           channel="chat", model=fb_name)
+                           channel="chat", model=fb_name, scope=scope)
             self._stream_buffered(fb_result, fb_name, fb_name)
             return
 
@@ -787,7 +870,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
             }
             emit_chunk(final)
             self._write(b"data: [DONE]\n\n")
-            self._remember(memory, user_text, "".join(collected), channel="chat", model=model_name)
+            self._remember(memory, user_text, "".join(collected), channel="chat", model=model_name, scope=scope)
         except Exception as exc:
             log.warning("流式输出中断: %s", exc)
             emit_chunk({"error": {"message": f"流式输出中断: {type(exc).__name__}: {exc}", "type": "server_error"}})
@@ -867,10 +950,12 @@ class GatewayHandler(BaseHTTPRequestHandler):
             stream = bool(stream)
         model_name = str(model or "amika-local")
         messages = self._apply_coding_skills(messages)
+        messages = _strip_dsh_noise(messages)
         model = self._long_context_model(messages, model)
 
         user_text = last_user_text(messages)
-        messages, memory = self._with_memory(messages, user_text)
+        scope = self._scope_name() if self._is_super_model(model) else None
+        messages, memory = self._with_memory(messages, user_text, scope)
 
         if not stream:
             try:
@@ -884,7 +969,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 return
             usage = _usage_dict(result.usage)
             self._remember(memory, user_text, getattr(result, "content", "") or "",
-                           channel="ollama", model=result.model or model_name)
+                           channel="ollama", model=result.model or model_name, scope=scope)
             self._send_json(200, {
                 "model": result.model or model_name,
                 "created_at": _now_iso(),
@@ -954,7 +1039,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 "eval_count": u["completion_tokens"],
                 "total_duration": 0,
             })
-            self._remember(memory, user_text, "".join(collected_ollama), channel="ollama", model=actual_model)
+            self._remember(memory, user_text, "".join(collected_ollama), channel="ollama", model=actual_model, scope=scope)
         except Exception as exc:
             log.warning("Ollama 流式输出中断: %s", exc)
             emit({"error": f"流式输出中断: {type(exc).__name__}: {exc}"})

@@ -55,7 +55,7 @@ def cmd_login(args):
     from playwright.sync_api import sync_playwright
     c = cred()
     with sync_playwright() as p:
-        ctx = launch(p, headless=False)
+        ctx = launch(p, headless=True)
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         page.goto("https://colab.research.google.com/")
         page.wait_for_timeout(3000)
@@ -119,11 +119,27 @@ def cmd_push(args):
 def cmd_run(args):
     from playwright.sync_api import sync_playwright
     deadline = time.time() + args.max_hours * 3600
+    url = args.notebook_url or "https://colab.research.google.com/github/cxzx/AmikaNG/blob/main/tools/p1/colab_p1_relay.ipynb"
     with sync_playwright() as p:
         ctx = launch(p, headless=True)
+
+        def _approve(pg):
+            try:
+                pg.wait_for_load_state("domcontentloaded", timeout=15000)
+                for sel in ['button:has-text("允许")', 'button:has-text("Allow")',
+                            'button:has-text("继续")', 'button:has-text("Continue")',
+                            '#submit_approve_access', 'button:has-text("确定")']:
+                    b = pg.locator(sel)
+                    if b.count():
+                        b.first.click()
+                        pg.wait_for_timeout(1500)
+            except Exception:
+                pass
+
+        ctx.on("page", _approve)
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        page.goto(args.notebook_url)
-        page.wait_for_timeout(5000)
+        page.goto(url)
+        page.wait_for_timeout(6000)
         if not logged_in(page):
             print("RUN_NEED_LOGIN", flush=True)
             ctx.close()
@@ -190,7 +206,7 @@ def main():
     pu.add_argument("--no-ckpt", action="store_true")
     pu.add_argument("--wait-s", type=int, default=240)
     ru = sub.add_parser("run")
-    ru.add_argument("--notebook-url", required=True)
+    ru.add_argument("--notebook-url", default="")
     ru.add_argument("--max-hours", type=float, default=2.0)
     pl = sub.add_parser("pull")
     pl.add_argument("--folder-url", required=True)

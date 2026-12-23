@@ -74,9 +74,9 @@ REQUIRED_FILES = [
     "amika_ng/selfmodel/capabilities.py",
     "amika_ng/selfmodel/scaling.py",
     "amika_ng/selfmodel/inference_runtime.py",
-    "amika_ng/humanize_toolbox.py",
-    "amika_ng/design_taste_toolbox.py",
-    "amika_ng/industry_experts.py",
+    "amika_ng/selfmodel/humanize_toolbox.py",
+    "amika_ng/selfmodel/design_taste_toolbox.py",
+    "amika_ng/selfmodel/industry_experts.py",
     "amika_ng/selfmodel_toolbox_cli.py",
 ]
 
@@ -138,9 +138,9 @@ REQUIRED_MODULES = [
     "amika_ng.selfmodel.capabilities",
     "amika_ng.selfmodel.scaling",
     "amika_ng.selfmodel.inference_runtime",
-    "amika_ng.humanize_toolbox",
-    "amika_ng.design_taste_toolbox",
-    "amika_ng.industry_experts",
+    "amika_ng.selfmodel.humanize_toolbox",
+    "amika_ng.selfmodel.design_taste_toolbox",
+    "amika_ng.selfmodel.industry_experts",
     "amika_ng.selfmodel_toolbox_cli",
 ]
 

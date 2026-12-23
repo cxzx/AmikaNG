@@ -16,7 +16,7 @@ from tokenizers import Tokenizer
 from model import P1Model, DEFAULT_CONFIG
 from amika_ng.selfmodel.capability_eval import (
     build_eval_tasks, evaluate_tool_selection,
-    build_knowledge_tasks, evaluate_capability_knowledge,
+    build_knowledge_tasks, evaluate_capability_knowledge, capability_specs,
 )
 
 
@@ -56,6 +56,8 @@ def main():
     ap.add_argument("--max-new", type=int, default=128)
     ap.add_argument("--mode", choices=["knowledge", "tool", "both"], default="knowledge")
     ap.add_argument("--skip-base", action="store_true")
+    ap.add_argument("--gate-threshold", type=float, default=-1.0,
+                    help=">0 时按能力级门禁统计：只有全部能力达阈值才算通过")
     a = ap.parse_args()
 
     cfg = dict(DEFAULT_CONFIG)
@@ -91,6 +93,12 @@ def main():
         doc[name] = res
         if name == "knowledge":
             doc["trained"] = res  # 兼容旧报告字段
+            if a.gate_threshold > 0:
+                from amika_ng.selfmodel.capability_gate import gate_report
+                gate = gate_report(res, threshold=a.gate_threshold,
+                                   expected_capabilities=[c["name"] for c in capability_specs()])
+                gate.pop("scores", None)  # 逐项明细太长，只保留失败项
+                doc["capability_gate"] = gate
     if not a.skip_base:
         torch.manual_seed(1234)
         base_model, _ = load_model(None, cfg)
