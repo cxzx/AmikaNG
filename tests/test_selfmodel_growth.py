@@ -81,6 +81,48 @@ class GrowthLedgerTests(unittest.TestCase):
             self.assertTrue(res["graduated"])
             self.assertEqual(res["semester_index"], len(growth.SEMESTERS) - 1)
 
+    def test_continual_transfer_metrics_from_stage_task_matrix(self):
+        matrix = [
+            [0.8, 0.0, 0.0],
+            [0.7, 0.9, 0.0],
+            [0.5, 0.8, 0.95],
+        ]
+        m = growth.continual_metrics(matrix, baseline=[0.1, 0.1, 0.1])
+        self.assertAlmostEqual(m["bwt"], -0.2)
+        self.assertAlmostEqual(m["forgetting"], 0.2)
+        self.assertAlmostEqual(m["fwt"], -0.1)
+        with self.assertRaises(ValueError):
+            growth.continual_metrics([[1.0, 0.0], [0.5, 0.7, 0.9]])
+        with self.assertRaises(ValueError):
+            growth.continual_metrics([[1.0, float("nan")], [0.5, 0.7]])
+
+    def test_transfer_metrics_recorded_and_backfilled_from_meta(self):
+        with tempfile.TemporaryDirectory() as td:
+            res = growth.growth_record(
+                {"creation": 0.1, "bwt": -0.2, "fwt": 0.05, "forgetting": 0.2},
+                store_dir=td,
+            )
+            self.assertAlmostEqual(res["record"]["bwt"], -0.2)
+            self.assertAlmostEqual(res["record"]["fwt"], 0.05)
+            self.assertAlmostEqual(res["record"]["forgetting"], 0.2)
+            self.assertFalse(res["record"]["passed"])
+
+        with tempfile.TemporaryDirectory() as td:
+            meta = Path(td) / "best.meta.json"
+            meta.write_text(json.dumps({
+                "step": 3000,
+                "val_loss": 1.2,
+                "evaluation_matrix": [[0.8, 0.0, 0.0], [0.7, 0.9, 0.0], [0.5, 0.8, 0.95]],
+                "baseline": [0.1, 0.1, 0.1],
+            }), encoding="utf-8")
+            out = growth.growth_record_from_meta(meta, store_dir=td)
+            rec = out["record"]
+            self.assertAlmostEqual(rec["metrics"]["bwt"], -0.2)
+            self.assertAlmostEqual(rec["metrics"]["forgetting"], 0.2)
+            self.assertAlmostEqual(rec["metrics"]["fwt"], -0.1)
+            self.assertFalse(rec["passed"])
+            self.assertEqual(out["source"], str(meta))
+
 
 class GrowthCapabilityTests(unittest.TestCase):
     def test_capabilities_registered_and_module_available(self):

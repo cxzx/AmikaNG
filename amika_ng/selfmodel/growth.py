@@ -22,6 +22,7 @@ VERSION = 1
 RETENTION_LIMIT = 1.15
 
 COMPETENCY_KEYS = ("creation", "reasoning", "coding", "multimodal", "knowledge", "emotion")
+TRANSFER_KEYS = ("bwt", "fwt", "forgetting")
 
 SEMESTERS: list[dict[str, Any]] = [
     {
@@ -77,6 +78,37 @@ def list_semesters() -> list[dict[str, Any]]:
     return json.loads(json.dumps(SEMESTERS, ensure_ascii=False))
 
 
+def continual_metrics(matrix: Any, baseline: Optional[Any] = None) -> dict[str, Any]:
+    """从“训练阶段 × 任务”评测矩阵计算持续学习迁移指标（干净实现）。
+
+    矩阵每行是一个训练阶段结束后的评测，每列是一个任务，数值越大越好。
+    - bwt：最后阶段对旧任务相对“刚学完该任务”的平均变化（正=保持更好，负=遗忘）。
+    - forgetting：旧任务历史最佳与最后阶段之差（越大遗忘越多）。
+    - fwt：可选 baseline 时，学新任务前对下一任务的表现高出随机/未训练基线的平均幅度。
+    矩阵必须为方阵且至少 2×2；只接受有限数值，避免把 NaN 写成能力。
+    """
+    arr = np.asarray(matrix, dtype=np.float64)
+    if arr.ndim != 2 or arr.shape[0] < 2 or arr.shape[0] != arr.shape[1]:
+        raise ValueError("evaluation_matrix 需为至少 2×2 的方阵（行=训练阶段，列=任务）")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError("evaluation_matrix 包含 NaN/Inf")
+    n = arr.shape[0]
+    last = arr[-1]
+    diag = np.asarray([arr[i, i] for i in range(n)], dtype=np.float64)
+    bwt = float(np.mean(last[:-1] - diag[:-1]))
+    best_old = np.max(arr[:, :-1], axis=0)
+    forgetting = float(np.mean(best_old - last[:-1]))
+    fwt = None
+    if baseline is not None:
+        base = np.asarray(baseline, dtype=np.float64).reshape(-1)
+        if base.size < n:
+            raise ValueError("baseline 长度需不少于任务数")
+        if not np.all(np.isfinite(base[:n])):
+            raise ValueError("baseline 包含 NaN/Inf")
+        fwt = float(np.mean([arr[i - 1, i] - base[i] for i in range(1, n)]))
+    return {"bwt": bwt, "fwt": fwt, "forgetting": forgetting}
+
+
 def _default_dir(store_dir: Optional[str | os.PathLike] = None) -> Path:
     if store_dir:
         return Path(store_dir)
@@ -88,11 +120,13 @@ def _default_dir(store_dir: Optional[str | os.PathLike] = None) -> Path:
 
 def _normalize_metrics(metrics: Optional[dict[str, Any]]) -> dict[str, float]:
     out: dict[str, float] = {}
-    for key in (*COMPETENCY_KEYS, "retention_ratio", "val_loss", "gate_loss"):
+    for key in (*COMPETENCY_KEYS, *TRANSFER_KEYS, "retention_ratio", "val_loss", "gate_loss"):
         if metrics and metrics.get(key) is not None:
             try:
                 val = float(metrics[key])
             except (TypeError, ValueError):
+                continue
+            if not np.isfinite(val):
                 continue
             if key in COMPETENCY_KEYS:
                 val = max(0.0, min(1.0, val))
@@ -154,6 +188,7 @@ class GrowthLedger:
             "missing": missing,
             "retention_ratio": retention_ratio,
             "retention_ok": retention_ok,
+            "transfer": {k: norm.get(k) for k in TRANSFER_KEYS if k in norm},
             "passed": passed,
         }
 
@@ -168,6 +203,9 @@ class GrowthLedger:
             "missing": ev["missing"],
             "retention_ratio": ev["retention_ratio"],
             "retention_ok": ev["retention_ok"],
+            "bwt": ev["metrics"].get("bwt"),
+            "fwt": ev["metrics"].get("fwt"),
+            "forgetting": ev["metrics"].get("forgetting"),
             "passed": ev["passed"],
             "notes": str(notes or ""),
         }
@@ -236,7 +274,7 @@ class GrowthLedger:
                 "snapshot_steps": [100, 200, 300],
                 "retention_limit": RETENTION_LIMIT,
             },
-            "evaluation_hint": "用 experiments/eval_harness.py --growth 的 checkpoint 序列评成长曲线，旧知识保持红线 ≤ 1.15。",
+            "evaluation_hint": "用 experiments/eval_harness.py --growth 的 checkpoint 序列评成长曲线，旧知识保持红线 ≤ 1.15；有阶段×任务矩阵时用 continual_metrics 计算 BWT/FWT/forgetting 并写入账本。",
         }
 
 
@@ -276,9 +314,16 @@ def growth_record_from_meta(meta_path: str | os.PathLike, notes: str = "",
         sources.append(doc["eval"])
     metrics: dict[str, Any] = {}
     for src in sources:
-        for key in (*COMPETENCY_KEYS, "retention_ratio", "val_loss", "gate_loss"):
+        for key in (*COMPETENCY_KEYS, *TRANSFER_KEYS, "retention_ratio", "val_loss", "gate_loss"):
             if src.get(key) is not None:
                 metrics[key] = src[key]
+    matrix = doc.get("evaluation_matrix") if doc.get("evaluation_matrix") is not None else doc.get("task_matrix")
+    if matrix is not None:
+        baseline = doc.get("baseline") if doc.get("baseline") is not None else doc.get("task_baseline")
+        computed = continual_metrics(matrix, baseline=baseline)
+        for key, val in computed.items():
+            if val is not None and key not in metrics:
+                metrics[key] = val
     tag_parts = [f"source={p.name}"]
     for key in ("step", "val_loss", "gate_loss"):
         if doc.get(key) is not None:
