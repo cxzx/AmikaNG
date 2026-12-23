@@ -278,6 +278,35 @@ flowchart LR
   - ＋ 拿到长视频一致性与音频驱动口型的质量上限，可用于对外演示与课程素材。
   - － 引入云 GPU 成本与离线排队时延；权重许可（MIT 代码 + 模型权重条款）与素材版权需逐次核对。
 - 验收口径（未执行，待排期）：云上 480p / 10s 片段先跑通；再用同一段 TTS 音频跑 Avatar 口型，与自研实时驱动做同帧对比，记录延迟与口型吻合度，结论回写本节。
+
+## ADR-017：自研原型核对外走 augment 模式，语言由遵守人格的通道生成
+
+- 状态：Accepted（已实施并实测）
+- 背景（2026-12-23 现场故障）：DSH NEXT 选「Amika Super 1（自研本地核）」后回复是
+  「我是阿米卡（Amika你的桌面伙个нов、好你今天…」这类碎片，界面还提示「已达到输出 token 上限」。
+  取证：该核实测 `params=248928 / n_layers=2 / vocab_size=860 / max_seq=160`，
+  经网关 `POST /v1/chat/completions` 直测输出即为上述乱码；同一时刻 `gpt-6.2-sol` 通道回答正常。
+  即**接线没错，是能力不够**：24.9 万参数、860 词表的核不可能承担开放对话。
+- 追加取证（同一轮）：
+  1. `system` 人格提示对 Copilot 通道**无效**——直接注入后仍自报「我是 Microsoft 365 Copilot」；
+     把角色设定写进 user 消息也只得到「如果你想玩角色扮演，我也可以用东方青龙的口吻」。
+  2. DeepSeek 网页通道**遵守** system 人格提示，实测回答「我是 Amika，东方青龙，AmikaNG 的自研助手」。
+- 决策：
+  1. 网关新增 `supermode` 配置：`mode = pure | auto | augment`，默认 **augment**。
+     augment = 自研核照常跑一次（保留人格/指标/成长账本用途），**正式回复的语言由兜底链生成**；
+     auto = 质量门判坏才兜底；pure = 只有自研核原样输出（研究用途）。
+  2. 兜底链 `["deepseek-web-chat", "gpt-6.2-sol", "copilot"]`：优先选**遵守人格**的通道，
+     Copilot 仅作最后兜底，并对自报家门句做身份改写（`_scrub_identity`）。
+  3. 质量门 `_super_text_bad()`：退化 / 混排（汉字+西里尔·假名·谚文）/ 替换符与控制字符 / 低二元组覆盖，
+     命中即判坏。实测能拦住 `…伙个нов…` 这类真实乱码。
+  4. 模型显示名改为「Amika Super 1（自研核 248K · 云端语言）」，不再暗示自研核独立对话。
+- 备选与否决：靠提示词让云端模型扮演龙女（Copilot 拒绝，DeepSeek 可行 → 故选 DeepSeek 当主语言引擎）；
+  继续用质量门 + Copilot 单通道（身份外泄，需后处理，降级为最后兜底）。
+- 后果：＋ 对话立刻可用且人格一致；＋ 自研核仍在链路里可观测、不被假装修好。
+  － 「自研」与「云端出语言」的边界必须显式标注，不能对外宣称 248K 核能对话；
+  － DeepSeek 网页通道依赖登录态，token 过期会退化到下一档，需看护告警。
+- 验收口径：`POST /v1/chat/completions` 传 `model=amika-super-1`（非流式与流式各一次）返回
+  以「我是 Amika，东方青龙」开头的正常回复，响应头 `X-Amika-Fallback: deepseek-web-chat`。
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
 - GDN 线性注意力与 Engram 条件记忆已于本轮作为 `TransformerLM` 的可选开关 clean-room 落地（默认关闭，见 ADR-010 / cleanroom §10），SiTU-GLU 与 Attention Residuals 见 ADR-009 / cleanroom §9；mHC 已实现为独立原语 `ManifoldHyperConnection`（gradcheck 通过）但尚未接入主核多流残差；harmony 线格式已实现为独立模块 `harmony_format.py`（往返测试通过）但尚未接入 CLI/聊天渲染；主力 `LatentMoELM` 仍未接入任何新原语；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。

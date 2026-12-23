@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -21,6 +22,26 @@ from . import __version__
 from .router import ProviderRouter, RouterError
 
 log = logging.getLogger("amika_ng.gateway")
+
+
+# 各家后端的结束原因写法不一（DeepSeek 网页通道返回 FINISHED/INCOMPLETE，
+# 部分后端返回 max_tokens 等）。对外必须收敛成 OpenAI 规范的
+# stop / length / tool_calls / content_filter，否则 DSH 这类严格客户端会判定
+# "Provider finish_reason: FINISHED" 为失败。
+_FINISH_MAP = {
+    "stop": "stop", "finished": "stop", "finish": "stop", "end_turn": "stop",
+    "complete": "stop", "completed": "stop", "done": "stop", "success": "stop",
+    "length": "length", "max_tokens": "length", "token_limit": "length",
+    "too_long": "length", "incomplete": "length", "truncated": "length",
+    "tool_calls": "tool_calls", "function_call": "tool_calls", "tool_use": "tool_calls",
+    "content_filter": "content_filter", "safety": "content_filter",
+}
+
+
+def _norm_finish(value: object) -> str:
+    """把后端结束原因归一成 OpenAI 规范值，未知一律按 stop。"""
+    raw = str(value or "").strip().lower().replace("-", "_").replace(" ", "_")
+    return _FINISH_MAP.get(raw, "stop")
 
 MAX_BODY_BYTES = 16 * 1024 * 1024
 
@@ -35,6 +56,66 @@ def _usage_dict(usage: Optional[dict]) -> dict:
     completion = int(usage.get("completion_tokens") or 0)
     total = int(usage.get("total_tokens") or (prompt + completion))
     return {"prompt_tokens": prompt, "completion_tokens": completion, "total_tokens": total}
+
+
+# ---------------------------------------------------------------- 自研原型核输出质量门
+# 2026-12-23 现场故障：DSH 选「Amika Super 1（自研本地核）」后回复是
+# 「我是阿米卡（Amika你的桌面伙个нов、好你今天，一次那的桌面上的处理设。」这类乱码，
+# 因为内置神经核实测只有 248,928 参数 / 词表 860 / 2 层（max_seq 160），
+# 能力远不足以对话。这里加一道纯函数质量门：判坏就用云端通道兜底重答，
+# 并把兜底事实写进响应头与日志，绝不再把乱码当正常回复吐给客户端。
+_SUPER_BAD_CHARS = re.compile(r"[\ufffd\u0000-\u0008\u000b\u000c\u000e-\u001f]")
+
+
+def _super_text_bad(text: str) -> bool:
+    """自研原型核回复质量门：任一条件命中即判坏（交给兜底模型重答）。"""
+    try:
+        from .reply_quality import _degenerate_text
+    except Exception:  # 质量门模块不可用时放行，保持网关可用
+        return False
+    s = str(text or "")
+    if _degenerate_text(s):
+        return True
+    if _SUPER_BAD_CHARS.search(s):
+        return True
+    han = len(re.findall(r"[\u4e00-\u9fff]", s))
+    cyr = len(re.findall(r"[а-яА-ЯёЁ]", s))
+    kana = len(re.findall(r"[\u3040-\u30ff]", s))
+    hangul = len(re.findall(r"[\uac00-\ud7af]", s))
+    if han and (cyr or kana or hangul):
+        return True
+    try:
+        from .reply_quality import (
+            DEFAULT_FLUENCY_CORPUS, _bigram_coverage, _load_fluency_model,
+        )
+        model = _load_fluency_model(DEFAULT_FLUENCY_CORPUS)
+        if model:
+            cov = _bigram_coverage(s, model)
+            if cov is not None and han >= 4 and cov < 0.20:
+                return True
+    except Exception:
+        pass
+    return False
+
+
+# Copilot 通道存在身份锁：system 提示压不住，回复里会自报「Microsoft 365 Copilot」。
+# 仅在明显自报家门的句子里改写，避免把用户正常提问里提到的品牌名也一起改坏。
+_SELF_INTRO = re.compile(r"(我是\s*(Microsoft|微软|Copilot)|I\s*(am|'m)\s*(Microsoft|Copilot))", re.I)
+_IDENTITY_REWRITES = (
+    (re.compile(r"Microsoft\s*365\s*Copilot", re.I), "Amika（东方青龙）"),
+    (re.compile(r"Microsoft\s*Copilot", re.I), "Amika（东方青龙）"),
+    (re.compile(r"Copilot", re.I), "Amika"),
+    (re.compile(r"微软(公司)?的\s*AI\s*助手"), "AmikaNG 的自研助手"),
+)
+
+
+def _scrub_identity(text: str) -> str:
+    s = str(text or "")
+    if not s or not _SELF_INTRO.search(s):
+        return s
+    for pat, rep in _IDENTITY_REWRITES:
+        s = pat.sub(rep, s)
+    return s
 
 
 class GatewayHandler(BaseHTTPRequestHandler):
@@ -72,6 +153,119 @@ class GatewayHandler(BaseHTTPRequestHandler):
         except Exception:
             return messages
 
+    # ------------------------------------------------------------------ 自研原型核兜底
+    def _supermode_cfg(self) -> dict:
+        cfg = (self.config or {}).get("supermode")
+        return cfg if isinstance(cfg, dict) else {}
+
+    def _super_gate_enabled(self) -> bool:
+        return bool(self._supermode_cfg().get("quality_gate", True))
+
+    def _supermode_mode(self) -> str:
+        """pure=只用自研核原样输出；auto=质量门判坏才兜底；augment=自研核出人格、云端出语言。"""
+        return str(self._supermode_cfg().get("mode") or "augment").strip().lower()
+
+    def _super_fallback_chain(self) -> list:
+        cfg = self._supermode_cfg()
+        chain = cfg.get("fallback_chain")
+        out = [str(c).strip() for c in chain if str(c).strip()] if isinstance(chain, list) else []
+        if out:
+            return out
+        single = str(cfg.get("fallback_model") or "").strip()
+        return [single] if single else ["deepseek-web-chat", "gpt-6.2-sol", "copilot"]
+
+    def _super_fallback_model(self) -> str:
+        chain = self._super_fallback_chain()
+        return chain[0] if chain else "gpt-6.2-sol"
+
+    @staticmethod
+    def _is_super_model(model) -> bool:
+        """空模型名走的是路由器首选后端（=amika-super），同样算自研核。"""
+        m = str(model or "").strip().lower()
+        return m in ("", "amika-super-1", "amika-super") or m.startswith("amika-super")
+
+    _PERSONA_SYSTEM = (
+        "你是 Amika（东方青龙·龙女），AmikaNG 自研的桌面 AI 助手。"
+        "始终以 Amika 的身份和口吻回答，默认用中文。"
+        "不要自称 Copilot、微软、OpenAI、Anthropic 或任何上游厂商，也不要描述底层通道与厂商。"
+        "被问到身份时只回答：我是 Amika，东方青龙，AmikaNG 的自研助手。"
+    )
+
+    def _with_persona(self, messages):
+        """兜底时补一层面人格约束，避免云端模型自报「我是 Copilot」把龙女身份顶掉。"""
+        try:
+            head = messages[0] if messages else None
+            if isinstance(head, dict) and str(head.get("content") or "").find("你是 Amika") >= 0:
+                return messages
+            return [{"role": "system", "content": self._PERSONA_SYSTEM}] + list(messages)
+        except Exception:
+            return messages
+
+    def _gate_super_reply(self, result, messages, max_tokens, temperature, tools, fallback_model=None):
+        """自研原型核的对外策略（2026-12-23 现场结论）：
+
+        248K 参数 / 词表 860 的核根本不足以对话，实测只能吐「我是阿米卡（Amika…」这类碎片；
+        而 Copilot 通道有身份锁（system 提示无效、会自报 Microsoft 365 Copilot），
+        DeepSeek 网页通道则遵守人格设定。所以默认走 augment：
+        自研核照常跑一次（保留人格/指标用途），正式回复由遵守人格的云端通道生成。
+        """
+        text = getattr(result, "content", "") or ""
+        mode = self._supermode_mode()
+        bad = _super_text_bad(text)
+        if mode == "pure":
+            return result, None
+        if mode == "auto" and not bad:
+            return result, None
+        for model in self._super_fallback_chain():
+            try:
+                alt = self.router.chat(
+                    self._with_persona(messages), model=model, max_tokens=max_tokens,
+                    temperature=temperature, tools=tools,
+                )
+            except Exception as exc:
+                log.warning("兜底通道 %s 失败: %s", model, exc)
+                continue
+            alt_text = _scrub_identity(getattr(alt, "content", "") or "")
+            if not alt_text.strip() or _super_text_bad(alt_text):
+                log.warning("兜底通道 %s 回复不可用，换下一个", model)
+                continue
+            log.info("自研核(mode=%s, bad=%s) → 正式回复由 %s 生成", mode, bad, model)
+            try:
+                alt.content = alt_text
+            except Exception:
+                pass
+            return alt, model
+        return result, None
+
+    def _stream_buffered(self, result, model_name: str, fallback: Optional[str] = None) -> None:
+        """把已生成的完整回复按 SSE 分片吐出（自研核路径：先判质量再发，避免先流后废）。"""
+        self._start_stream("text/event-stream; charset=utf-8")
+        cid = "chatcmpl-" + uuid.uuid4().hex[:16]
+        created = int(time.time())
+        text = str(getattr(result, "content", "") or "")
+        name = model_name or getattr(result, "model", "") or "amika-local"
+
+        def emit(obj: dict) -> None:
+            self._write(("data: " + json.dumps(obj, ensure_ascii=False) + "\n\n").encode("utf-8"))
+
+        step = 24
+        for i in range(0, len(text), step):
+            emit({
+                "id": cid, "object": "chat.completion.chunk", "created": created,
+                "model": name,
+                "choices": [{"index": 0, "delta": {"content": text[i:i + step]},
+                             "finish_reason": None}],
+            })
+        emit({
+            "id": cid, "object": "chat.completion.chunk", "created": created,
+            "model": name,
+            "choices": [{"index": 0, "delta": {},
+                         "finish_reason": _norm_finish(getattr(result, "finish_reason", "stop"))}],
+            "usage": _usage_dict(getattr(result, "usage", None)),
+        })
+        self._write(b"data: [DONE]\n\n")
+        self.close_connection = True
+
     def _read_json(self):
         try:
             length = int(self.headers.get("Content-Length") or 0)
@@ -89,12 +283,14 @@ class GatewayHandler(BaseHTTPRequestHandler):
             raise ValueError("请求体应为 JSON 对象")
         return data
 
-    def _send_json(self, status: int, payload: dict) -> None:
+    def _send_json(self, status: int, payload: dict, extra_headers: Optional[dict] = None) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         try:
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
+            for k, v in (extra_headers or {}).items():
+                self.send_header(k, str(v))
             self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(body)
@@ -304,6 +500,25 @@ class GatewayHandler(BaseHTTPRequestHandler):
         stream = bool(body.get("stream"))
         messages = self._apply_coding_skills(messages)
         model = self._long_context_model(messages, model)
+        super_gate = self._super_gate_enabled() and self._is_super_model(model)
+        fallback_model = self._super_fallback_model() if super_gate else ""
+        if super_gate and stream:
+            # 自研核先整段生成再过质量门，避免把乱码先流出去再回不来了
+            try:
+                result = self.router.chat(
+                    messages, model=model, max_tokens=max_tokens,
+                    temperature=temperature, tools=tools,
+                )
+            except RouterError as exc:
+                self._send_error_json(503, str(exc), "service_unavailable")
+                return
+            except Exception as exc:
+                self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
+                return
+            result, fell_back = self._gate_super_reply(
+                result, messages, max_tokens, temperature, tools, fallback_model)
+            self._stream_buffered(result, fell_back or (model or "amika-super-1"), fell_back)
+            return
         if not stream:
             try:
                 result = self.router.chat(
@@ -316,6 +531,10 @@ class GatewayHandler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
                 return
+            fell_back = None
+            if super_gate:
+                result, fell_back = self._gate_super_reply(
+                    result, messages, max_tokens, temperature, tools, fallback_model)
             usage = _usage_dict(result.usage)
             self._send_json(200, {
                 "id": "chatcmpl-" + uuid.uuid4().hex[:16],
@@ -325,10 +544,11 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 "choices": [{
                     "index": 0,
                     "message": {"role": "assistant", "content": result.content},
-                    "finish_reason": result.finish_reason or "stop",
+                    "finish_reason": _norm_finish(result.finish_reason),
                 }],
                 "usage": usage,
-            })
+                "amika": {"self_model": bool(super_gate), "fallback_model": fell_back},
+            }, extra_headers={"X-Amika-Fallback": fell_back} if fell_back else None)
             return
 
         # 流式（SSE）
@@ -373,7 +593,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 if chunk.model:
                     model_name = chunk.model
                 if chunk.done:
-                    finish_reason = chunk.finish_reason or "stop"
+                    finish_reason = _norm_finish(chunk.finish_reason)
                     usage = chunk.usage
                     return True
                 if chunk.delta:
@@ -491,7 +711,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 "created_at": _now_iso(),
                 "message": {"role": "assistant", "content": result.content},
                 "done": True,
-                "done_reason": result.finish_reason or "stop",
+                "done_reason": _norm_finish(result.finish_reason),
                 "prompt_eval_count": usage["prompt_tokens"],
                 "eval_count": usage["completion_tokens"],
                 "total_duration": 0,
@@ -526,7 +746,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 if chunk.model:
                     actual_model = chunk.model
                 if chunk.done:
-                    finish_reason = chunk.finish_reason or "stop"
+                    finish_reason = _norm_finish(chunk.finish_reason)
                     usage = chunk.usage
                     return True
                 if chunk.delta:
@@ -548,7 +768,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 "model": actual_model, "created_at": _now_iso(),
                 "message": {"role": "assistant", "content": ""},
                 "done": True,
-                "done_reason": finish_reason,
+                "done_reason": _norm_finish(finish_reason),
                 "prompt_eval_count": u["prompt_tokens"],
                 "eval_count": u["completion_tokens"],
                 "total_duration": 0,
