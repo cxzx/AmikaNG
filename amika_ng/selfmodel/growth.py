@@ -254,3 +254,42 @@ def growth_record(metrics: Optional[dict[str, Any]] = None, notes: str = "",
 def growth_plan(store_dir: Optional[str | os.PathLike] = None) -> dict[str, Any]:
     """返回当前学期的自研训练/评测下一步计划。"""
     return GrowthLedger(store_dir).plan()
+
+
+def growth_record_from_meta(meta_path: str | os.PathLike, notes: str = "",
+                            store_dir: Optional[str | os.PathLike] = None) -> dict[str, Any]:
+    """从训练/固定评测产物（best.meta.json 等）自动回填成长账本。
+
+    只记录文件里真实存在的指标（能力分、val_loss、gate_loss、retention_ratio 等），
+    不把损失值伪造为能力分；没有能力里程碑时正常判定为未晋级，保留可追溯记录。
+    """
+    p = Path(meta_path).expanduser()
+    if not p.is_file():
+        raise FileNotFoundError(f"评测/训练 meta 文件不存在: {p}")
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict):
+        raise ValueError(f"meta 文件不是 JSON 对象: {p}")
+    sources = [doc]
+    if isinstance(doc.get("metrics"), dict):
+        sources.append(doc["metrics"])
+    if isinstance(doc.get("eval"), dict):
+        sources.append(doc["eval"])
+    metrics: dict[str, Any] = {}
+    for src in sources:
+        for key in (*COMPETENCY_KEYS, "retention_ratio", "val_loss", "gate_loss"):
+            if src.get(key) is not None:
+                metrics[key] = src[key]
+    tag_parts = [f"source={p.name}"]
+    for key in ("step", "val_loss", "gate_loss"):
+        if doc.get(key) is not None:
+            tag_parts.append(f"{key}={doc[key]}")
+    note = "; ".join(tag_parts + ([str(notes)] if notes else []))
+    out = GrowthLedger(store_dir).record(metrics, notes=note)
+    out["source"] = str(p)
+    return out
+
+
+def backfill_growth_from_meta(meta_path: str | os.PathLike, notes: str = "",
+                              store_dir: Optional[str | os.PathLike] = None) -> dict[str, Any]:
+    """``growth_record_from_meta`` 的语义别名（供自动回填接线调用）。"""
+    return growth_record_from_meta(meta_path, notes=notes, store_dir=store_dir)

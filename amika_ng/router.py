@@ -93,6 +93,13 @@ class ProviderRouter:
                 sc = dict(config.get("selfmodel") or {})
                 sc.update({k: v for k, v in item.items() if k not in ("type", "name")})
                 backends.append(SelfModelBackend(name or str(sc.get("provider_name") or "amika"), sc, full_config=config))
+            elif ptype in ("amika_p1", "amika-p1", "p1", "qinglong_p1", "qinglong-p1"):
+                # 东方青龙（龙女）P1 云端训练检查点：纯 NumPy 内核直接加载 best.npz / model.npz
+                from .backends.p1_backend import P1Backend
+                sc = dict(config.get("p1") or {})
+                sc.update({k: v for k, v in item.items() if k not in ("type", "name")})
+                backends.append(P1Backend(name or "qinglong-p1", sc,
+                                          store_dir=sc.get("store_dir"), full_config=config))
             else:
                 log.warning("跳过未知类型的 provider: %s (%s)", name, ptype)
         # 自研模型自动接线：配置里 selfmodel.enabled=true 且没有显式声明 amika_self provider 时自动追加/前置。

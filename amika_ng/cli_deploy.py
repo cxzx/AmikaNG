@@ -47,10 +47,12 @@ def _resolve_manifest(args) -> tuple[Optional[dict[str, Any]], Optional[str]]:
         if p.is_file() and p.suffix.lower() == ".json":
             return _read_manifest_file(str(p)), getattr(args, "model_dir", None)
         if p.is_dir():
-            return D.build_manifest(p, name=args.name, version=args.version), str(p)
+            return D.build_manifest(p, name=args.name, version=args.version,
+                                    arch=getattr(args, "arch", None)), str(p)
     mdir = getattr(args, "model_dir", None)
     if mdir:
-        return D.build_manifest(mdir, name=args.name, version=args.version), str(mdir)
+        return D.build_manifest(mdir, name=args.name, version=args.version,
+                                arch=getattr(args, "arch", None)), str(mdir)
     return None, None
 
 
@@ -248,6 +250,7 @@ def register_deploy_subparser(sub) -> None:
     p.add_argument("--port", type=int, default=D.DEFAULT_PORT, help=f"服务端口（默认 {D.DEFAULT_PORT}）")
     p.add_argument("--name", default=D.DEFAULT_NAME, help="部署名称")
     p.add_argument("--version", default=None, help="部署版本标签")
+    p.add_argument("--arch", default=None, help="模型架构标签（默认 selflm；P1 权重可传 p1）")
     p.add_argument("--config", default=None, help="传给 amika_ng serve 的 config.json")
     p.add_argument("--url", default=None, help="pull 的下载地址")
     p.add_argument("--sha256", default=None, help="pull 期望的 SHA-256")

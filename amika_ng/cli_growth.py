@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -105,14 +106,29 @@ def cmd_growth(args) -> int:
         else:
             _print_record(out)
         return 0 if out.get("ok") else 1
+    if action in ("ingest", "ingest-meta", "ingest-p1"):
+        meta_file = getattr(args, "meta_file", None)
+        if not meta_file:
+            print("错误: ingest-meta 需要 --meta-file <best.meta.json>", file=sys.stderr)
+            return 2
+        out = G.growth_record_from_meta(meta_file, notes=str(getattr(args, "notes", "") or ""),
+                                        store_dir=store_dir)
+        if as_json:
+            _print_json(out)
+        else:
+            _print_record(out)
+            rec = out.get("record") or {}
+            print(f"已自动回填: {out.get('source')} · metrics={rec.get('metrics')}")
+        return 0 if out.get("ok") else 1
     raise ValueError(f"未知 growth 动作: {action}")
 
 
 def register_growth_subparser(sub) -> None:
     """由 cli.build_parser() 调用，注册 growth 子命令组。"""
-    p = sub.add_parser("growth", help="成长账本（东方青龙·龙女）：status/plan/record 学期门禁与自研训练计划")
-    p.add_argument("action", choices=["status", "plan", "record"])
+    p = sub.add_parser("growth", help="成长账本（东方青龙·龙女）：status/plan/record/ingest-meta 学期门禁与自研训练计划")
+    p.add_argument("action", choices=["status", "plan", "record", "ingest-meta", "ingest-p1"])
     p.add_argument("--store-dir", dest="store_dir", default=None, help="账本目录（默认 data/growth）")
+    p.add_argument("--meta-file", dest="meta_file", default=None, help="训练/评测 meta 文件（自动回填）")
     p.add_argument("--metrics", default=None, help='能力评测 JSON 对象，例如 \'{"creation":0.5,"knowledge":0.45,"retention_ratio":1.05}\'')
     p.add_argument("--metrics-file", dest="metrics_file", default=None, help="能力评测 JSON 文件路径")
     p.add_argument("--notes", default="", help="本次评测备注")

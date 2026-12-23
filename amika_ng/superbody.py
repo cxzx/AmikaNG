@@ -161,6 +161,8 @@ class SuperMultimodal:
         self._loaded_tts = None
         self._last_perception: Optional[dict] = None
         self._persona_engine = None
+        self._multimodal_bridge = None
+        self._multimodal_bridge_error = ""
         self._turns: list[tuple[str, str]] = []
         self._lock = threading.RLock()
         self._tts_stop = threading.Event()
@@ -204,6 +206,41 @@ class SuperMultimodal:
 
     def persona_status(self) -> dict:
         return self.persona_engine.status()
+
+    @property
+    def multimodal_bridge(self):
+        """多模态桥接适配器（按配置 ``multimodal_bridge.checkpoint`` 懒加载）。"""
+        if self._multimodal_bridge is None and not self._multimodal_bridge_error:
+            try:
+                from .selfmodel.multimodal_bridge import load_bridge_from_config
+                bridge = load_bridge_from_config(self.config if isinstance(self.config, dict) else {})
+                if bridge is None and isinstance(self.cfg, dict) and self.cfg is not self.config:
+                    bridge = load_bridge_from_config(self.cfg)
+                self._multimodal_bridge = bridge
+            except Exception as exc:
+                self._multimodal_bridge_error = f"{type(exc).__name__}: {exc}"
+        return self._multimodal_bridge
+
+    def multimodal_status(self) -> dict:
+        bridge = self.multimodal_bridge
+        if bridge is None:
+            return {"available": False, "loaded": False,
+                    "reason": self._multimodal_bridge_error or "未配置 multimodal_bridge.checkpoint"}
+        return bridge.status()
+
+    def multimodal_generate(self, prompt_ids, *, image=None, audio=None,
+                            max_new_tokens: int = 16, temperature: float = 0.0,
+                            top_k: Optional[int] = None, seed: Optional[int] = None) -> dict:
+        """经多模态桥接器做图像/音频条件生成；未配置检查点时报错而不是静默退化。"""
+        bridge = self.multimodal_bridge
+        if bridge is None:
+            raise RuntimeError(self._multimodal_bridge_error or
+                               "多模态桥接器未配置：请设置 multimodal_bridge.checkpoint")
+        out = bridge.generate(prompt_ids, image=image, audio=audio,
+                              max_new_tokens=max_new_tokens, temperature=temperature,
+                              top_k=top_k, seed=seed)
+        return {"ids": out.tolist() if hasattr(out, "tolist") else list(out),
+                "shape": list(out.shape) if hasattr(out, "shape") else []}
 
     @property
     def cfg(self) -> dict:

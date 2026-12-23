@@ -68,6 +68,8 @@ from .multimodal_training import (train_multimodal, evaluate_multimodal,
                                   generate_multimodal)
 from .multimodal_io import (resize_image_bilinear, prepare_image, prepare_audio,
                             MultimodalRawPipeline)
+from .multimodal_bridge import MultimodalBridge, load_bridge_from_config
+from .p1_runtime import P1RuntimeLM, DEFAULT_P1_CONFIG
 from .generative_decoders import (Upsample2D, Sigmoid, ImageDecoder, VideoDecoder,
                                   AudioUpsample1D, AudioDecoder)
 from .generative_pipeline import (ImageEncoder, ImageAutoencoder,

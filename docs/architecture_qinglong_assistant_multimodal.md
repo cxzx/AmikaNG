@@ -132,7 +132,7 @@ flowchart TD
 ## 5. 当前实现与优化项
 
 ### 5.1 已落地（本轮之前）
-- 模块化单体：入口层 → `SuperMultimodal` 编排 → `selfmodel` 主核 / 能力工具箱；审计 216 模块（70 主核 + 146 工具箱），覆盖率 100%，外部 ML 违规 0、跨层违规 0。
+- 模块化单体：入口层 → `SuperMultimodal` 编排 → `selfmodel` 主核 / 能力工具箱；审计 219 模块（72 主核 + 147 工具箱），覆盖率 100%，外部 ML 违规 0、跨层违规 0。
 - 多模态基础件：`multimodal_io`（图像/音频预处理）、`multimodal_core`（视觉/音频编码器 + 多模态 Transformer）、`mm_lite`（轻量投影/网格池化）、`multimodal_alignment`（图文/音文对比对齐）。
 - 助理主链：`superbody.chat` 已串起感知融合、长期记忆、青龙人格/情绪、大脑调用、质量门、语音/身体反馈；`gateway` 提供 OpenAI 兼容端点。
 - 成长闭环：`growth.py` 6 学期账本 + 能力门禁；`eval.prompt_reliability` 已入能力调度器。
@@ -144,20 +144,25 @@ flowchart TD
 4. **模型资产登记**：P1 云训练结果必须带 `eval_gate` 指标与 `sha256` 清单才算可晋级资产；训练/评估/成长账本链路可追溯。
 5. **审计与门禁**：`scripts/audit_architecture.py` + 架构契约测试纳入回归；任何跨层直连或身份漂移即失败。
 
-### 5.3 下一步（Proposed，未执行项明确登记）
-- P1：为 `SuperMultimodal` 增加可选的 `multimodal_bridge` 适配器，把实际训练后的视觉/音频编码器接入 `chat`（当前主链已融合 `multimodal` 条件，但编码器权重尚未绑定到 P1 检查点）。
-- P1：把 P1 检查点的固定 `eval_gate`/成长指标自动写入 `growth.py` 账本，替代人工 `growth record`。
-- P2：在 P1 云训练 kit 中补齐 curriculum/replay/快照评测（当前自研 NumPy 训练器已有，云端 kit 尚未同步）。
-- P2：情绪状态 → 龙女表情/动作/语音韵律的映射扩展为可测的 6 情绪档位。
+### 5.3 本轮已落地（原 Proposed，2026-12-23 落实）
+- **P1 多模态桥接适配器**：`selfmodel/multimodal_bridge.py` 封装 `MultimodalRawPipeline + MultimodalTransformerLM`，提供 `from_checkpoint`、`encode_image/encode_audio`、`generate`、`train/evaluate`、`save/status`；`SuperMultimodal` 新增懒加载属性 `multimodal_bridge`、`multimodal_status()`、`multimodal_generate()`，未配置检查点时明确报错，不静默退化。已完成 30 步真实小规模联合训练烟测（8×8 RGB 确定性图像 + 440Hz 正弦音频 100ms，8320 参数，loss 4.1804 → 2.1306，eval loss 2.0292，token accuracy 0.375），检查点 `multimodal_smoke/bridge.npz`，并通过 `SuperMultimodal` 加载条件生成验证。
+- **P1 检查点本地推理与部署**：`p1_runtime.py`（纯 NumPy 前向：learned position、LayerNorm、因果注意力、GELU、独立 lm head）与 `backends/p1_backend.py`（provider_type `amika_p1`，加载 `model.npz`/`best.npz` + `tokenizer.json` + `best.meta.json`）接入 `router.py` 与 `deploy apply --arch p1`。v3 权重（234,006,772 bytes，SHA256 `4f7b4efd…5597f7`，58,496,000 参数）落盘部署后 `deploy verify` 通过、`deploy doctor` 7/7，本机 `serve` 的 `/v1/chat/completions` 真实返回 `"你好！我是艾米卡，"`（4 tokens，约 5.42s）。
+- **成长账本自动回填**：`growth.py` 新增 `growth_record_from_meta()/backfill_growth_from_meta()`，CLI 新增 `growth ingest-meta --meta-file` / `ingest-p1`。已对真实 v3 `best.meta.json` 落账：`val_loss=1.7246621064841747`、`gate_loss=1.344400445620219`，`passed=false`，缺失能力 `creation/knowledge`；损失只作为损失记录，不伪造能力分。
+- **发布与同步**：Kaggle 权重数据集 v3（step3000）与 Kaggle Models v2（58.5M，4 个文件）已发布；Google Drive 归档在 `AmikaNG/p1/ckpt_v3`（`best.npz`、`best.pt`、`last.pt`、`best.meta.json`、`tokenizer.json`、`train.log`、`relay_meta.json`）。
+- P2 仍保留：P1 云训练 kit 的 curriculum/replay/快照评测同步、6 情绪档位表情/动作/韵律映射。
 
 ## 6. 本轮实测证据
 
 - P1 扩展语料低学习率续训（2026-12-23）：语料 7644 对（6880 训练 / 764 验证，剔除固定评测门 12 条 prompt），从 `best.pt`（step900，gate 2.1221）继续，`lr=6e-5, warmup=100, steps=3000`；最终 **val_loss 1.7247，gate_loss 1.3444**（较 2.1221 显著下降），`best.pt` 与 `best.npz` 已产出。
-- 架构审计：`AmikaNG 架构审计: OK; 216 模块 = 70 主核 + 146 工具箱; 覆盖率 100%; 外部 ML 违规 0; 跨层违规 0; 旧推理残留 0`。
-- 身份测试：`tests/test_selfmodel_growth.py` 与 `tests/test_selfmodel_prompt_eval.py` 保持通过；新增契约测试锁定本文档关键条款。
+- 部署与推理：v3 `best.npz` 落盘 `deploy` 清单 `arch=p1`、`engine=amika_p1`、`model=model.npz`、`sha256=4f7b4efd…5597f7`，`verify ok=true`、`doctor 7/7`；HTTP `/v1/chat/completions` 200 返回 `"你好！我是艾米卡，"`。
+- 多模态烟测：`bridge.npz` 8320 参数，30 步 loss 4.1804 → 2.1306，`SuperMultimodal.multimodal_status()` loaded=true、modalities=[text,image,audio]、条件生成返回 ids shape [1,6]。
+- 成长账本：`growth_ledger/growth_ledger.json` 记录 v3 `val_loss=1.7246621064841747`、`gate_loss=1.344400445620219`、`passed=false`、`missing=[creation,knowledge]`，`notes` 含 `source=best.meta.json; step=3000`。
+- 架构审计：`AmikaNG 架构审计: OK; 219 模块 = 72 主核 + 147 工具箱; 覆盖率 100%; 外部 ML 违规 0; 跨层违规 0; 旧推理残留 0`。
+- 测试：`tests/test_p1_runtime_bridge_growth.py` + `tests/test_architecture_qinglong.py` 8 passed；身份测试 `test_selfmodel_growth.py`、`test_selfmodel_prompt_eval.py` 保持通过。
 
 ## 7. 风险与诚实边界
 
-- 多模态编码器虽已实现并梯度校验，但尚未与 P1 检查点联合训练；当前 `superbody` 的视觉/音频条件融合不等同于端到端多模态大模型。
-- 成长账本尚无自动评测回填；P1 扩语料结果来自固定 gate，但未替代完整 `eval_harness` 成长曲线与记忆保持评测。
+- 多模态联合训练烟测只验证了编码器—桥接—生成—保存/加载链路和梯度下降，使用小尺寸合成图像/音频与 8320 参数模型；它不等同于大规模端到端多模态预训练，也不宣称达到商用多模态大模型效果。
+- 成长账本自动回填当前记录 P1 的 `val_loss/gate_loss` 与真实 `source`，未把 loss 映射成能力分；`passed=false` 且未替代完整 `eval_harness` 成长曲线、记忆保持与固定提示评测，晋级仍需真实能力评测通过。
+- P1 tokenizer 实际 `get_vocab_size()=4512`，与配置 `vocab_size=32000` 不一致；解码层在加载时补 ByteLevel decoder，纯 NumPy 推理端以字节级兜底，后续应统一 tokenizer 与配置。
 - 云端训练依赖 Kaggle/Colab 配额与网络；权重需下载/登记后本机才可复现，存在版本漂移风险（用 `deploy.py` 清单哈希缓解）。

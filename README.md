@@ -14,7 +14,7 @@
   <a href="https://cxzx.github.io/AmikaNG/"><img src="https://img.shields.io/badge/website-cxzx.github.io%2FAmikaNG-2b7ecf" alt="Website"></a>
   <a href="https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-kit"><img src="https://img.shields.io/badge/Kaggle-kit%20%26%20corpus-20BEFF" alt="Kaggle kit"></a>
   <a href="https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-weights"><img src="https://img.shields.io/badge/Kaggle-weights-20BEFF" alt="Kaggle weights"></a>
-  <a href="https://www.kaggle.com/models/terryzhangku/amika-ng-p1-qinglong"><img src="https://img.shields.io/badge/Kaggle%20Models-P1%2041M-20BEFF" alt="Kaggle Models"></a>
+  <a href="https://www.kaggle.com/models/terryzhangku/amika-ng-p1-qinglong"><img src="https://img.shields.io/badge/Kaggle%20Models-P1%2058M%20v3-20BEFF" alt="Kaggle Models"></a>
 </p>
 
 **AmikaNG** 是一个本地优先（local-first）的开源 AI 桌面助手：自研 NumPy Transformer 超模 **Amika-Super**、原创 **东方青龙（龙女）** 桌面伙伴、离线 AI 同传与会议纪要、OpenAI / Ollama 兼容网关，以及自研超模部署引擎 `amika-deploy/v1`。支持 Windows / Linux / macOS / Android(Termux)，MIT 许可，clean-room 自研（只借鉴公开思想并登记来源，不复制第三方源码）。
@@ -23,7 +23,8 @@
 - 一键安装（Windows）：`powershell -c "irm https://raw.githubusercontent.com/cxzx/AmikaNG/main/installer/install.ps1 | iex"`
 - 一键安装（Linux/macOS）：`curl -fsSL https://raw.githubusercontent.com/cxzx/AmikaNG/main/installer/install.sh | sh`
 - 自研超模部署：`amika-ng deploy plan --model-dir ./models/p1` → `amika-ng deploy apply ...` → `amika-ng deploy serve .amika-deploy`
-- 模型训练与权重托管（Kaggle）：[P1 训练套件与种子语料](https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-kit) · [P1 权重检查点](https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-weights) · [Kaggle Models 模型页（P1 41M，step900）](https://www.kaggle.com/models/terryzhangku/amika-ng-p1-qinglong)
+- 模型训练与权重托管（Kaggle）：[P1 训练套件与种子语料](https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-kit) · [P1 权重检查点（v3, step3000）](https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-weights) · [Kaggle Models 模型页（P1 58.5M，v3 step3000）](https://www.kaggle.com/models/terryzhangku/amika-ng-p1-qinglong/PyTorch/p1-step900-pytorch/2)
+- P1 v3 本地推理与部署：`amika-ng deploy apply --arch p1 ...` 落盘后由 `amika_p1` 后端加载 `best.npz`（纯 NumPy 前向），已通过 `deploy verify` 与 OpenAI 兼容 HTTP `/v1/chat/completions` 真实推理验证；多模态桥接 `SuperMultimodal.multimodal_status()/multimodal_generate()`，成长账本自动回填 `amika-ng growth ingest-meta --meta-file <best.meta.json>`（只记录真实 loss 指标，不伪造能力分）。
 - Kaggle 社区每日学习日志（只学思想、clean-room）：[docs/kaggle_daily_learning.md](docs/kaggle_daily_learning.md)
 - 部署指南：[docs/deploy_guide.md](docs/deploy_guide.md) · 开源部署学习登记：[docs/cleanroom_deployment_learning_2026.md](docs/cleanroom_deployment_learning_2026.md)
 
@@ -949,13 +950,14 @@ L2 青龙助理编排：superbody.SuperMultimodal
         │  resolve_brain() / CapabilityDispatcher（风险分级）
         ▼
 L3 自研多模态超模核心（selfmodel，NumPy 主核）：
-    文本主干 model/latent_moe · 视觉/音频 multimodal_core/mm_lite/multimodal_io
-    对比对齐 multimodal_alignment · P1 云检查点（deploy 清单哈希）
+    文本主干 model/latent_moe · P1 云检查点 p1_runtime/p1_backend（deploy 清单哈希）
+    视觉/音频 multimodal_core/mm_lite/multimodal_io · 多模态桥接 multimodal_bridge
+    对比对齐 multimodal_alignment
         │
 L4 能力/工具：maker / academic / coding / business / localapps / 托管创作通道
         ▲
 L5 飞轮：语料 → 自研课程/回放训练 + P1 云训练 → 固定 eval_gate/eval_harness/prompt_eval
-          → growth.py 学期账本与红线门禁 → 晋级/部署
+          → growth.py 学期账本（支持 ingest-meta 自动回填）与红线门禁 → 晋级/部署
 ```
 
 边界约束：主核禁止直接依赖 torch/tensorflow/jax；禁止跨层反向导入 UI/CLI/gateway/interpret；所有能力经调度器注册并标注风险等级；成长账本只接受真实评测证据。架构审计入口：`python scripts/audit_architecture.py`。
