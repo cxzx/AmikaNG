@@ -124,6 +124,38 @@ class GrowthLedgerTests(unittest.TestCase):
             self.assertEqual(out["source"], str(meta))
 
 
+    def test_curve_to_task_matrix_and_record_curve(self):
+            curve = [
+                {"step": 30, "eval_loss": 2.0, "top1": 0.50, "retention_loss": 1.2, "retention_top1": 0.80},
+                {"step": 60, "eval_loss": 1.5, "top1": 0.60, "retention_loss": 1.0, "retention_top1": 0.85},
+                {"step": 90, "eval_loss": 1.1, "top1": 0.40, "retention_loss": 0.9, "retention_top1": 0.90},
+            ]
+            conv = growth.curve_to_task_matrix(curve)
+            self.assertEqual(conv["task_names"], ["eval", "retention"])
+            self.assertEqual(conv["stage_steps"], [30, 90])
+            self.assertEqual(conv["matrix"], [[0.50, 0.80], [0.40, 0.90]])
+            self.assertEqual(conv["source_metric"], "top1")
+            with tempfile.TemporaryDirectory() as td:
+                out = growth.growth_record_from_curve(curve, notes="curve-test", store_dir=td, arm="A")
+                rec = out["record"]
+                self.assertAlmostEqual(rec["bwt"], -0.1)
+                self.assertAlmostEqual(rec["forgetting"], 0.1)
+                self.assertEqual(rec["evaluation_matrix"], [[0.50, 0.80], [0.40, 0.90]])
+                self.assertEqual(rec["task_names"], ["eval", "retention"])
+                self.assertEqual(rec["stage_steps"], [30, 90])
+                self.assertIn("source=growth_curve:A", rec["notes"])
+                self.assertFalse(rec["passed"])
+            # 没有 top1 时把 loss 转成单调分数
+            conv2 = growth.curve_to_task_matrix([
+                {"step": 1, "eval_loss": 1.0, "retention_loss": 2.0},
+                {"step": 2, "eval_loss": 0.5, "retention_loss": 1.0},
+            ])
+            self.assertEqual(conv2["source_metric"], "loss_score_1/(1+loss)")
+            self.assertAlmostEqual(conv2["matrix"][0][0], 0.5)
+            with self.assertRaises(ValueError):
+                growth.curve_to_task_matrix([{"step": 1, "top1": 0.5}])
+
+
 class GrowthCapabilityTests(unittest.TestCase):
     def test_capabilities_registered_and_module_available(self):
         names = {s["name"] for s in CAPABILITY_SPECS}

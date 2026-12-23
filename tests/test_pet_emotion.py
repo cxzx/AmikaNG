@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import math
 
-from amika_ng.pet_emotion import EmotionState, PROTOTYPES
+from amika_ng.pet_emotion import EmotionState, PROTOTYPES, EMOTION_PROFILES
+from amika_ng.live2d import ACTIONS
 from amika_ng.presence_cast import AvatarRenderer
 
 
@@ -67,6 +68,21 @@ def test_serializer_roundtrip():
     s2 = EmotionState.from_dict(s.to_dict())
     assert s2.label() == s.label()
     assert abs(s2.v - s.v) < 1e-9
+
+
+def test_six_emotion_profiles_map_expression_action_prosody():
+    assert len(PROTOTYPES) == 6
+    assert set(PROTOTYPES) == set(EMOTION_PROFILES) == {"calm", "happy", "curious", "sleepy", "alert", "sad"}
+    for label, profile in EMOTION_PROFILES.items():
+        assert profile["expression"]
+        assert profile["action"] in ACTIONS, (label, profile["action"])
+        assert set(profile["voice"]) == {"pitch", "rate", "breath"}
+    s = EmotionState(valence=-0.55, arousal=-0.25)
+    assert s.label() == "sad"
+    e = s.expression()
+    assert e["expression"] == "sad" and e["action"] == "bow"
+    out = s.apply({"emotion": "calm", "action": "idle"}, 1.0)
+    assert out["expression"] == "sad" and out["action"] == "bow"
 
 
 def test_renderer_emotion_wiring():

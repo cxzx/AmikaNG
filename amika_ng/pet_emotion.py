@@ -20,6 +20,23 @@ PROTOTYPES: Dict[str, tuple] = {
     "curious": (0.45, 0.65),
     "sleepy": (0.10, -0.55),
     "alert": (-0.35, 0.80),
+    "sad": (-0.55, -0.25),
+}
+
+# 六档情绪 → 表情 / 动作 / 韵律映射（动作名均在 live2d.ACTIONS 白名单内）
+EMOTION_PROFILES: Dict[str, dict] = {
+    "calm": {"expression": "neutral", "action": "idle",
+             "voice": {"pitch": 0.0, "rate": 1.0, "breath": 0.05}},
+    "happy": {"expression": "happy", "action": "wave",
+              "voice": {"pitch": 2.2, "rate": 1.12, "breath": 0.04}},
+    "curious": {"expression": "curious", "action": "look",
+                "voice": {"pitch": 1.2, "rate": 1.08, "breath": 0.05}},
+    "sleepy": {"expression": "sleepy", "action": "sleep",
+               "voice": {"pitch": -2.0, "rate": 0.86, "breath": 0.16}},
+    "alert": {"expression": "surprised", "action": "shake",
+              "voice": {"pitch": 0.8, "rate": 1.16, "breath": 0.08}},
+    "sad": {"expression": "sad", "action": "bow",
+            "voice": {"pitch": -1.6, "rate": 0.90, "breath": 0.14}},
 }
 
 # 事件 → (dv, da) 脉冲方向
@@ -91,8 +108,11 @@ class EmotionState:
     # ------------------------------------------------------------------ 外显调制
     def expression(self) -> dict:
         v, a = self.v, self.a
+        label = self.label()
+        profile = EMOTION_PROFILES[label]
+        pv = profile["voice"]
         return {
-            "label": self.label(),
+            "label": label,
             "valence": round(v, 4), "arousal": round(a, 4),
             "breath_rate": 1.6 * (1.0 + 0.35 * a),
             "breath_amp": 0.5 * (1.0 + 0.30 * a),
@@ -100,10 +120,12 @@ class EmotionState:
             "tail_amp": 1.0 + 0.40 * max(0.0, v),
             "eye_open": _clamp(0.65 + 0.35 * a, 0.15, 1.0),
             "mouth_base": _clamp(0.15 + 0.10 * max(0.0, v), 0.05, 0.5),
+            "expression": profile["expression"],
+            "action": profile["action"],
             "voice": {
-                "pitch": round(2.0 * v + 1.0 * a, 3),
-                "rate": round(1.0 + 0.12 * a - 0.10 * max(0.0, -a), 3),
-                "breath": round(0.05 + 0.10 * max(0.0, -v), 3),
+                "pitch": round(2.0 * v + 1.0 * a + 0.25 * pv["pitch"], 3),
+                "rate": round((1.0 + 0.12 * a - 0.10 * max(0.0, -a)) * pv["rate"], 3),
+                "breath": round(max(0.01, 0.05 + 0.10 * max(0.0, -v) + 0.5 * pv["breath"]), 3),
             },
         }
 
@@ -122,14 +144,14 @@ class EmotionState:
         out["mouth_open"] = max(0.0, e["mouth_base"] + 0.12 * math.sin(now * 2.2))
         out["eye_open"] = e["eye_open"]
         out["phase"] = now * (1.0 + 0.35 * self.a)
-        out["state"] = {"curious": "listening", "alert": "thinking"}.get(lab, "idle")
-        out["expression"] = {"happy": "happy", "alert": "surprised"}.get(lab, "neutral")
+        out["state"] = {"curious": "listening", "alert": "thinking", "sad": "listening"}.get(lab, "idle")
+        out["expression"] = e["expression"]
         out["blink"] = 0.8 if lab == "sleepy" else 0.0
         out["mouth"] = e["mouth_base"]
         if lab == "sleepy":
             out["action"] = "sleep"
-        elif out.get("action") == "sleep":
-            out["action"] = "idle"
+        elif not out.get("action") or out.get("action") in ("idle", "sleep"):
+            out["action"] = e["action"]
         return out
 
     def to_dict(self) -> dict:

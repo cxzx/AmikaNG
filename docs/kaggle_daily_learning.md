@@ -61,3 +61,17 @@
   - 把 `experiments/eval_harness.py --growth` 的输出扩展为阶段×任务矩阵并自动写入成长账本。
   - 在知识评测中加入 SimpleQA 式 correct/incorrect/not_attempted 三态和 `abstention_rate`，与现有固定评测集对齐。
   - 评估机器遗忘/参数抑制方法是否适用于后续数据移除需求（高审查、暂不实现）。
+
+### 2026-12-23（缺口补齐轮次）
+
+- 状态：把上一轮登记的“下一步缺口”一次性落到代码、测试和实跑验证；未复制任何第三方源码，SSD 只作为 research-only 工具，不接入自动训练或线上推理。
+- 落地项：
+  - **成长曲线自动入账**：`experiments/eval_harness.py --growth` 增加 `retention_top1`，用 `growth.curve_to_task_matrix()` 把 checkpoint 曲线转成 2×2「训练阶段×任务（eval/retention）」矩阵，再经 `growth_record_from_curve()` 自动写入 `experiments/eval_runs/growth_ledger/growth_ledger.json`；账本记录持久化 `evaluation_matrix/task_names/stage_steps` 与 `bwt/fwt/forgetting`。已用 `--growth --seeds 1 --steps 40` 实跑三臂并生成 3 条矩阵记录（仅验证链路，小步数不宣称正迁移）。
+  - **知识事实性三态评测**：新增 `amika_ng/selfmodel/knowledge_eval.py`，区分 `correct / incorrect / not_attempted`，统计 `abstention_rate`、`answered_rate`、`precision_when_answered`；能力调度器注册 `eval.knowledge_factuality`。
+  - **SSD 机器遗忘研究工具**：新增 `amika_ng/selfmodel/unlearning.py`（`estimate_fisher` / `selective_synaptic_dampening` / `unlearning_score`），只对高重要性且未保护权重做有界抑制，输出审计统计；默认不启用。
+  - **P1 云训练 kit**：`tools/p1/train.py` 新增 `--curriculum-stages`、`--replay-ratio`、`--snapshot-steps`，生成 `snap_<step>.pt`、`snap_<step>.meta.json` 与 `snapshots.json`；已用小语料 4 步实跑验证。
+  - **6 情绪档位**：`pet_emotion.py` 扩为 calm/happy/curious/sleepy/alert/sad 六档，映射表情、Live2D 白名单动作与 pitch/rate/breath 韵律。
+  - **P1 tokenizer 词表统一**：`P1RuntimeLM.attach_tokenizer_vocab()` + `P1Backend.status()` 显式输出 `model_vocab_size=32000`、`tokenizer_vocab=4512`、`effective_vocab_size=4512`、`vocab_unified=true`；token id 越界即拒绝。
+  - **多模态联合训练扩容**：新增 `experiments/train_multimodal_joint.py`（smoke/scale_small/scale_medium），支持可复现合成多模态数据、训练/评测/检查点保存加载；`scale_medium` 实跑 467,328 参数、120 步、loss 4.9032→0.0331、token accuracy 1.0（仍为合成数据，不冒充真实大规模预训练）。
+- 验证：相关 8 个测试文件 **50 passed**；`scripts/audit_architecture.py` OK（221 模块 = 74 主核 + 147 工具箱，覆盖率 100%，外部 ML 违规 0、跨层违规 0）。
+- 仍待执行（诚实边界）：真实云 GPU 上的 P1 长程 curriculum/replay 续训、真实多模态语料的大规模端到端预训练；SSD 只有在独立遗忘集/保留集评测通过后才考虑接入。

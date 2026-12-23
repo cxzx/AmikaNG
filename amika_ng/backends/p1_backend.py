@@ -157,6 +157,7 @@ class P1Backend:
                 raise FileNotFoundError(f"缺少 P1 tokenizer: {paths['tokenizer']}")
             model = P1RuntimeLM.load(paths["model"])
             tok = P1Tokenizer(paths["tokenizer"])
+            model.attach_tokenizer_vocab(tok.vocab_size)
             self._model, self._tok = model, tok
             self._load_error = None
             self._loaded_at = time.time()
@@ -257,6 +258,9 @@ class P1Backend:
             if self._model is not None:
                 s = self._model.summary()
                 info.update({"arch": "p1", "params": s["params"], "vocab_size": s["vocab_size"],
+                             "model_vocab_size": s.get("model_vocab_size"),
+                             "effective_vocab_size": s.get("effective_vocab_size"),
+                             "vocab_unified": s.get("vocab_unified"),
                              "d_model": s["d_model"], "n_layers": s["n_layers"], "n_heads": s["n_heads"],
                              "max_seq": s["max_seq"], "step": (s["meta"] or {}).get("step"),
                              "val_loss": (s["meta"] or {}).get("val_loss"),

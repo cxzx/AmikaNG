@@ -43,6 +43,21 @@ class P1RuntimeTests(unittest.TestCase):
         self.assertEqual(res["completion_tokens"], 3)
         self.assertEqual(res["ids"].shape, (1, 7))
 
+    def test_tokenizer_vocab_unification_and_id_bounds(self):
+        model, _, _ = _tiny_p1(vocab=12)
+        self.assertEqual(model.attach_tokenizer_vocab(8), 8)
+        s = model.summary()
+        self.assertEqual(s["model_vocab_size"], 12)
+        self.assertEqual(s["tokenizer_vocab_size"], 8)
+        self.assertEqual(s["effective_vocab_size"], 8)
+        self.assertTrue(s["vocab_unified"])
+        with self.assertRaises(ValueError):
+            model.attach_tokenizer_vocab(13)
+        with self.assertRaises(ValueError):
+            model.forward(np.array([[12]], dtype=np.int64))
+        with self.assertRaises(ValueError):
+            model.forward(np.array([[-1]], dtype=np.int64))
+
     def test_save_npz_and_load_with_sidecar(self):
         _, p, cfg = _tiny_p1()
         with tempfile.TemporaryDirectory() as td:

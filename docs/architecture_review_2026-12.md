@@ -254,13 +254,13 @@ flowchart LR
 
 ## ADR-015：青龙 AI 助理 × 自研多模态超级大模型统一架构（身份仅东方青龙·龙女）
 
-- 状态：Accepted（设计已实施为架构基线文档 `docs/architecture_qinglong_assistant_multimodal.md`；`multimodal_bridge` 与成长账本自动回填已于 2026-12-23 落实，见架构文档 §5.3；未执行的大规模训练不宣称）
+- 状态：Accepted（设计已实施为架构基线文档 `docs/architecture_qinglong_assistant_multimodal.md`；`multimodal_bridge`、成长账本自动回填、成长曲线矩阵入账、知识三态评测、SSD 研究工具、P1 curriculum/replay/snapshot、6 情绪档位、tokenizer 词表统一与多模态扩容脚本均已于 2026-12-23 落实，见架构文档 §5.3；未执行的大规模真实语料训练不宣称）
 - 背景：青龙 AI 助理（桌面/桌宠/CLI/gateway 编排与能力）与自研多模态超级大模型（`selfmodel` 文本/视觉/音频/对齐/训练）需要组合成一条可检查的研发主线；同时必须防止方向叙事漂移为「虚拟学生」或第三方人物化身。
 - 决策：确立 L0–L5 分层：L0 身份/安全（仅东方青龙·龙女、风险确认、质量门）→ L1 无状态交互入口 → L2 `SuperMultimodal` 助理编排（记忆/情绪/agent/能力/成长）→ L3 `selfmodel` 多模态模型核心（文本主干、`multimodal_io`、`multimodal_core`/`mm_lite`、`multimodal_alignment`、P1 检查点）→ L4 能力工具层 → L5 数据-训练-评测-成长飞轮。前端只经 `SuperMultimodal`/gateway 进入；模型只经 `resolve_brain()`/`ModelBackend` 接入；所有工具经 `CapabilityDispatcher` 风险分级；成长只接受固定评测证据。
 - 身份口径：产品实体只仅仅是东方青龙（龙女）；不是华智冰、不称虚拟学生、不做「华智冰式虚拟学生 × 东方青龙化身」；仅以华智冰项目公开能力路线（持续学习/阶段成长/创作推理编程情感/数据知识双轮/多模态）作为方向参考，全部 clean-room 自研。
 - 优化内容：新增统一架构文档与架构契约测试；显式固定多模态唯一链路；P1 云训练扩展语料/低学习率续训结果纳入模型资产登记证据；成长账本与审计门禁关联。
 - 权衡：+ 助理与模型组合边界清晰、可审计、身份不漂移；+ 已提供 `multimodal_bridge` 挂点并完成小规模多模态联合训练烟测与条件生成验证；− 烟测不等同于大规模端到端多模态预训练，P1 文本检查点与多模态编码器尚未做大规模联合训练。
-- 证据：2026-12-23 P1 扩展语料（7644 对，剔除固定门）从 step900 best 以 lr=6e-5 续训 3000 步：val_loss 1.7247、gate_loss 1.3444（前值 2.1221）；v3 权重已发布 Kaggle 权重集与 Model v2（58.5M）并归档 Drive `AmikaNG/p1/ckpt_v3`；本机 `amika_p1` 后端经 deploy 落盘后 HTTP 真实推理返回 `"你好！我是艾米卡，"`；成长账本自动回填真实 v3 meta（val_loss 1.7247 / gate_loss 1.3444，passed=false）；多模态桥接烟测 30 步 loss 4.1804→2.1306；`scripts/audit_architecture.py` OK（219 模块=72 主核+147 工具箱，覆盖率 100%，外部 ML/跨层违规 0）；`tests/test_architecture_qinglong.py` 通过。
+- 证据：2026-12-23 P1 扩展语料（7644 对，剔除固定门）从 step900 best 以 lr=6e-5 续训 3000 步：val_loss 1.7247、gate_loss 1.3444（前值 2.1221）；v3 权重已发布 Kaggle 权重集与 Model v2（58.5M）并归档 Drive `AmikaNG/p1/ckpt_v3`；本机 `amika_p1` 后端经 deploy 落盘后 HTTP 真实推理返回 `"你好！我是艾米卡，"`；成长账本自动回填真实 v3 meta（val_loss 1.7247 / gate_loss 1.3444，passed=false）；`eval_harness.py --growth --seeds 1 --steps 40` 三臂曲线转矩阵写入成长账本（3 条记录）；多模态扩容 `scale_medium` 467,328 参数/120 步 eval loss 4.9032→0.0331、token accuracy 1.0（合成数据）；P1 后端状态 `model_vocab=32000/tokenizer_vocab=4512/effective_vocab=4512/vocab_unified=true`；`scripts/audit_architecture.py` OK（221 模块=74 主核+147 工具箱，覆盖率 100%，外部 ML/跨层违规 0）；相关 8 个测试文件 50 passed。
 
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。

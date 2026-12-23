@@ -109,6 +109,61 @@ def continual_metrics(matrix: Any, baseline: Optional[Any] = None) -> dict[str, 
     return {"bwt": bwt, "fwt": fwt, "forgetting": forgetting}
 
 
+def curve_to_task_matrix(curve: Any, task_names: Optional[Any] = None) -> dict[str, Any]:
+    """把 eval_harness --growth 的 checkpoint 曲线转成“训练阶段 × 任务”方阵。
+
+    曲线每项至少包含 ``step`` 以及各任务的分数/损失字段。优先使用 top1 类
+    分数（越高越好）；没有 top1 时把 loss 转成单调的 ``1/(1+loss)`` 分数。
+    2 个任务时取最早与最后两个 checkpoint 作为两个训练阶段；任务更多时
+    等距抽取对应数量的 checkpoint。该矩阵只用于迁移指标计算，不替代原始曲线。
+    """
+    if not isinstance(curve, (list, tuple)) or len(curve) < 2:
+        raise ValueError("growth curve 至少需要 2 个 checkpoint")
+    names = list(task_names or ("eval", "retention"))
+    if len(names) < 2:
+        raise ValueError("task_names 至少需要 2 个任务")
+    top_keys = {"eval": "top1", "retention": "retention_top1"}
+    loss_keys = {"eval": "eval_loss", "retention": "retention_loss"}
+    rows: list[list[float]] = []
+    steps: list[int] = []
+    fallback = False
+    for item in curve:
+        if not isinstance(item, dict):
+            raise ValueError("growth curve 每项必须是字典")
+        vals: list[float] = []
+        for name in names:
+            top_key = top_keys.get(name, f"{name}_top1")
+            loss_key = loss_keys.get(name, f"{name}_loss")
+            if item.get(top_key) is not None:
+                v = float(item[top_key])
+            elif item.get(loss_key) is not None:
+                loss = float(item[loss_key])
+                if not np.isfinite(loss):
+                    raise ValueError(f"growth curve 的 {loss_key} 包含 NaN/Inf")
+                v = 1.0 / (1.0 + max(0.0, loss))
+                fallback = True
+            else:
+                raise ValueError(f"growth curve 缺少 {top_key}/{loss_key}")
+            if not np.isfinite(v):
+                raise ValueError(f"growth curve 的 {name} 指标包含 NaN/Inf")
+            vals.append(v)
+        rows.append(vals)
+        steps.append(int(item.get("step", len(steps))))
+    n = len(names)
+    if n == 2:
+        idxs = [0, len(rows) - 1]
+    else:
+        idxs = [int(round(i * (len(rows) - 1) / (n - 1))) for i in range(n)]
+    matrix = [rows[i] for i in idxs]
+    return {
+        "matrix": matrix,
+        "task_names": names,
+        "stage_steps": [steps[i] for i in idxs],
+        "source_metric": "loss_score_1/(1+loss)" if fallback else "top1",
+        "curve_points": len(rows),
+    }
+
+
 def _default_dir(store_dir: Optional[str | os.PathLike] = None) -> Path:
     if store_dir:
         return Path(store_dir)
@@ -192,7 +247,10 @@ class GrowthLedger:
             "passed": passed,
         }
 
-    def record(self, metrics: Optional[dict[str, Any]], notes: str = "") -> dict[str, Any]:
+    def record(self, metrics: Optional[dict[str, Any]], notes: str = "",
+               *, evaluation_matrix: Optional[Any] = None,
+               task_names: Optional[Any] = None,
+               stage_steps: Optional[Any] = None) -> dict[str, Any]:
         ev = self.evaluate(metrics)
         idx = int(self.state.get("semester_index") or 0)
         rec = {
@@ -209,6 +267,12 @@ class GrowthLedger:
             "passed": ev["passed"],
             "notes": str(notes or ""),
         }
+        if evaluation_matrix is not None:
+            rec["evaluation_matrix"] = evaluation_matrix
+            if task_names is not None:
+                rec["task_names"] = list(task_names)
+            if stage_steps is not None:
+                rec["stage_steps"] = list(stage_steps)
         advanced_to = None
         graduated = False
         if ev["passed"]:
@@ -284,9 +348,14 @@ def growth_status(store_dir: Optional[str | os.PathLike] = None) -> dict[str, An
 
 
 def growth_record(metrics: Optional[dict[str, Any]] = None, notes: str = "",
-                  store_dir: Optional[str | os.PathLike] = None) -> dict[str, Any]:
+                  store_dir: Optional[str | os.PathLike] = None,
+                  *, evaluation_matrix: Optional[Any] = None,
+                  task_names: Optional[Any] = None,
+                  stage_steps: Optional[Any] = None) -> dict[str, Any]:
     """记录一次成长评测并判定是否晋级下一学期。"""
-    return GrowthLedger(store_dir).record(metrics or {}, notes=notes)
+    return GrowthLedger(store_dir).record(
+        metrics or {}, notes=notes, evaluation_matrix=evaluation_matrix,
+        task_names=task_names, stage_steps=stage_steps)
 
 
 def growth_plan(store_dir: Optional[str | os.PathLike] = None) -> dict[str, Any]:
@@ -318,6 +387,8 @@ def growth_record_from_meta(meta_path: str | os.PathLike, notes: str = "",
             if src.get(key) is not None:
                 metrics[key] = src[key]
     matrix = doc.get("evaluation_matrix") if doc.get("evaluation_matrix") is not None else doc.get("task_matrix")
+    task_names = doc.get("task_names") if doc.get("task_names") is not None else doc.get("tasks")
+    stage_steps = doc.get("stage_steps") if doc.get("stage_steps") is not None else doc.get("snapshot_steps")
     if matrix is not None:
         baseline = doc.get("baseline") if doc.get("baseline") is not None else doc.get("task_baseline")
         computed = continual_metrics(matrix, baseline=baseline)
@@ -329,8 +400,36 @@ def growth_record_from_meta(meta_path: str | os.PathLike, notes: str = "",
         if doc.get(key) is not None:
             tag_parts.append(f"{key}={doc[key]}")
     note = "; ".join(tag_parts + ([str(notes)] if notes else []))
-    out = GrowthLedger(store_dir).record(metrics, notes=note)
+    out = GrowthLedger(store_dir).record(
+        metrics, notes=note, evaluation_matrix=matrix,
+        task_names=task_names, stage_steps=stage_steps)
     out["source"] = str(p)
+    if matrix is not None:
+        out["evaluation_matrix"] = matrix
+        out["task_names"] = list(task_names) if task_names is not None else None
+    return out
+
+
+def growth_record_from_curve(curve: Any, notes: str = "",
+                             store_dir: Optional[str | os.PathLike] = None,
+                             *, task_names: Optional[Any] = None,
+                             arm: str = "") -> dict[str, Any]:
+    """把 checkpoint 成长曲线转成阶段×任务矩阵并自动写入成长账本。"""
+    conv = curve_to_task_matrix(curve, task_names=task_names)
+    computed = continual_metrics(conv["matrix"])
+    metrics: dict[str, Any] = {k: v for k, v in computed.items() if v is not None}
+    tag = "growth_curve"
+    if arm:
+        tag += f":{arm}"
+    note = f"source={tag}; stages={conv['stage_steps']}; metric={conv['source_metric']}"
+    if notes:
+        note += f"; {notes}"
+    out = GrowthLedger(store_dir).record(
+        metrics, notes=note, evaluation_matrix=conv["matrix"],
+        task_names=conv["task_names"], stage_steps=conv["stage_steps"])
+    out.update({"ok": bool(out.get("ok")), "curve_points": conv["curve_points"],
+                "source_metric": conv["source_metric"], "evaluation_matrix": conv["matrix"],
+                "task_names": conv["task_names"], "stage_steps": conv["stage_steps"]})
     return out
 
 

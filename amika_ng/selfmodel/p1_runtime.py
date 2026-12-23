@@ -76,6 +76,7 @@ class P1RuntimeLM:
         self.params: dict[str, np.ndarray] = {}
         if params is not None:
             self.params = {k: np.asarray(v, dtype=self.dtype) for k, v in params.items()}
+        self.tokenizer_vocab_size: Optional[int] = None
         self._validate_params()
 
     def _validate_params(self) -> None:
@@ -90,6 +91,23 @@ class P1RuntimeLM:
             raise ValueError(f"P1 权重缺少参数: {missing[:6]}")
         if self.params["emb.weight"].shape[0] < self.vocab_size:
             self.vocab_size = int(self.params["emb.weight"].shape[0])
+            self.cfg["vocab"] = self.vocab_size
+        self.model_vocab_size = int(self.params["emb.weight"].shape[0]) if self.params else int(self.vocab_size)
+
+    def attach_tokenizer_vocab(self, vocab_size: int) -> int:
+        """统一 tokenizer 词表口径：tokenizer id 必须落在模型嵌入行数内。
+
+        权重词表可以大于 tokenizer（尾部是未使用/预留行）；但 tokenizer 不能大于
+        模型词表，否则生成 id 会越界。返回有效词表大小。
+        """
+        v = int(vocab_size)
+        if v < 1:
+            raise ValueError("tokenizer vocab_size 必须为正整数")
+        if v > self.vocab_size:
+            raise ValueError(f"tokenizer 词表 {v} 超过模型词表 {self.vocab_size}")
+        self.tokenizer_vocab_size = v
+        self.cfg["tokenizer_vocab"] = v
+        return v
 
     @classmethod
     def load(cls, path: str | Path, *, dtype=np.float32) -> "P1RuntimeLM":
@@ -118,9 +136,16 @@ class P1RuntimeLM:
         return cls(meta, params, meta=meta, dtype=dtype)
 
     def summary(self) -> dict:
-        return {"arch": "p1", "vocab_size": self.vocab_size, "d_model": self.d_model,
-                "n_layers": self.n_layers, "n_heads": self.n_heads, "d_ff": self.d_ff,
-                "max_seq": self.max_seq, "params": int(sum(v.size for v in self.params.values())),
+        tok_vocab = self.tokenizer_vocab_size
+        eff = min(self.vocab_size, tok_vocab) if tok_vocab else self.vocab_size
+        return {"arch": "p1", "vocab_size": self.vocab_size,
+                "model_vocab_size": self.model_vocab_size,
+                "tokenizer_vocab_size": tok_vocab,
+                "effective_vocab_size": eff,
+                "vocab_unified": bool(tok_vocab is None or tok_vocab <= self.vocab_size),
+                "d_model": self.d_model, "n_layers": self.n_layers, "n_heads": self.n_heads,
+                "d_ff": self.d_ff, "max_seq": self.max_seq,
+                "params": int(sum(v.size for v in self.params.values())),
                 "meta": dict(self.meta)}
 
     def forward(self, ids: np.ndarray, *, return_hidden: bool = False) -> np.ndarray:
@@ -129,6 +154,8 @@ class P1RuntimeLM:
             ids = ids[None, :]
         if ids.ndim != 2:
             raise ValueError("ids 形状应为 (B,T)")
+        if ids.size and (int(ids.min()) < 0 or int(ids.max()) >= self.vocab_size):
+            raise ValueError(f"token id 超出模型词表范围 [0,{self.vocab_size})")
         if ids.shape[1] > self.max_seq:
             ids = ids[:, -self.max_seq:]
         b, t = ids.shape

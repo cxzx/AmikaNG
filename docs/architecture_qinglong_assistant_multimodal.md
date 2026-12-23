@@ -149,20 +149,29 @@ flowchart TD
 - **P1 检查点本地推理与部署**：`p1_runtime.py`（纯 NumPy 前向：learned position、LayerNorm、因果注意力、GELU、独立 lm head）与 `backends/p1_backend.py`（provider_type `amika_p1`，加载 `model.npz`/`best.npz` + `tokenizer.json` + `best.meta.json`）接入 `router.py` 与 `deploy apply --arch p1`。v3 权重（234,006,772 bytes，SHA256 `4f7b4efd…5597f7`，58,496,000 参数）落盘部署后 `deploy verify` 通过、`deploy doctor` 7/7，本机 `serve` 的 `/v1/chat/completions` 真实返回 `"你好！我是艾米卡，"`（4 tokens，约 5.42s）。
 - **成长账本自动回填**：`growth.py` 新增 `growth_record_from_meta()/backfill_growth_from_meta()`，CLI 新增 `growth ingest-meta --meta-file` / `ingest-p1`。已对真实 v3 `best.meta.json` 落账：`val_loss=1.7246621064841747`、`gate_loss=1.344400445620219`，`passed=false`，缺失能力 `creation/knowledge`；损失只作为损失记录，不伪造能力分。
 - **发布与同步**：Kaggle 权重数据集 v3（step3000）与 Kaggle Models v2（58.5M，4 个文件）已发布；Google Drive 归档在 `AmikaNG/p1/ckpt_v3`（`best.npz`、`best.pt`、`last.pt`、`best.meta.json`、`tokenizer.json`、`train.log`、`relay_meta.json`）。
-- P2 仍保留：P1 云训练 kit 的 curriculum/replay/快照评测同步、6 情绪档位表情/动作/韵律映射。
+- **成长曲线自动入账**：`eval_harness.py --growth` 新增 `retention_top1`，把每条 checkpoint 曲线经 `growth.curve_to_task_matrix()` 转成 2×2“训练阶段×任务（eval/retention）”矩阵，再调用 `growth_record_from_curve()` 自动写入 `experiments/eval_runs/growth_ledger/growth_ledger.json`；账本记录同时保存 `evaluation_matrix/task_names/stage_steps/bwt/forgetting`。已用 1 种子×40 步真实跑出三臂矩阵并落账（结果见 `experiments/eval_harness_results.json` 与 `docs/eval_report_latest.md`）。
+- **知识事实性三态评测**：新增 `selfmodel/knowledge_eval.py` 与能力 `eval.knowledge_factuality`，区分 `correct / incorrect / not_attempted`，输出 `abstention_rate`、`answered_rate`、`precision_when_answered`；不把弃权混进答错率。
+- **SSD 机器遗忘研究工具**：新增 `selfmodel/unlearning.py`（`estimate_fisher` / `selective_synaptic_dampening` / `unlearning_score`），只对高重要性且未受保护的权重做有界抑制；明确标注 research-only，不接入自动训练/线上推理。
+- **P1 云训练 kit 补齐**：`tools/p1/train.py` 新增 `--curriculum-stages`（按样本长度由易到难分阶段）、`--replay-ratio`（旧阶段回放）、`--snapshot-steps`（生成 `snap_<step>.pt`、`snap_<step>.meta.json` 与 `snapshots.json` 供本地评测同步）；已用 6 条小语料 4 步实跑验证课程+回放+快照落盘。
+- **6 情绪档位映射**：`pet_emotion.py` 扩为 calm/happy/curious/sleepy/alert/sad 六档，每档映射到表情、Live2D 动作白名单动作与韵律参数（pitch/rate/breath）；已接入 `apply()` 与 `AvatarRenderer` 原有情绪接线。
+- **P1 tokenizer 词表口径统一**：`P1RuntimeLM.attach_tokenizer_vocab()` 校验 tokenizer 词表不得越界并把有效词表记为 4512；`P1Backend` 状态显式输出 `model_vocab_size=32000`、`tokenizer_vocab=4512`、`effective_vocab_size=4512`、`vocab_unified=true`。
+- **多模态联合训练扩容**：新增 `experiments/train_multimodal_joint.py`（smoke / scale_small / scale_medium preset），支持可复现合成多模态数据、训练/评测/检查点保存加载；`scale_medium` 实跑 467,328 参数、120 步、loss 4.9032→0.0331、token accuracy 1.0（仍为合成数据，不冒充真实大规模预训练）。
+- 剩余：P1 真实云端 curriculum/replay 长程续训与真实多模态语料大规模预训练需 GPU 预算，当前只完成本机小规模验证。
 
 ## 6. 本轮实测证据
 
 - P1 扩展语料低学习率续训（2026-12-23）：语料 7644 对（6880 训练 / 764 验证，剔除固定评测门 12 条 prompt），从 `best.pt`（step900，gate 2.1221）继续，`lr=6e-5, warmup=100, steps=3000`；最终 **val_loss 1.7247，gate_loss 1.3444**（较 2.1221 显著下降），`best.pt` 与 `best.npz` 已产出。
 - 部署与推理：v3 `best.npz` 落盘 `deploy` 清单 `arch=p1`、`engine=amika_p1`、`model=model.npz`、`sha256=4f7b4efd…5597f7`，`verify ok=true`、`doctor 7/7`；HTTP `/v1/chat/completions` 200 返回 `"你好！我是艾米卡，"`。
 - 多模态烟测：`bridge.npz` 8320 参数，30 步 loss 4.1804 → 2.1306，`SuperMultimodal.multimodal_status()` loaded=true、modalities=[text,image,audio]、条件生成返回 ids shape [1,6]。
+- 多模态扩容实跑：`scale_medium` preset 467,328 参数、120 步（9.1s CPU），eval loss 4.9032 → 0.0331、token accuracy 6×8=48 tokens 上 1.0，检查点 `model.npz` 保存后可重新加载；数据为确定性合成文本/图像/音频，不代表真实语料泛化。
+- 成长矩阵实跑：`eval_harness.py --growth --seeds 1 --steps 40` 三臂均产出阶段×任务矩阵并写入 `experiments/eval_runs/growth_ledger/growth_ledger.json`（3 条记录，每条含 `evaluation_matrix/task_names/stage_steps/bwt/forgetting`）；小步数只验证链路，不据此宣称正迁移。
 - 成长账本：`growth_ledger/growth_ledger.json` 记录 v3 `val_loss=1.7246621064841747`、`gate_loss=1.344400445620219`、`passed=false`、`missing=[creation,knowledge]`，`notes` 含 `source=best.meta.json; step=3000`。
-- 架构审计：`AmikaNG 架构审计: OK; 219 模块 = 72 主核 + 147 工具箱; 覆盖率 100%; 外部 ML 违规 0; 跨层违规 0; 旧推理残留 0`。
-- 测试：`tests/test_p1_runtime_bridge_growth.py` + `tests/test_architecture_qinglong.py` 8 passed；身份测试 `test_selfmodel_growth.py`、`test_selfmodel_prompt_eval.py` 保持通过。
+- 架构审计：`AmikaNG 架构审计: OK; 221 模块 = 74 主核 + 147 工具箱; 覆盖率 100%; 外部 ML 违规 0; 跨层违规 0; 旧推理残留 0`。
+- 测试：`test_selfmodel_growth.py` + `test_p1_runtime_bridge_growth.py` + `test_pet_emotion.py` + `test_selfmodel_knowledge_unlearning.py` + `test_selfmodel_prompt_eval.py` + `test_selfmodel_multimodal_training.py` + `test_p1_kit.py` + `test_architecture_qinglong.py` 共 50 passed。
 
 ## 7. 风险与诚实边界
 
-- 多模态联合训练烟测只验证了编码器—桥接—生成—保存/加载链路和梯度下降，使用小尺寸合成图像/音频与 8320 参数模型；它不等同于大规模端到端多模态预训练，也不宣称达到商用多模态大模型效果。
-- 成长账本自动回填当前记录 P1 的 `val_loss/gate_loss` 与真实 `source`，未把 loss 映射成能力分；`passed=false` 且未替代完整 `eval_harness` 成长曲线、记忆保持与固定提示评测，晋级仍需真实能力评测通过。
-- P1 tokenizer 实际 `get_vocab_size()=4512`，与配置 `vocab_size=32000` 不一致；解码层在加载时补 ByteLevel decoder，纯 NumPy 推理端以字节级兜底，后续应统一 tokenizer 与配置。
+- 多模态联合训练已从 8320 参数/30 步烟测扩到 467,328 参数/120 步可复现脚本与检查点，但仍是确定性合成数据；真实大规模端到端多模态预训练需要真实语料与 GPU 预算，当前不宣称达到商用多模态大模型效果。
+- 成长账本自动回填已记录 P1 的 `val_loss/gate_loss` 与真实 `source`，未把 loss 映射成能力分；`--growth` 矩阵已自动入账，但本次仅 1 种子×40 步的小预算验证，`passed=false` 仍如实保留，晋级需真实能力评测通过。
+- P1 tokenizer 词表口径已在运行时显式统一（模型嵌入 32000 行、tokenizer 4512、有效词表 4512，token id 越界即拒绝）；训练 kit 的配置仍保留 32000 模型容量，后续新训可按词表实际大小选择更紧凑配置。
 - 云端训练依赖 Kaggle/Colab 配额与网络；权重需下载/登记后本机才可复现，存在版本漂移风险（用 `deploy.py` 清单哈希缓解）。

@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from amika_ng.selfmodel import train as T  # noqa: E402
 from amika_ng.selfmodel.latent_moe import LatentMoELM  # noqa: E402
+from amika_ng.selfmodel import growth as G  # noqa: E402
 
 EVAL_TEXTS = [
     "你好，请介绍一下你自己",
@@ -180,6 +181,8 @@ def main() -> None:
                     help="不重训：读取已有 eval_harness_results.json 重算配对/准出并重写报告")
     ap.add_argument("--growth", action="store_true",
                     help="成长曲线模式：课程学习+回放+checkpoint 快照序列评测+旧知识保持红线")
+    ap.add_argument("--growth-store", default=None,
+                    help="成长账本目录（--growth 时默认 experiments/eval_runs/growth_ledger）")
     args = ap.parse_args()
     if args.from_json:
         results = json.loads((ROOT / "experiments" / "eval_harness_results.json")
@@ -206,6 +209,9 @@ def main() -> None:
         "per_seed": align_per_seed}
     if args.growth:
         results["growth_curve"] = {}
+        results["growth_matrices"] = {}
+        growth_store = (Path(args.growth_store).expanduser() if args.growth_store
+                        else (ROOT / "experiments" / "eval_runs" / "growth_ledger"))
     for name, spec in ARMS.items():
         per_seed = []
         growth_arm = []
@@ -234,9 +240,23 @@ def main() -> None:
                     curve.append({"step": sn["step"], "val_loss": sn["val_loss"],
                                   "eval_loss": float(np.mean([r["loss"] for r in er])),
                                   "top1": float(np.mean([r["top1"] for r in er])),
-                                  "retention_loss": float(np.mean([r["loss"] for r in rr]))})
+                                  "retention_loss": float(np.mean([r["loss"] for r in rr])),
+                                  "retention_top1": float(np.mean([r["top1"] for r in rr]))})
                 growth_arm.append({"seed": sd, "curve": curve})
-                print(name, sd, "growth", [round(c["eval_loss"], 3) for c in curve], flush=True)
+                g_out = G.growth_record_from_curve(
+                    curve, notes=f"eval_harness --growth arm={name} seed={sd}",
+                    store_dir=growth_store, arm=f"{name}:s{sd}")
+                results["growth_matrices"][f"{name}:s{sd}"] = {
+                    "bwt": g_out["record"].get("bwt"),
+                    "fwt": g_out["record"].get("fwt"),
+                    "forgetting": g_out["record"].get("forgetting"),
+                    "evaluation_matrix": g_out["evaluation_matrix"],
+                    "task_names": g_out["task_names"],
+                    "stage_steps": g_out["stage_steps"],
+                    "source_metric": g_out["source_metric"],
+                }
+                print(name, sd, "growth", [round(c["eval_loss"], 3) for c in curve],
+                      "matrix", g_out["evaluation_matrix"], flush=True)
         results["arms"][name] = per_seed
         if args.growth:
             results["growth_curve"][name] = growth_arm
@@ -325,6 +345,13 @@ def finalize(results: dict) -> None:
                 seq = " → ".join(f"s{c['step']}:{c['eval_loss']:.3f}/ret{c['retention_loss']:.3f}"
                                  for c in run["curve"])
                 lines.append(f"- {name} seed{run['seed']}: {seq}")
+    if results.get("growth_matrices"):
+        lines += ["", "## 成长阶段×任务矩阵与迁移指标（top1 越高越好）", ""]
+        for key, g in results["growth_matrices"].items():
+            mat = g.get("evaluation_matrix") or []
+            flat = " / ".join("[" + ",".join(f"{float(v):.3f}" for v in row) + "]" for row in mat)
+            lines.append(f"- {key}: tasks={g.get('task_names')} steps={g.get('stage_steps')} "
+                         f"matrix={flat} bwt={g.get('bwt')} forgetting={g.get('forgetting')}")
     if results.get("mm_alignment"):
         lines += ["", "## 多模态对齐（自研 InfoNCE 双塔；hit@1 越高越好）", ""]
         for sd, v in results["mm_alignment"].items():

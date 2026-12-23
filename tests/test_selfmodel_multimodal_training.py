@@ -1,5 +1,8 @@
 """多模态训练 / 评估 / 生成统一封装测试。"""
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 import amika_ng  # noqa: F401
 import numpy as np
@@ -77,6 +80,23 @@ class MultimodalTrainingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             train_multimodal(model, [{"text_ids": np.array([[0]]),
                                       "targets": np.array([[1]])}], steps=0)
+
+
+    def test_joint_scale_script_smoke_preset_and_checkpoint(self):
+        root = Path(__file__).resolve().parents[1]
+        if str(root) not in sys.path:
+            sys.path.insert(0, str(root))
+        from experiments.train_multimodal_joint import build_batches, run
+        batches = build_batches(6, 3, image_size=8, audio_frames=16)
+        self.assertEqual(len(batches), 2)
+        self.assertEqual(batches[0]["image"].shape, (3, 8, 8, 3))
+        with tempfile.TemporaryDirectory() as td:
+            meta = run("smoke", steps=2, out_dir=td, seed=0)
+            self.assertTrue(meta["checkpoint_reload_ok"])
+            self.assertEqual(meta["preset"], "smoke")
+            self.assertTrue((Path(td) / "model.npz").is_file())
+            self.assertTrue((Path(td) / "metrics.json").is_file())
+            self.assertLessEqual(meta["last_loss"], meta["first_loss"] * 1.5)
 
 
 if __name__ == "__main__":

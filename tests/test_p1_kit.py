@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "tools" / "p1"))
 
 from model import P1Model  # noqa: E402
 from convert import ckpt_to_npz, npz_to_ckpt  # noqa: E402
+from train import parse_steps, CurriculumBatcher, curriculum_items  # noqa: E402
 
 TINY = {"vocab": 96, "d_model": 32, "n_layers": 2, "n_heads": 2, "d_ff": 64, "max_seq": 32}
 
@@ -92,6 +93,31 @@ def test_npz_roundtrip(tmp_path):
     sd = torch.load(back, map_location="cpu")["model"]
     for k, v in m.state_dict().items():
         assert torch.allclose(sd[k], v, atol=1e-6)
+
+
+def test_parse_steps_and_curriculum_replay_batcher():
+    assert parse_steps("10, 5,5") == [5, 10]
+
+    class _Enc:
+        def __init__(self, ids):
+            self.ids = ids
+
+    class _Tok:
+        def encode(self, text):
+            return _Enc([(ord(c) % 60) + 1 for c in text])
+
+        def token_to_id(self, token):
+            return 0
+
+    rows = [{"prompt": "a" * i, "response": "b" * i} for i in range(1, 7)]
+    items = curriculum_items(rows, _Tok(), max_seq=32, stages=3)
+    assert len(items) == 6
+    assert {it["stage"] for it in items} == {0, 1, 2}
+    batcher = CurriculumBatcher(items, batch_size=4, stages=3, replay_ratio=0.5, pad_id=0)
+    early = batcher.batch(0, 100)
+    late = batcher.batch(90, 100)
+    assert early.shape[0] == 4 and late.shape[0] == 4
+    assert int(early.max()) <= 60 and int(late.max()) <= 60
 
 
 def test_eval_gate_file_is_jsonl():
