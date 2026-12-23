@@ -3796,7 +3796,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_dsweb = sub.add_parser("dsweb", aliases=["deepseek-web"],
                              help="DeepSeek 网页版接入（0.22.0）：userToken 登录、模型列表、状态、网页对话（非官方接口）")
-    p_dsweb.add_argument("dsweb_action", choices=["status", "models", "token", "chat", "clear"])
+    p_dsweb.add_argument("dsweb_action", choices=["status", "models", "token", "login", "relogin", "chat", "clear"])
     p_dsweb.add_argument("text", nargs="*", help="chat 的问题；token 的 userToken 值")
     p_dsweb.add_argument("--model", default=None, help="chat 使用的网页模型：deepseek-web-chat（快速）或 deepseek-web-reasoner（深度思考）")
     p_dsweb.add_argument("--token", default=None, help="直接提供 userToken（不写入配置，单次使用）")
@@ -4059,6 +4059,31 @@ def cmd_dsweb(args) -> int:
         masked = tok[:6] + "…" + tok[-4:] if len(tok) > 14 else "***"
         print(f"{'✓ 已保存' if ok else '已临时设置（未写入配置）'} DeepSeek 网页版 userToken（{masked}，长度 {len(tok)}）")
         print("提示：userToken 来自 chat.deepseek.com 登录后的浏览器 LocalStorage；它等同于网页登录凭据，请勿分享。")
+        return 0
+    if action in ("login", "relogin"):
+        # login：有头浏览器人工登录一次，登录态存进持久化档案；
+        # relogin：无头自动续登（档案 cookie 或配置里的账号密码）。
+        from .backends import deepseek_login as dl
+        try:
+            if action == "login":
+                tok = dl.login_interactive(pcfg, base_dir=base_dir)
+            else:
+                tok = dl.fetch_token(pcfg, base_dir=base_dir)
+        except dl.NeedManualLogin as exc:
+            print(f"✗ {exc}", file=sys.stderr)
+            return 1
+        if not tok:
+            print("✗ 没读到 userToken", file=sys.stderr)
+            return 1
+        if idx is None:
+            config.setdefault("providers", []).append(pcfg)
+        written = dl.persist_token(pcfg, tok, base_dir=base_dir,
+                                  config_path=str(config.get("_config_path") or ""))
+        masked = tok[:6] + "…" + tok[-4:] if len(tok) > 14 else "***"
+        print(f"✓ DeepSeek 网页版令牌已更新（{masked}，长度 {len(tok)}）")
+        for w in written:
+            print(f"  已写入: {w}")
+        print(f"  浏览器档案: {pcfg.get('profile_dir') or (base_dir / 'data' / dl.DEFAULT_PROFILE_NAME)}")
         return 0
     if action == "clear":
         if idx is not None:

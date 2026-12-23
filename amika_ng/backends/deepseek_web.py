@@ -91,6 +91,12 @@ def resolve_token(cfg: Optional[dict] = None, *, base_dir: Optional[Path] = None
     return raw
 
 
+def _is_auth_problem(text: str) -> bool:
+    """判断错误是不是"登录态没了"——这类才值得触发自动重登。"""
+    s = str(text or "")
+    return any(k in s for k in ("登录态已失效", "INVALID_TOKEN", "40003", "尚未配置 userToken"))
+
+
 def _role_label(role: str) -> str:
     r = str(role or "").lower()
     if r == "system":
@@ -299,7 +305,46 @@ class DeepSeekWebBackend:
         self._transport = transport  # 测试可注入：callable(method, path, ...)（可选）
         self._last_error: Optional[str] = None
         self._last_ok_at: Optional[float] = None
+        self._login_tried_at: float = 0.0
+        self._login_error: str = ""
         self._stats = {"requests": 0, "errors": 0, "sessions": 0}
+
+    # ------------------------------------------------------------ 自动续登
+    def _ensure_token(self, *, auto: bool = True, force: bool = False) -> bool:
+        """确保有可用令牌；没有就用持久化浏览器档案自动续登一次。"""
+        if self.token_present() and not force:
+            return True
+        if not auto or not bool(self.cfg.get("auto_login", True)):
+            if not self.token_present():
+                raise BackendUnavailable(self._login_error or
+                                         "DeepSeek 网页版尚未配置 userToken（自动续登已关闭）")
+            return True
+        now = time.time()
+        if not force and (now - self._login_tried_at) < 60:
+            if self.token_present():
+                return True
+            raise BackendUnavailable(self._login_error or "DeepSeek 网页版登录态不可用（续登冷却中）")
+        self._login_tried_at = now
+        try:
+            from .deepseek_login import NeedManualLogin, fetch_token, persist_token
+        except Exception as exc:  # noqa: BLE001
+            self._login_error = f"自动续登模块不可用：{exc}"
+            raise BackendUnavailable(self._login_error) from exc
+        try:
+            token = fetch_token(self.cfg, base_dir=self.base_dir)
+        except NeedManualLogin as exc:
+            self._login_error = str(exc)
+            raise BackendUnavailable(f"DeepSeek 网页版自动重登未成功：{exc}") from exc
+        except Exception as exc:  # noqa: BLE001
+            self._login_error = f"自动重登异常：{exc}"
+            raise BackendUnavailable(self._login_error) from exc
+        if not token:
+            self._login_error = "自动重登没读到 userToken"
+            raise BackendUnavailable(self._login_error)
+        persist_token(self.cfg, token, base_dir=self.base_dir,
+                      config_path=str(self.full_config.get("_config_path") or ""))
+        self._login_error = ""
+        return True
 
     # ------------------------------------------------------------ 模型目录
     def owns_model(self, model: object) -> bool:
@@ -620,11 +665,7 @@ class DeepSeekWebBackend:
     def chat(self, messages, *, model: Optional[str] = None, max_tokens: Optional[int] = None,
              temperature: Optional[float] = None, tools: Optional[list] = None, **_: object) -> ChatResult:
         del tools, max_tokens, temperature
-        if not self.token_present():
-            raise BackendUnavailable(
-                "DeepSeek 网页版尚未配置 userToken：请登录 chat.deepseek.com，在浏览器开发者工具 "
-                "Application → Local Storage → chat.deepseek.com → userToken 复制其值，然后运行 "
-                "`amika-ng dsweb token <userToken>` 或设置环境变量 DEEPSEEK_WEB_TOKEN")
+        self._ensure_token(auto=True)
         prompt = flatten_messages_for_web(messages)
         if not prompt:
             raise BackendError("DeepSeek 网页版请求内容为空")
@@ -633,8 +674,18 @@ class DeepSeekWebBackend:
         started = time.time()
         sid = ""
         try:
-            sid = self.create_session()
-            out = self._completion(sid, prompt, thinking_enabled=thinking)
+            try:
+                sid = self.create_session()
+                out = self._completion(sid, prompt, thinking_enabled=thinking)
+            except BackendUnavailable as exc:
+                # 登录态被踢 → 自动续登一次再重试（只重试一次，避免打转）
+                if _is_auth_problem(str(exc)) and self._ensure_token(auto=True, force=True):
+                    if sid and self.auto_delete:
+                        self.delete_session(sid)
+                    sid = self.create_session()
+                    out = self._completion(sid, prompt, thinking_enabled=thinking)
+                else:
+                    raise
         except BackendUnavailable as exc:
             self._last_error = str(exc)
             raise
@@ -660,15 +711,24 @@ class DeepSeekWebBackend:
     def stream_chat(self, messages, *, model: Optional[str] = None, max_tokens: Optional[int] = None,
                     temperature: Optional[float] = None, tools: Optional[list] = None, **_: object) -> Iterator[StreamChunk]:
         del tools, max_tokens, temperature
-        if not self.token_present():
-            raise BackendUnavailable("DeepSeek 网页版尚未配置 userToken，请运行 amika-ng dsweb token <userToken>")
+        self._ensure_token(auto=True)
         prompt = flatten_messages_for_web(messages)
         model_id, thinking = self._resolve_thinking(model)
         self._stats["requests"] += 1
-        sid = self.create_session()
+        sid = ""
         try:
+            try:
+                sid = self.create_session()
+                out = self._completion(sid, prompt, thinking_enabled=thinking)
+            except BackendUnavailable as exc:
+                if _is_auth_problem(str(exc)) and self._ensure_token(auto=True, force=True):
+                    if sid and self.auto_delete:
+                        self.delete_session(sid)
+                    sid = self.create_session()
+                    out = self._completion(sid, prompt, thinking_enabled=thinking)
+                else:
+                    raise
             # 为保持接口简单，流式基于完整聚合后分块输出；同时保留 thinking 在 raw/最终块不可见。
-            out = self._completion(sid, prompt, thinking_enabled=thinking)
             text = out["text"]
             for i in range(0, len(text), 12):
                 yield StreamChunk(delta=text[i:i + 12], done=False, model=model_id)

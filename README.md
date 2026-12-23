@@ -263,7 +263,15 @@
 
 - **Copilot 教师**：`selfmodel distill --teacher copilot --teacher-model <模型>` 支持截图中的全部选项：`auto`（自动）、`claude-sonnet-5.5`、`claude-opus-5.5`、`claude-fable-5`（支持 `--teacher-thinking low/medium/high/xhigh/max`）、`gpt-6.2-sol`、`gpt-6.1-sol`；`amika_ng/backends/copilot_direct.py` 的 `chat()` 现支持单次请求覆盖模型/思考强度，`teacher.py` 记录教师来源元数据（provider/model/tone/scenario/thinking_level）并写入蒸馏报告。
 - **DeepSeek 网页版教师（自研非官方客户端，`amika_ng/backends/deepseek_web.py` + `deepseek_pow.py`）**：把 `chat.deepseek.com` 封装成类似 API 的 AmikaNG 后端（`type: deepseek_web`），支持 `deepseek-web-chat`（快速模式）与 `deepseek-web-reasoner`（深度思考）；自动完成会话创建、DeepSeekHashV1 PoW（随包 26KB 官方 WASM + Node 快速求解，无 Node 时纯 Python Keccak-f23 后备）、SSE JSON patch 流解析、临时会话清理。登录态使用浏览器 LocalStorage 的 `userToken`：`amika-ng dsweb token "<userToken>"`（本机已从 Edge 登录态自动接入并验证真实对话返回「连通成功」，令牌不写入日志/不展示）。
+- **DeepSeek 自动重新登录（`amika_ng/backends/deepseek_login.py`）**：网页版没有刷新令牌接口，登录态只能靠浏览器会话续。这里用一个**持久化浏览器档案**（Playwright persistent context，默认 `data/deepseek-profile`，直接驱动本机已装的 Edge/Chrome，不额外下载 Chromium）当登录态保险箱：
+  1. 令牌缺失/被判失效时，自动用该档案打开 `chat.deepseek.com` 读 `localStorage.userToken`（档案 cookie 还在就完全无交互，重启、换 IP 都不用重登）；
+  2. 档案也过期但配置里有账号（`providers['deepseek-web'].email` / `password`，或环境变量 `DEEPSEEK_EMAIL` / `DEEPSEEK_PASSWORD`），就自动填表点登录后再取令牌；
+  3. 需要短信/滑块时抛明确提示，跑一次 `amika-ng dsweb login` 有头浏览器人工登录，登录态落进同一档案，之后就一直是第 1/2 步自动续。
+  新令牌会写回 `token_file` 与 `config.json`（`providers['deepseek-web'].token`），`_ensure_token()` 在每次请求前兜底、遇到 `INVALID_TOKEN` 再强制续登一次并重试同一条请求（只重试一次，不换通道）。
+  相关配置：`auto_login`（默认 true）、`profile_dir`、`browser_channel`（`msedge`/`chrome`）、`login_url`。
 - **命令速查**：
+  - `amika-ng dsweb login`：首次/换机时人工登录一次（有头），之后自动续；
+  - `amika-ng dsweb relogin`：无头自动续登并写回令牌（可放定时任务）；
   - `amika-ng selfmodel teachers [--teacher copilot|deepseek-web]` 查看全部教师与模型选项；
   - `amika-ng selfmodel distill --teacher copilot --teacher-model claude-opus-5.5 --topics "图文识别,定价策略" --pairs 3`（需先 `amika-ng copilot login` 登录微软账号；本机当前 Copilot 尚未登录）；
   - `amika-ng selfmodel distill --teacher deepseek-web --teacher-model deepseek-web-reasoner --topics "现金流管理" --pairs 3`（已实测 dry-run：synthesized=1、new_pairs=1、errors=[]）；
