@@ -146,6 +146,12 @@ def main():
         start = st["step"]
         best_gate = st.get("best_gate", float("inf"))
         print(f"[resume] step={start} best_gate={best_gate:.4f}")
+        # 续训起点即当前 best 时，若新目录还没有 best.pt，先落一份基线，保证导出链路可用。
+        if not (ck / "best.pt").is_file():
+            torch.save({"model": model.state_dict(), "opt": opt.state_dict(),
+                        "scaler": scaler.state_dict(), "step": start, "config": cfg,
+                        "val_loss": st.get("val_loss"), "gate_loss": st.get("gate_loss"),
+                        "best_gate": best_gate}, ck / "best.pt")
 
     model.train()
     it = iter(dl)
