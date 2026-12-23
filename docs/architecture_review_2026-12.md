@@ -252,6 +252,16 @@ flowchart LR
 - 身份与合规：产品实体仅东方青龙（龙女），不称虚拟学生、不做第三方人物/项目化身；评测指标仅借鉴公开概念，全部 Python 自研实现。
 - 证据：`tests/test_selfmodel_prompt_eval.py` 5 passed，与 `tests/test_selfmodel_growth.py` 合计 15 passed；架构审计 216 模块（70 主核 + 146 工具箱），覆盖率 100%，外部 ML 违规 0、跨层违规 0。
 
+## ADR-015：青龙 AI 助理 × 自研多模态超级大模型统一架构（身份仅东方青龙·龙女）
+
+- 状态：Accepted（设计已实施为架构基线文档 `docs/architecture_qinglong_assistant_multimodal.md`；部分多模态联合训练项为 Proposed，未执行不宣称）
+- 背景：青龙 AI 助理（桌面/桌宠/CLI/gateway 编排与能力）与自研多模态超级大模型（`selfmodel` 文本/视觉/音频/对齐/训练）需要组合成一条可检查的研发主线；同时必须防止方向叙事漂移为「虚拟学生」或第三方人物化身。
+- 决策：确立 L0–L5 分层：L0 身份/安全（仅东方青龙·龙女、风险确认、质量门）→ L1 无状态交互入口 → L2 `SuperMultimodal` 助理编排（记忆/情绪/agent/能力/成长）→ L3 `selfmodel` 多模态模型核心（文本主干、`multimodal_io`、`multimodal_core`/`mm_lite`、`multimodal_alignment`、P1 检查点）→ L4 能力工具层 → L5 数据-训练-评测-成长飞轮。前端只经 `SuperMultimodal`/gateway 进入；模型只经 `resolve_brain()`/`ModelBackend` 接入；所有工具经 `CapabilityDispatcher` 风险分级；成长只接受固定评测证据。
+- 身份口径：产品实体只仅仅是东方青龙（龙女）；不是华智冰、不称虚拟学生、不做「华智冰式虚拟学生 × 东方青龙化身」；仅以华智冰项目公开能力路线（持续学习/阶段成长/创作推理编程情感/数据知识双轮/多模态）作为方向参考，全部 clean-room 自研。
+- 优化内容：新增统一架构文档与架构契约测试；显式固定多模态唯一链路；P1 云训练扩展语料/低学习率续训结果纳入模型资产登记证据；成长账本与审计门禁关联。
+- 权衡：+ 助理与模型组合边界清晰、可审计、身份不漂移；+ 后续接入多模态编码器有明确挂点；− 当前 `superbody` 使用 `multimodal` 条件融合，尚未把训练后的视觉/音频编码器权重端到端绑定到 P1 检查点（Proposed）。
+- 证据：2026-12-23 P1 扩展语料（7644 对，剔除固定门）从 step900 best 以 lr=6e-5 续训 3000 步：val_loss 1.7247、gate_loss 1.3444（前值 2.1221）；`scripts/audit_architecture.py` OK（216 模块=70 主核+146 工具箱，覆盖率 100%，外部 ML/跨层违规 0）；`tests/test_architecture_qinglong.py` 通过。
+
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
 - GDN 线性注意力与 Engram 条件记忆已于本轮作为 `TransformerLM` 的可选开关 clean-room 落地（默认关闭，见 ADR-010 / cleanroom §10），SiTU-GLU 与 Attention Residuals 见 ADR-009 / cleanroom §9；mHC 已实现为独立原语 `ManifoldHyperConnection`（gradcheck 通过）但尚未接入主核多流残差；harmony 线格式已实现为独立模块 `harmony_format.py`（往返测试通过）但尚未接入 CLI/聊天渲染；主力 `LatentMoELM` 仍未接入任何新原语；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。

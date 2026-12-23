@@ -38,6 +38,8 @@
 
 ## 3. 落地路线（P2，登记未实现项一律标"未执行"）
 
+> 组合架构基线见 `docs/architecture_qinglong_assistant_multimodal.md`（2026-12-23，ADR-015）：青龙 AI 助理（L1/L2）经统一 `SuperMultimodal` 入口调用自研多模态超模（L3），能力/工具（L4）与数据-训练-评测-成长飞轮（L5）闭环；产品实体仅东方青龙（龙女）。
+
 1. curriculum + replay 自研实现（train 混样调度 + 回放缓冲），gradcheck/回归门通过后接入接力训练。
 2. eval_harness 增加 growth_curve：同一种子多 checkpoint 评测 + 记忆保持任务（旧任务 loss 不回升门槛）。
 3. 青龙情绪状态机接线 pet_app / 数字人控制器（情绪档位→动作/表情/韵律），UI 回归门。

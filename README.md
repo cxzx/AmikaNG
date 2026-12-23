@@ -937,27 +937,28 @@ python -m amika_ng settings --describe           # 查看当前设置摘要
 
 ## 1. 整体架构
 
+> 统一架构基线（2026-12-23，ADR-015）：`docs/architecture_qinglong_assistant_multimodal.md`。
+> 产品实体仅**东方青龙（龙女）**；能力路线参考公开成长型 AI 目标，clean-room 自研，不做第三方人物化身。
+
 ```
-┌──────────────────────────┐        ┌──────────────────────────────┐
-│ 本地桌面端 / 桌宠 / CLI   │        │ 其它客户端（OpenAI 兼容等）   │
-│ 语音 ASR+TTS / 长期记忆   │        │  OpenAI 兼容 /v1/chat/...     │
-└────────────┬─────────────┘        └──────────────┬───────────────┘
-             │ Ollama API (/api/tags /api/show /api/chat)
-             ▼                                       ▼
-      ┌────────────────────────────────────────────────────┐
-      │        AmikaNG 网关  http://127.0.0.1:5800          │
-      │  /api/*（Ollama 兼容）   /v1/*（OpenAI 兼容）        │
-      │  /admin/select /admin/unload /v1/status             │
-      └──────────────────────┬─────────────────────────────┘
-                             ▼
-      ┌────────────────────────────────────────────────────┐
-      │  ProviderRouter（按顺序 + 失败自动切换）              │
-      │   ├─ 自研 Amika-Super NumPy 主核                      │
-      │   └─ OpenAI 兼容远端（DeepSeek / OpenAI / Azure …）   │
-      └────────────────────────────────────────────────────┘
+L1 交互入口：desktop_ui / pet_app / pet_assistant / cli_* / gateway（OpenAI 兼容）/ webui
+        │  只走统一助理入口，不直连模型内部
+        ▼
+L2 青龙助理编排：superbody.SuperMultimodal
+    对话/感知融合 + memory_store + pet_emotion + agent + capabilities + reply_quality + growth
+        │  resolve_brain() / CapabilityDispatcher（风险分级）
+        ▼
+L3 自研多模态超模核心（selfmodel，NumPy 主核）：
+    文本主干 model/latent_moe · 视觉/音频 multimodal_core/mm_lite/multimodal_io
+    对比对齐 multimodal_alignment · P1 云检查点（deploy 清单哈希）
+        │
+L4 能力/工具：maker / academic / coding / business / localapps / 托管创作通道
+        ▲
+L5 飞轮：语料 → 自研课程/回放训练 + P1 云训练 → 固定 eval_gate/eval_harness/prompt_eval
+          → growth.py 学期账本与红线门禁 → 晋级/部署
 ```
 
-AmikaNG 提供通用 OpenAI 与 Ollama 兼容接口，任意本地客户端均可接入；程序不依赖、不捆绑任何第三方角色项目。
+边界约束：主核禁止直接依赖 torch/tensorflow/jax；禁止跨层反向导入 UI/CLI/gateway/interpret；所有能力经调度器注册并标注风险等级；成长账本只接受真实评测证据。架构审计入口：`python scripts/audit_architecture.py`。
 
 ---
 
