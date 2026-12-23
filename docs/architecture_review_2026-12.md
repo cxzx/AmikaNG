@@ -262,6 +262,22 @@ flowchart LR
 - 权衡：+ 助理与模型组合边界清晰、可审计、身份不漂移；+ 已提供 `multimodal_bridge` 挂点并完成小规模多模态联合训练烟测与条件生成验证；− 烟测不等同于大规模端到端多模态预训练，P1 文本检查点与多模态编码器尚未做大规模联合训练。
 - 证据：2026-12-23 P1 扩展语料（7644 对，剔除固定门）从 step900 best 以 lr=6e-5 续训 3000 步：val_loss 1.7247、gate_loss 1.3444（前值 2.1221）；v3 权重已发布 Kaggle 权重集与 Model v2（58.5M）并归档 Drive `AmikaNG/p1/ckpt_v3`；本机 `amika_p1` 后端经 deploy 落盘后 HTTP 真实推理返回 `"你好！我是艾米卡，"`；成长账本自动回填真实 v3 meta（val_loss 1.7247 / gate_loss 1.3444，passed=false）；`eval_harness.py --growth --seeds 1 --steps 40` 三臂曲线转矩阵写入成长账本（3 条记录）；多模态扩容 `scale_medium` 467,328 参数/120 步 eval loss 4.9032→0.0331、token accuracy 1.0（合成数据）；P1 后端状态 `model_vocab=32000/tokenizer_vocab=4512/effective_vocab=4512/vocab_unified=true`；`scripts/audit_architecture.py` OK（221 模块=74 主核+147 工具箱，覆盖率 100%，外部 ML/跨层违规 0）；相关 8 个测试文件 50 passed。
 
+
+## ADR-016：视频生成只走离线云产线，LongCat-Video 不进运行时
+
+- 状态：Accepted（离线产线方向已定，云上试点未执行）
+- 背景：美团 LongCat-Video（MIT，13.6B，T2V/I2V/视频续写）+ LongCat-Video-Avatar 1.6（音频驱动说话头，口型自然度与长视频误差累积有专门优化）质量明显高于本机可承载范围；本机为 GTX 1050 3GB 显存、16GB 内存，13.6B 权重即使用 4bit 量化也无法装入，硬跑只会得到不可用的低分辨率碎片。
+- 决策：
+  1. LongCat-Video 定位为**离线内容生产线**，只在云 GPU 上跑，产出成片/片段归档到内容库，**不作为运行时依赖**、不进网关、不进桌宠主循环。
+  2. 实时交互仍走已定的三级推进：立绘 + TTS + 表情口型 → Live2D → 实时视频驱动；Avatar 只用于产出高质量离线演示素材与教学片，不替代实时链路。
+  3. 所有产出统一标注「AI 生成」并登记模型名、版本、参数与来源（沿用内容溯源登记口径），不复制第三方角色与素材。
+- 备选与否决理由：
+  - 本机量化硬跑：显存不足，产物质量不可用，否决。
+  - 直接接第三方 SaaS 视频接口：可控性与成本不可预期，且会把角色一致性交给外部，暂不采用。
+- 后果与风险：
+  - ＋ 拿到长视频一致性与音频驱动口型的质量上限，可用于对外演示与课程素材。
+  - － 引入云 GPU 成本与离线排队时延；权重许可（MIT 代码 + 模型权重条款）与素材版权需逐次核对。
+- 验收口径（未执行，待排期）：云上 480p / 10s 片段先跑通；再用同一段 TTS 音频跑 Avatar 口型，与自研实时驱动做同帧对比，记录延迟与口型吻合度，结论回写本节。
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
 - GDN 线性注意力与 Engram 条件记忆已于本轮作为 `TransformerLM` 的可选开关 clean-room 落地（默认关闭，见 ADR-010 / cleanroom §10），SiTU-GLU 与 Attention Residuals 见 ADR-009 / cleanroom §9；mHC 已实现为独立原语 `ManifoldHyperConnection`（gradcheck 通过）但尚未接入主核多流残差；harmony 线格式已实现为独立模块 `harmony_format.py`（往返测试通过）但尚未接入 CLI/聊天渲染；主力 `LatentMoELM` 仍未接入任何新原语；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。
