@@ -19,4 +19,21 @@
 
 ### 2026-12-23
 
-- 状态：已创建每日定时任务与学习日志；当日首次 Kaggle 社区学习将在 11:15 自动执行并在此追加记录。
+- 状态：已完成首次 Kaggle 社区学习并落地一个小改进（手动提前执行；每日 11:15 定时任务保留）。
+- 学习主题与来源：
+  1. **PRISM 提示词可靠性基准**（Kaggle notebook）：同一道题用最小/直接/结构/角色/谨慎分析 5 种提示写法分别评测，分开统计正确率、答复恢复率、指令遵循、一致性与提示敏感性、稳定错误率。
+     来源：https://www.kaggle.com/code/shinesword/prism-notebook/input
+  2. **持续学习临床 NER 讨论**：多任务序列训练时保留旧任务少量回放样本，可缓解灾难性遗忘；评价需同时看旧任务保持、前向/后向迁移，并与联合训练基线比较。
+     来源：https://www.kaggle.com/discussions/accomplishments/528531
+  3. **LLM Benchmark Item Response Matrix**：单次基准判定噪声很大（重复评测中有 18.7% 判定翻转）；指令约束越多遵循率越低，评测应保留样例级明细而非只看一个总分。
+     来源：https://www.kaggle.com/datasets/kylefengkfeng209/llm-benchmark-item-response-matrix
+  4. **SmolLM3 小模型公开训练配方**：3B 级小模型用“网页→代码→数学→推理”分阶段课程数据，再做推理中训与对齐；说明课程阶段化对小模型同样有效。
+     来源：https://www.kaggle.com/refs/hf-model/HuggingFaceTB/SmolLM3-3B
+- 落地项：
+  - 新增主核模块 `amika_ng/selfmodel/prompt_eval.py`：自研实现选项解析 + 提示可靠性汇总（`recovery_rate` / `accuracy` / `agreement` / `prompt_sensitivity` / `consistent_wrong_rate` / `variant_accuracy`），纯标准库 + NumPy，未复制 Kaggle notebook 源码。
+  - 能力调度器新增 `eval.prompt_reliability`（低风险），供 Agent 直接调用。
+  - 新增 `tests/test_selfmodel_prompt_eval.py` 5 项测试；与成长账本测试合计 15 项通过；架构审计 216 模块（70 主核 + 146 工具箱），覆盖率 100%，外部 ML 违规 0、跨层违规 0。
+- 待办（未执行，避免过度宣称）：
+  - 用真实 P1 模型跑 PRISM 式多提示评测并把结果写入成长账本（需先补固定选择题集）。
+  - 给成长账本补充前向/后向迁移字段（当前仅有 `retention_ratio` 保持红线）。
+  - 建设“提示写法变体”评测清单，与现有 `experiments/eval_harness.py` 的配对统计合并报告。

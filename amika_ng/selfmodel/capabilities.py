@@ -51,6 +51,9 @@ CAPABILITY_SPECS: list[dict[str, Any]] = [
     {"name": "growth.plan", "module": "selfmodel/growth", "category": "成长与课程",
      "handler": "selfmodel.growth:growth_plan",
      "desc": "根据当前学期缺口生成下一步自研训练与评测计划", "risk": "low"},
+    {"name": "eval.prompt_reliability", "module": "selfmodel/prompt_eval", "category": "评测与红线",
+     "handler": "selfmodel.prompt_eval:evaluate_responses",
+     "desc": "汇总同一问题多种提示写法下的正确率、恢复率、一致性与提示敏感性", "risk": "low"},
     # ---------------- 视觉 / CAD ----------------
     {"name": "vision.camera", "module": "vision", "category": "视觉", "handler": "builtin:vision.camera",
      "desc": "摄像头看外面并理解画面", "risk": "medium"},

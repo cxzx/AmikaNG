@@ -244,6 +244,14 @@ flowchart LR
 - 证据：`tests/test_selfmodel_growth.py` 8 passed（含学期晋级、回放红线阻断、持久化、毕业、能力调度器调用与身份文档断言）；`scripts/audit_architecture.py` 审计 214 模块（69 主核 + 145 工具箱），覆盖率 100%，外部 ML 违规 0、跨层违规 0。
 - 补充（2026-12-23）：新增 CLI 命令组 `amika_ng/cli_growth.py` 并接入 `amika-ng growth status|plan|record`（支持 `--metrics` / `--metrics-file` / `--store-dir` / `--json`），账本从库接口贯通到用户可执行入口；`tests/test_selfmodel_growth.py` 增至 10 passed；架构审计 215 模块（69 主核 + 146 工具箱），覆盖率 100%，违规 0。
 
+## ADR-014：提示词可靠性评测主核化（来自 Kaggle PRISM 思想，clean-room 自研）
+
+- 状态：Accepted（已实施）；依据=2026-12-23 Kaggle 社区每日学习（`docs/kaggle_daily_learning.md`），思想来源：<https://www.kaggle.com/code/shinesword/prism-notebook/input>，只借鉴公开指标概念，未复制第三方源码。
+- 决策：新增 `amika_ng/selfmodel/prompt_eval.py`（纯标准库 + NumPy）：`parse_choice` 从回复解析选项；`summarize_predictions` / `evaluate_responses` 输出 `recovery_rate`、`accuracy`、`agreement`（跨提示写法一致率）、`prompt_sensitivity = 1 - agreement`、`consistent_wrong_rate`、`variant_accuracy`。能力调度器注册 `eval.prompt_reliability`（低风险）。
+- 权衡：+ 把「问法一换就翻车」从总分里分离出来，避免把提示敏感性误当能力不足或把偶然命中误当掌握；+ 无模型依赖、可离线单测；− 目前是纯评测汇总函数，尚未接入真实模型批量出题与成长账本，真实评测集待补。
+- 身份与合规：产品实体仅东方青龙（龙女），不称虚拟学生、不做第三方人物/项目化身；评测指标仅借鉴公开概念，全部 Python 自研实现。
+- 证据：`tests/test_selfmodel_prompt_eval.py` 5 passed，与 `tests/test_selfmodel_growth.py` 合计 15 passed；架构审计 216 模块（70 主核 + 146 工具箱），覆盖率 100%，外部 ML 违规 0、跨层违规 0。
+
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
 - GDN 线性注意力与 Engram 条件记忆已于本轮作为 `TransformerLM` 的可选开关 clean-room 落地（默认关闭，见 ADR-010 / cleanroom §10），SiTU-GLU 与 Attention Residuals 见 ADR-009 / cleanroom §9；mHC 已实现为独立原语 `ManifoldHyperConnection`（gradcheck 通过）但尚未接入主核多流残差；harmony 线格式已实现为独立模块 `harmony_format.py`（往返测试通过）但尚未接入 CLI/聊天渲染；主力 `LatentMoELM` 仍未接入任何新原语；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。
