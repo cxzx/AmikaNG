@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import time
 import uuid
@@ -118,6 +119,57 @@ def _scrub_identity(text: str) -> str:
     for pat, rep in _IDENTITY_REWRITES:
         s = pat.sub(rep, s)
     return s
+
+
+def _flatten_content(value) -> str:
+    """把 OpenAI 多段式 content（[{"type":"text","text":...}]）压成纯文本。
+
+    DSH NEXT 等客户端发的就是这种数组形态；只按 str 读会读成空串，
+    于是模型只看到一堆背景与人设，回一句“请告诉我你需要完成什么任务”。
+    """
+    if isinstance(value, str):
+        return value
+    if value is None:
+        return ""
+    if isinstance(value, list):
+        parts: list[str] = []
+        for item in value:
+            if isinstance(item, str):
+                parts.append(item)
+                continue
+            if not isinstance(item, dict):
+                continue
+            kind = str(item.get("type") or "")
+            if kind in ("image_url", "input_image", "image"):
+                parts.append("[图片]")
+                continue
+            text = item.get("text")
+            if isinstance(text, str) and text:
+                parts.append(text)
+                continue
+            content = item.get("content")
+            if isinstance(content, str) and content:
+                parts.append(content)
+        return "\n".join(p for p in parts if p)
+    if isinstance(value, dict):
+        text = value.get("text") or value.get("content")
+        return text if isinstance(text, str) else ""
+    return str(value)
+
+
+def _normalize_messages(messages):
+    """统一 messages 的 content 形态：多段数组压成纯文本，其余原样保留。"""
+    if not isinstance(messages, list):
+        return messages
+    out = []
+    for m in messages:
+        if not isinstance(m, dict):
+            continue
+        item = dict(m)
+        if not isinstance(item.get("content"), str):
+            item["content"] = _flatten_content(item.get("content"))
+        out.append(item)
+    return out
 
 
 _DSH_NOISE_RE = re.compile(r"^\s*(\[model changed[:：]|<system-reminder>|Time sampled while preparing)")
@@ -698,7 +750,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
         tools = body.get("tools")
         if tools is not None and not isinstance(tools, list):
             raise ValueError("tools 必须是数组")
-        return messages, model, max_tokens, temperature, tools or None
+        return _normalize_messages(messages), model, max_tokens, temperature, tools or None
 
     def _handle_v1_chat(self, body: dict):
         try:
@@ -716,6 +768,12 @@ class GatewayHandler(BaseHTTPRequestHandler):
             roles = [str(m.get("role")) if isinstance(m, dict) else "?" for m in messages]
             log.info("chat 入参 model=%s stream=%s roles=%s last_user=%r",
                      model, bool(body.get("stream")), ",".join(roles[:12]), user_text[:80])
+            if not self._is_super_model(model) and os.environ.get("AMIKA_DUMP_REQ") == "1":
+                try:
+                    dbg = Path(getattr(self.server, "root_dir", Path.cwd())) / "dsh-raw-request.json"
+                    dbg.write_text(json.dumps({"model": model, "messages": messages}, ensure_ascii=False, indent=1), encoding="utf-8")
+                except Exception:
+                    pass
         except Exception:
             pass
         # 人格与长期记忆只跟着自研核（amika-super-*）走；别的通道一律按各自本来的身份回答。

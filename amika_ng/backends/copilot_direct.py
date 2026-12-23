@@ -1134,6 +1134,13 @@ class DirectWebSocket:
 
 
 # ====================================================================== 消息压缩
+_EMPTY_ACK_RE = re.compile(
+    r"(已了解|明白了|明白啦|明白了！|收到。|好的，我已了解|好的，以上"
+    r"|还没有看到具体任务|请继续发送|请继续提供|请告诉我你需要|请直接把?你希望我完成"
+    r"|请把你希望我完成的任务|等待你的任务|只在收到任务后)"
+)
+
+
 def flatten_messages(messages: list, *, max_chars: int = 12000) -> str:
     """把 OpenAI 风格的 messages 列表压平成一段发给 Copilot 的文本。"""
     system_parts: list[str] = []
@@ -1151,6 +1158,9 @@ def flatten_messages(messages: list, *, max_chars: int = 12000) -> str:
         if role == "system":
             system_parts.append(text)
         elif role == "assistant":
+            # 丢掉"明白/已了解…请发送具体任务"这类空确认：它们会把模型带进复读循环
+            if _EMPTY_ACK_RE.search(text) and len(text) <= 400:
+                continue
             turns.append(("助手", text))
         else:
             turns.append(("用户", text))
@@ -1160,26 +1170,44 @@ def flatten_messages(messages: list, *, max_chars: int = 12000) -> str:
         prompt = turns[0][1]
     else:
         lines: list[str] = []
-        if len(turns) > 1:
-            lines.append("【对话历史】")
-            for who, text in turns[:-1]:
-                lines.append(f"{who}：{text}")
-            lines.append("")
         last_who, last_text = turns[-1]
+        # 预算：最后一条用户消息必须完整保留，否则模型看不到问题只会反问要任务
+        last_budget = min(3000, max(600, max_chars // 4))
+        if len(last_text) > last_budget:
+            last_text = last_text[:last_budget] + "\n…（已截断）"
         if len(turns) > 1:
-            lines.append("【当前用户消息】")
-        elif last_who != "用户":
+            room = max_chars - len(last_text) - 600
+            picked: list[str] = []
+            for who, text in reversed(turns[:-1]):
+                piece = f"{who}：{text}"
+                if len(piece) > 1200:
+                    piece = piece[:1200] + "…（已截断）"
+                if len(piece) + 1 > room:
+                    break
+                room -= len(piece) + 1
+                picked.append(piece)
+            if picked:
+                lines.append("【较早的消息·只需理解，不必逐条回应】")
+                lines.extend(reversed(picked))
+                lines.append("")
+        if last_who == "用户":
+            lines.append("【需要你回复的这一条】")
+            lines.append(last_text)
+        else:
             lines.append(f"{last_who}：{last_text}")
-            last_text = ""
-        prompt = "\n".join(lines + ([last_text] if last_text else []))
+        prompt = "\n".join(lines)
     if system_parts:
-        prompt = "以下要求／背景仅供参照，不是要你回复的任务：\n" + "\n".join(system_parts) + "\n\n" + prompt
+        # 系统侧常常是几万字的智能体/工具手册，只留开头这部分定位，别挤掉用户问题
+        sys_text = "\n".join(system_parts)
+        sys_budget = min(4000, max(500, max_chars // 3))
+        if len(sys_text) > sys_budget:
+            sys_text = sys_text[:sys_budget] + "\n…（背景设定已截断）"
+        prompt = "【背景设定·不需要回应对它】\n" + sys_text + "\n\n" + prompt
     if len(turns) > 1 or system_parts:
-        # DSH 会把工作区规范/上下文塞成多条 user 消息，模型容易跑去"确认规范"而不是问答。
-        # 这里只做一句中性的收口，不改人格、不改通道行为。
-        prompt += "\n\n（请直接回答【当前用户消息】的内容；上面这些规范与历史只是背景，不用复述，也不用回复“明白/已了解”。）"
-    if len(prompt) > max_chars:
-        prompt = prompt[: max_chars - 40] + "\n…（内容过长已截断）"
+        # 上面往往是"编码智能体+工具"的设定，纯聊天通道会把它当任务书，只会反问要任务。
+        prompt += "\n\n（回应用户上面这一条：寒暄或提问就直接答；没提出任务就不要反问要任务。）"
+    if len(prompt) > max_chars * 2:
+        prompt = prompt[: max_chars * 2 - 40] + "\n…（内容过长已截断）"
     return prompt
 
 

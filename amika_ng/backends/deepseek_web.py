@@ -590,6 +590,13 @@ class DeepSeekWebBackend:
         if not text:
             self._stats["errors"] += 1
             raise BackendUnavailable("DeepSeek 网页版返回了空回答（可能是风控/限流/协议变更）")
+        # 防御：深度思考模式下偶发把对话上下文当正文回显（"用户 assistant 用户 ..."），
+        # 这种长度爆炸、角色标签刷屏的文本不能直接交给用户。
+        role_noise = text.count("assistant") + text.count("\u7528\u6237") + text.count("\u52a9\u624b")
+        if len(text) > 20000 or (len(text) > 600 and role_noise > 20):
+            self._stats["errors"] += 1
+            raise BackendUnavailable(
+                "DeepSeek 网页版返回异常（疑似回显了对话上下文，%d 字符），请重试或改用快速模式" % len(text))
         return {"text": text, "thinking": collector.thinking(),
                 "finish_reason": collector.finish_reason or "stop", "status": collector.status,
                 "token_usage": collector.token_usage, "response_message_id": collector.response_message_id}
