@@ -390,6 +390,78 @@ class GatewayHandler(BaseHTTPRequestHandler):
         chain = self._super_fallback_chain()
         return chain[0] if chain else "gpt-6.2-sol"
 
+    def _self_core_budget_s(self) -> float:
+        """自研核的最大等待预算（秒）。超时就不再等它，直接交给兜底通道。"""
+        try:
+            val = float(self._supermode_cfg().get("self_core_budget_s") or 10.0)
+        except Exception:
+            val = 10.0
+        return max(1.0, min(120.0, val))
+
+    def _self_core_messages(self, messages):
+        """自研核只有百级 token，喂完整的 3 万字智能体规范会让它几分钟吐不出字。
+
+        所以只给它人格 + 最后一条用户消息；人格/记忆/指标用途不受影响。
+        """
+        last = ""
+        for msg in reversed(list(messages or [])):
+            if not isinstance(msg, dict):
+                continue
+            text = _flatten_content(msg.get("content")).strip()
+            if text:
+                last = text
+                if str(msg.get("role") or "") == "user":
+                    break
+        out = [{"role": "system", "content": self._PERSONA_SYSTEM}]
+        if last:
+            out.append({"role": "user", "content": last[:800]})
+        return out
+
+    def _kick_self_core(self, messages, model, max_tokens, temperature, tools) -> None:
+        """augment 模式下自研核的产出不参与回复，所以放到后台跑（只留指标/人格痕迹）。
+
+        这样 DSH 这种"三万 system + 长历史"的请求不会被百级 token 的原型核拖死。
+        """
+        import threading
+
+        def _run() -> None:
+            started = time.time()
+            try:
+                res = self.router.chat(
+                    self._self_core_messages(messages), model=model,
+                    max_tokens=min(int(max_tokens or 64), 64),
+                    temperature=temperature, tools=tools,
+                )
+                text = getattr(res, "content", "") or ""
+                log.info("自研核后台完成：%.1fs，%d 字，bad=%s",
+                         time.time() - started, len(text), _super_text_bad(text))
+            except Exception as exc:  # noqa: BLE001
+                log.warning("自研核后台调用失败：%s", exc)
+
+        threading.Thread(target=_run, name="amika-selfcore", daemon=True).start()
+
+    def _call_with_budget(self, fn, budget_s: float, label: str):
+        """在后台线程里跑自研核；超预算就放弃等待（线程自行结束，不阻塞对话）。"""
+        import threading
+
+        box: dict = {}
+
+        def _run() -> None:
+            try:
+                box["result"] = fn()
+            except BaseException as exc:  # noqa: BLE001
+                box["error"] = exc
+
+        worker = threading.Thread(target=_run, name=f"amika-{label}", daemon=True)
+        worker.start()
+        worker.join(max(0.5, budget_s))
+        if worker.is_alive():
+            log.warning("自研核 %s 超过 %.1fs 预算仍未出字，直接交给兜底通道", label, budget_s)
+            return None, "timeout"
+        if "error" in box:
+            raise box["error"]
+        return box.get("result"), "ok"
+
     @staticmethod
     def _is_super_model(model) -> bool:
         """空模型名走的是路由器首选后端（=amika-super），同样算自研核。"""
@@ -782,17 +854,49 @@ class GatewayHandler(BaseHTTPRequestHandler):
         super_gate = self._super_gate_enabled() and self._is_super_model(model)
         fallback_model = self._super_fallback_model() if super_gate else ""
         if super_gate and stream:
+            # augment：自研核只是人格/指标，正式语言由云端通道出，所以它放后台跑，
+            # 不让百级 token 的原型核拖住 DSH 这类大 prompt 请求。
+            if self._supermode_mode() == "augment":
+                self._kick_self_core(messages, model, max_tokens, temperature, tools)
+                result, fb_name = self._fallback_reply(messages, max_tokens, temperature, tools, model)
+                if result is None:
+                    self._send_error_json(
+                        503, "自研核已交给后台，但兜底通道全部不可用：请检查 supermode.fallback_chain 里各通道的登录状态",
+                        "service_unavailable")
+                    return
+                self._stream_buffered(result, fb_name, fb_name)
+                self._remember(memory, user_text, getattr(result, "content", "") or "",
+                               channel="chat", model=fb_name, scope=scope)
+                return
             # 自研核先整段生成再过质量门，避免把乱码先流出去再回不来了
             try:
-                result = self.router.chat(
-                    messages, model=model, max_tokens=max_tokens,
-                    temperature=temperature, tools=tools,
+                result, state = self._call_with_budget(
+                    lambda: self.router.chat(
+                        self._self_core_messages(messages), model=model, max_tokens=max_tokens,
+                        temperature=temperature, tools=tools,
+                    ),
+                    self._self_core_budget_s(), "stream",
                 )
             except RouterError as exc:
-                self._send_error_json(503, str(exc), "service_unavailable")
-                return
+                result, state = None, "router-error"
+                router_error = exc
             except Exception as exc:
                 self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
+                return
+            if result is None:
+                # 自研核超预算/不可用：按兜底链交给云端通道（只对 amika 生效，不换用户选的通道）
+                result, fb_name = self._fallback_reply(messages, max_tokens, temperature, tools, model)
+                if result is None:
+                    if state == "router-error":
+                        self._send_error_json(503, str(router_error), "service_unavailable")
+                    else:
+                        self._send_error_json(
+                            503, "自研核超时且兜底通道不可用：请检查 supermode.fallback_chain 里的通道登录状态",
+                            "service_unavailable")
+                    return
+                self._stream_buffered(result, fb_name, fb_name)
+                self._remember(memory, user_text, getattr(result, "content", "") or "",
+                               channel="chat", model=fb_name, scope=scope)
                 return
             result, fell_back = self._gate_super_reply(
                 result, messages, max_tokens, temperature, tools, fallback_model)
@@ -803,10 +907,32 @@ class GatewayHandler(BaseHTTPRequestHandler):
         if not stream:
             fb_model = None
             try:
-                result = self.router.chat(
-                    messages, model=model, max_tokens=max_tokens,
-                    temperature=temperature, tools=tools,
-                )
+                if super_gate and self._supermode_mode() == "augment":
+                    # augment：自研核放后台，正式回复直接由兜底链的云端通道给
+                    self._kick_self_core(messages, model, max_tokens, temperature, tools)
+                    result, fb_model = self._fallback_reply(
+                        messages, max_tokens, temperature, tools, model)
+                    if result is None:
+                        self._send_error_json(
+                            503, "自研核已交给后台，但兜底通道全部不可用：请检查 supermode.fallback_chain 里各通道的登录状态",
+                            "service_unavailable")
+                        return
+                elif super_gate:
+                    # 自研核：只喂它吃得下的上下文 + 时间预算，超时立刻交兜底
+                    result, _state = self._call_with_budget(
+                        lambda: self.router.chat(
+                            self._self_core_messages(messages), model=model, max_tokens=max_tokens,
+                            temperature=temperature, tools=tools,
+                        ),
+                        self._self_core_budget_s(), "chat",
+                    )
+                    if result is None:
+                        raise RouterError("自研核超出时间预算")
+                else:
+                    result = self.router.chat(
+                        messages, model=model, max_tokens=max_tokens,
+                        temperature=temperature, tools=tools,
+                    )
             except RouterError as exc:
                 log.warning("请求模型 %s 不可用: %s", model, exc)
                 if not super_gate:
@@ -826,7 +952,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
                     return
             fell_back = fb_model
-            if super_gate:
+            if super_gate and self._supermode_mode() != "augment":
                 result, fell_back = self._gate_super_reply(
                     result, messages, max_tokens, temperature, tools, fallback_model)
             usage = _usage_dict(result.usage)
