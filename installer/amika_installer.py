@@ -141,6 +141,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "help_no_service": "不把程序写入 Windows 后台进程（不注册系统服务 / 登录自启动）",
         "help_no_python_install": "禁止自动安装 Python（找不到时直接报错退出）",
         "help_launch": "安装完成后立即启动 AmikaNG",
+ "help_dry_run": "只显示安装计划，不写入任何文件",
+ "help_uninstall": "卸载已安装的 AmikaNG（移除启动器/快捷方式/自启动）",
+ "dry_run_title": "安装计划（--dry-run，不修改系统）:",
+ "dry_run_steps": "1) 准备 Python 3.11+  2) 解压 AmikaNG 源码与运行时  3) 硬件检测与调优  4) 生成启动器/快捷方式  5) 环境自举与后台服务注册",
+ "dry_run_dir": "目标目录: {path} | 安装语言: {lang}",
+ "uninstall_title": "卸载 AmikaNG: {path}",
+ "uninstall_removed": "已移除 {count} 项启动器/快捷方式/自启动",
+ "uninstall_keep": "安装目录已保留；如需彻底删除请手动移除该目录。",
         "shortcut_repair_name": "AmikaNG 环境修复与升级.lnk",
         "shortcut_desc": "AmikaNG 一体化本地 AI 助手（大脑网关 + 托盘 + 离线同传）",
         "hint_locale_saved": "  ✓ 已把界面语言写入配置：{lang}",
@@ -218,6 +226,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "help_no_service": "Do not register as a Windows background process (no service / sign-in autostart)",
         "help_no_python_install": "Never install Python automatically (fail if no usable Python is found)",
         "help_launch": "Start AmikaNG right after installation",
+ "help_dry_run": "Show the installation plan without writing anything",
+ "help_uninstall": "Uninstall AmikaNG (remove launchers, shortcuts and autostart)",
+ "dry_run_title": "Installation plan (--dry-run, no changes made):",
+ "dry_run_steps": "1) Prepare Python 3.11+  2) Extract source and runtime  3) Hardware tune  4) Launchers and shortcuts  5) Bootstrap and background service",
+ "dry_run_dir": "Target directory: {path} | Language: {lang}",
+ "uninstall_title": "Uninstalling AmikaNG: {path}",
+ "uninstall_removed": "Removed {count} launcher/shortcut/autostart entries",
+ "uninstall_keep": "Install directory kept; delete it manually for a full removal.",
         "shortcut_repair_name": "AmikaNG Repair & Update Environment.lnk",
         "shortcut_desc": "AmikaNG all-in-one local AI assistant (gateway + tray + offline interpreting)",
         "hint_locale_saved": "  ✓ Interface language saved to config: {lang}",
@@ -299,6 +315,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "help_no_service": "Не регистрировать как фоновый процесс Windows (без службы / автозапуска при входе)",
         "help_no_python_install": "Запретить автоматическую установку Python (ошибка и выход, если Python не найден)",
         "help_launch": "Запустить AmikaNG сразу после установки",
+ "help_dry_run": "Показать план установки без изменений в системе",
+ "help_uninstall": "Удалить AmikaNG (ярлыки, запускаторы и автозапуск)",
+ "dry_run_title": "План установки (--dry-run, без изменений):",
+ "dry_run_steps": "1) Python 3.11+  2) Распаковка исходников и runtime  3) Настройка под железо  4) Ярлыки  5) Bootstrap и фоновая служба",
+ "dry_run_dir": "Каталог: {path} | Язык: {lang}",
+ "uninstall_title": "Удаление AmikaNG: {path}",
+ "uninstall_removed": "Удалено элементов: {count}",
+ "uninstall_keep": "Каталог установки сохранён; удалите его вручную для полного удаления.",
         "shortcut_repair_name": "AmikaNG Восстановление и обновление среды.lnk",
         "shortcut_desc": "AmikaNG — локальный ИИ-помощник «всё в одном» (шлюз + трей + офлайн-синхроперевод)",
         "hint_locale_saved": "  ✓ Язык интерфейса сохранён в конфигурации: {lang}",
@@ -875,6 +899,53 @@ def run_bootstrap(python_exe: str, install_dir: Path, install_all: bool) -> bool
         return False
 
 
+def run_uninstall(install_dir: Path) -> int:
+    """卸载入口：移除启动器/快捷方式/自启动；保留安装目录与用户数据。"""
+    removed: list[str] = []
+    exe = install_dir / "python" / "python.exe"
+    if not exe.is_file():
+        found = shutil.which("python")
+        exe = Path(found) if found else None
+    if exe and install_dir.is_dir():
+        for action in ("uninstall-autostart", "uninstall"):
+            try:
+                subprocess.run([str(exe), "-m", "amika_ng", "service", action], cwd=str(install_dir),
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+            except Exception:
+                pass
+    if os.name == "nt":
+        try:
+            subprocess.run(["reg", "delete", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                            "/v", APP_NAME, "/f"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+        except Exception:
+            pass
+    targets: list[Path] = [
+        install_dir / "AmikaNG.cmd", install_dir / "AmikaNG-SetupEnv.cmd",
+        install_dir / "AmikaNG-Native.cmd", install_dir / "AmikaNG-InstallService.cmd",
+        Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop" / f"{APP_NAME}.lnk",
+    ]
+    start_menu = Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / APP_NAME
+    if start_menu.is_dir():
+        targets.extend(start_menu.glob("*.lnk"))
+    for t in targets:
+        try:
+            if t.is_file():
+                t.unlink()
+                removed.append(str(t))
+        except OSError:
+            pass
+    try:
+        if start_menu.is_dir() and not any(start_menu.iterdir()):
+            start_menu.rmdir()
+    except OSError:
+        pass
+    log(tr("uninstall_removed", count=len(removed)))
+    for r in removed:
+        log(f"  - {r}")
+    log(tr("uninstall_keep"))
+    return 0
+
+
 def run_installer(args: argparse.Namespace) -> int:
     log("=" * 60)
     log(" " + tr("title", app=APP_NAME, version=APP_VERSION))
@@ -886,6 +957,16 @@ def run_installer(args: argparse.Namespace) -> int:
         if _relocated:
             log(tr("disk_relocate", free_mb=int(_src_free), need_mb=INSTALL_MIN_FREE_MB, path=install_dir))
     log(tr("install_dir", path=install_dir))
+    if getattr(args, "uninstall", False):
+        log("")
+        log(tr("uninstall_title", path=install_dir))
+        return run_uninstall(install_dir)
+    if getattr(args, "dry_run", False):
+        log("")
+        log(tr("dry_run_title"))
+        log("  " + tr("dry_run_steps"))
+        log("  " + tr("dry_run_dir", path=install_dir, lang=current_language()))
+        return 0
 
     # 1) Python
     log("")
@@ -1055,6 +1136,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-service", action="store_true", help=tr("help_no_service"))
     p.add_argument("--no-python-install", action="store_true", help=tr("help_no_python_install"))
     p.add_argument("--launch", action="store_true", help=tr("help_launch"))
+    p.add_argument("--dry-run", dest="dry_run", action="store_true", help=tr("help_dry_run"))
+    p.add_argument("--uninstall", action="store_true", help=tr("help_uninstall"))
     return p
 
 

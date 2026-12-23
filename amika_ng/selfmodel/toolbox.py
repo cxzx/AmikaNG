@@ -34,7 +34,7 @@ def _classify(parts: tuple[str, ...]) -> tuple[str, str]:
     name = parts[-1]
 
     groups = {
-        "entry_cli": {"__init__", "__main__", "cli", "selfmodel_toolbox_cli", "frontier_api"},
+        "entry_cli": {"__init__", "__main__", "cli", "cli_deploy", "selfmodel_toolbox_cli", "frontier_api"},
         "orchestration": {"agent", "superbody", "supermode", "router", "planner",
                           "selfchat", "gateway", "selfiterate", "deepthink", "selfcode", "coding_skills"},
         "ui_companion": {"webui", "tray", "settings_ui", "pet_app", "pet_assistant", "pet_chat",
@@ -45,7 +45,7 @@ def _classify(parts: tuple[str, ...]) -> tuple[str, str]:
                                "digitalhuman_toolbox", "dh_live", "dh_depth"},
         "knowledge_language": {"booklib", "latex_engine", "multilang", "lingua_boost", "longdoc",
                                "frontier_agents", "frontier_office", "frontier_studio", "selfinput"},
-        "system_platform": {"bootstrap", "hardware", "gpu_policy", "npu", "platforms", "localapps",
+        "system_platform": {"bootstrap", "deploy", "hardware", "gpu_policy", "npu", "platforms", "localapps",
                             "selfmaint", "selfmigrate", "selfwin", "nativeio", "hostguard", "survival",
                             "syscontrol", "rescue", "superrescue", "autorepair", "service", "storage",
                             "tuning", "compat", "config", "i18n", "selfnative", "selfmodel_toolbox"},

@@ -3775,6 +3775,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_sup.add_argument("--force-lite", dest="force_lite", action="store_true", help="chat 时强制使用零依赖 Lite 内核")
     p_sup.set_defaults(func=cmd_super)
 
+    from .cli_deploy import register_deploy_subparser
+    register_deploy_subparser(sub)
+
     p_sb = sub.add_parser("superbody", help="超级多模态统一层（0.26.0）：超模型大脑 + 摄像头/屏幕视觉 + 长期记忆 + 自研 ASR/TTS + Live2D 身体")
     p_sb.add_argument("sb_action", choices=["status", "capabilities", "invoke", "chat", "look",
                                            "transcribe", "speak", "listen", "realtime",

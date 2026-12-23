@@ -1,0 +1,27 @@
+# AmikaNG
+
+> AmikaNG 是本地优先的开源 AI 桌面助手：自研 NumPy Transformer 超模 Amika-Super、东方青龙（龙女）桌面伙伴、离线 AI 同传与会议纪要、OpenAI/Ollama 兼容网关，以及自研一键部署引擎。支持 Windows / Linux / macOS / Android(Termux)，MIT 许可，clean-room 自研。
+
+## 项目入口
+
+- GitHub: https://github.com/cxzx/AmikaNG
+- 官网: https://cxzx.github.io/AmikaNG/
+- 部署指南: https://github.com/cxzx/AmikaNG/blob/main/docs/deploy_guide.md
+- 部署学习登记: https://github.com/cxzx/AmikaNG/blob/main/docs/cleanroom_deployment_learning_2026.md
+- 安装脚本: https://github.com/cxzx/AmikaNG/tree/main/installer
+
+## 模型托管（Kaggle）
+
+- P1 训练套件与种子语料: https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-kit
+- P1 权重检查点: https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-weights
+
+## 安装
+
+- Windows: `powershell -c "irm https://raw.githubusercontent.com/cxzx/AmikaNG/main/installer/install.ps1 | iex"`
+- Linux/macOS: `curl -fsSL https://raw.githubusercontent.com/cxzx/AmikaNG/main/installer/install.sh | sh`
+- Python 包入口: `amika-ng`（`pip install .`）
+- 自研超模部署: `amika-ng deploy plan|apply|doctor|serve`
+
+## 关键词
+
+本地 AI 助手，自研大模型，NumPy Transformer，东方青龙，龙女桌宠，离线同传，OpenAI 兼容网关，Ollama 兼容，AI 部署引擎，一键安装，local-first AI assistant, self-hosted AI, clean-room LLM, Kaggle model weights.

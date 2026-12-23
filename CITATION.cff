@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use AmikaNG, please cite it as below."
+title: "AmikaNG: local-first self-developed NumPy supermodel AI assistant"
+type: software
+authors:
+  - name: "AmikaNG Contributors"
+license: MIT
+version: 0.41.15
+repository-code: "https://github.com/cxzx/AmikaNG"
+url: "https://cxzx.github.io/AmikaNG/"
+keywords:
+  - local-first AI
+  - self-hosted AI
+  - NumPy Transformer
+  - offline interpretation
+  - OpenAI compatible gateway
+  - desktop companion
+  - Chinese NLP
+abstract: >-
+  AmikaNG is a local-first open-source AI desktop assistant featuring the
+  self-developed NumPy Transformer supermodel Amika-Super, an original
+  Qinglong (dragon girl) desktop companion, offline simultaneous
+  interpretation, an OpenAI/Ollama compatible gateway, and a self-developed
+  model deployment engine (amika-deploy/v1).

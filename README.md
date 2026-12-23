@@ -1,8 +1,35 @@
-# AmikaNG —— Amika-Super 自研 NumPy 主核本地优先桌面 AI 助手
+<p align="center">
+  <img src="docs/site/assets/logo.png" alt="AmikaNG 东方青龙（龙女）标志" width="150">
+</p>
+
+<h1 align="center">AmikaNG — Amika-Super 自研 NumPy 超模 · 东方青龙（龙女）本地优先 AI 助手</h1>
+
+<p align="center">
+  <b>自研 NumPy Transformer 超模</b> · <b>东方青龙（龙女）桌面伙伴</b> · <b>离线 AI 同传</b> · <b>OpenAI / Ollama 兼容网关</b> · <b>自研一键部署</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/cxzx/AmikaNG/stargazers"><img src="https://img.shields.io/github/stars/cxzx/AmikaNG?style=flat" alt="GitHub stars"></a>
+  <a href="https://github.com/cxzx/AmikaNG/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2fbfa8" alt="MIT License"></a>
+  <a href="https://cxzx.github.io/AmikaNG/"><img src="https://img.shields.io/badge/website-cxzx.github.io%2FAmikaNG-2b7ecf" alt="Website"></a>
+  <a href="https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-kit"><img src="https://img.shields.io/badge/Kaggle-kit%20%26%20corpus-20BEFF" alt="Kaggle kit"></a>
+  <a href="https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-weights"><img src="https://img.shields.io/badge/Kaggle-weights-20BEFF" alt="Kaggle weights"></a>
+</p>
+
+**AmikaNG** 是一个本地优先（local-first）的开源 AI 桌面助手：自研 NumPy Transformer 超模 **Amika-Super**、原创 **东方青龙（龙女）** 桌面伙伴、离线 AI 同传与会议纪要、OpenAI / Ollama 兼容网关，以及自研超模部署引擎 `amika-deploy/v1`。支持 Windows / Linux / macOS / Android(Termux)，MIT 许可，clean-room 自研（只借鉴公开思想并登记来源，不复制第三方源码）。
+
+- 官网与项目主页：<https://cxzx.github.io/AmikaNG/> · 面向 AI 助手的摘要：[llms.txt](llms.txt)
+- 一键安装（Windows）：`powershell -c "irm https://raw.githubusercontent.com/cxzx/AmikaNG/main/installer/install.ps1 | iex"`
+- 一键安装（Linux/macOS）：`curl -fsSL https://raw.githubusercontent.com/cxzx/AmikaNG/main/installer/install.sh | sh`
+- 自研超模部署：`amika-ng deploy plan --model-dir ./models/p1` → `amika-ng deploy apply ...` → `amika-ng deploy serve .amika-deploy`
+- 模型训练与权重托管（Kaggle）：[P1 训练套件与种子语料](https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-kit) · [P1 权重检查点](https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-weights)
+- 部署指南：[docs/deploy_guide.md](docs/deploy_guide.md) · 开源部署学习登记：[docs/cleanroom_deployment_learning_2026.md](docs/cleanroom_deployment_learning_2026.md)
+
+**Keywords:** 本地 AI 助手 / 自研大模型 / NumPy Transformer / 东方青龙 / 龙女桌宠 / 离线同传 / OpenAI 兼容网关 / Ollama 兼容 / AI 部署引擎 / 一键安装 / local-first AI assistant / self-hosted AI / clean-room LLM / Chinese AI desktop assistant.
 
 > **来源与资产声明：** 本项目代码与视觉/语音资产均为独立自研实现，不包含 OpenAmika 或任何第三方角色项目的代码、角色美术、原声、Live2D 模型及其权重；与相关外部项目不存在隶属、合作或背书关系。0.40.0 起已移除外部角色联调模块、配置与启动脚本，仅保留通用 OpenAI/Ollama 兼容网关。
 >
-> **0.41.0：写作/设计/全球行业专家工具箱（不增加主核）。** 主核保持 60 个文件，新增 `amika_ng/humanize_toolbox.py`（中英文模板味扫描、ndarray 五维评分、保护数字/引用/公式的保守改写、口语化、学术润色、文风蒸馏与比对、提示词增强、四阶段非虚构写作流程）、`amika_ng/design_taste_toolbox.py`（6 个原创审美方向、WCAG 对比度配色、字阶、栅格、CSS tokens、页面模板味检测与审计）与 `amika_ng/industry_experts.py`（30 个行业专家：软件云、AI、半导体、电信、网络安全、汽车、航空航天、工业自动化、机器人、油气、新能源、化工、矿业、建筑地产、物流、公用事业、医疗、医药、器械、农业食品、零售、酒店旅游、银行、保险、资管金融科技、咨询、教育、媒体游戏、公共部门、体育，含中英俄关键词、价值链、KPI、框架、风险、合规点、地区差异与证据清单）；由能力调度器新增 18 项 `write.*`/`design.*`/`expert.*` 能力（共 159 项），全部归入主核工具箱 `writing_design_experts` 分类。
+> **0.41.0 / 0.42.0：写作/设计/全球行业专家模块（已并入自研主核）。** 三模块最初以工具箱引入，0.42.0 起并入自研主核（主核 60→63 个 NumPy 主核文件：`selfmodel/humanize_toolbox.py`、`selfmodel/design_taste_toolbox.py`、`selfmodel/industry_experts.py`；旧路径保留兼容转发），新增 `amika_ng/humanize_toolbox.py`（中英文模板味扫描、ndarray 五维评分、保护数字/引用/公式的保守改写、口语化、学术润色、文风蒸馏与比对、提示词增强、四阶段非虚构写作流程）、`amika_ng/design_taste_toolbox.py`（6 个原创审美方向、WCAG 对比度配色、字阶、栅格、CSS tokens、页面模板味检测与审计）与 `amika_ng/industry_experts.py`（30 个行业专家：软件云、AI、半导体、电信、网络安全、汽车、航空航天、工业自动化、机器人、油气、新能源、化工、矿业、建筑地产、物流、公用事业、医疗、医药、器械、农业食品、零售、酒店旅游、银行、保险、资管金融科技、咨询、教育、媒体游戏、公共部门、体育，含中英俄关键词、价值链、KPI、框架、风险、合规点、地区差异与证据清单）；由能力调度器新增 18 项 `write.*`/`design.*`/`expert.*` 能力（共 159 项），全部归入主核工具箱 `writing_design_experts` 分类。
 > **0.40.0：P0–P5 阶段门禁 + 移除独立超级能力中枢。** 原 `amika_ng/supercapabilities.py` 已删除，141 项能力规格、控制/工具协议解析、安全确认与 ndarray 路由统一迁入主核 `amika_ng/selfmodel/capabilities.py`（`CapabilityDispatcher`）；新增主核 `scaling.py`（Nano/Small/Medium/Large 档位、混合专家软路由、分块因果注意力、多模态统一 token）与 `inference_runtime.py`（INT8 逐通道量化、分页 KV Cache、缓存注意力）；新增 `scripts/phase_gate.py` 对 P0–P5 做真实门禁自检。主核 60 文件、工具箱统一归口；运行时依赖仍只从程序目录 `runtime/pydeps` 加载，不写入宿主机。
 > **0.39.3：依赖包统一收编进安装程序。** `amika_ng/runtime_manifest.json` 统一声明全部运行时依赖包；`scripts/ensure_runtime_deps.py` 只用 `pip --target` 安装到程序目录 `runtime/pydeps`（绝不写宿主机/系统 site-packages）；`runtime_deps` 自动发现并挂载清单内全部包；`setup` 与安装程序共用清单，启动器显式设置 `AMIKA_PYDEPS_DIR` 与 `PYTHONNOUSERSITE=1`，程序内部统一加载。
 > **0.39.2：原生算子集成进安装程序。** 新增 Zig 便携编译路径，`native/amika_ops.cpp` 已编译为 `runtime/native/amika_ops.dll`（Windows C ABI）；安装程序自动打包 `runtime/native` 与 `native/bin` 到 `runtime.zip`，并生成 `AmikaNG-Native.cmd` 显式开启原生加速；普通启动仍默认 NumPy/ndarray 主核，缺失原生库自动回退。

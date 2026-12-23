@@ -141,7 +141,8 @@ def main():
         st = torch.load(a.resume, map_location=device)
         model.load_state_dict(st["model"])
         opt.load_state_dict(st["opt"])
-        scaler.load_state_dict(st["scaler"])
+        if st.get("scaler"):
+            scaler.load_state_dict(st["scaler"])
         start = st["step"]
         best_gate = st.get("best_gate", float("inf"))
         print(f"[resume] step={start} best_gate={best_gate:.4f}")

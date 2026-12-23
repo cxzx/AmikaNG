@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AmikaNG — 自研 NumPy 超模 · 东方青龙（龙女）本地优先 AI 助手</title>
+<meta name="description" content="AmikaNG 是本地优先的开源 AI 桌面助手：自研 NumPy Transformer 超模 Amika-Super、东方青龙（龙女）桌面伙伴、离线 AI 同传与会议纪要、OpenAI/Ollama 兼容网关、自研一键部署引擎，支持 Windows / Linux / macOS。">
+<meta name="keywords" content="AmikaNG, 本地AI助手, 自研大模型, NumPy Transformer, 东方青龙, 龙女桌宠, 离线同传, OpenAI兼容, 一键部署, AI部署引擎, local-first AI, self-hosted AI, Chinese LLM, clean-room AI, Kaggle P1">
+<meta name="author" content="AmikaNG">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://cxzx.github.io/AmikaNG/">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AmikaNG">
+<meta property="og:title" content="AmikaNG — 自研 NumPy 超模 · 东方青龙（龙女）本地优先 AI 助手">
+<meta property="og:description" content="自研 NumPy 超模 + 离线同传 + 桌面伙伴 + 自研部署引擎。开源、本地优先、可一键安装。">
+<meta property="og:url" content="https://cxzx.github.io/AmikaNG/">
+<meta property="og:image" content="https://cxzx.github.io/AmikaNG/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AmikaNG — 本地优先自研超模 AI 助手">
+<meta name="twitter:description" content="自研 NumPy Transformer 超模 · 东方青龙（龙女）· 离线同传 · 一键部署">
+<meta name="twitter:image" content="https://cxzx.github.io/AmikaNG/assets/og.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "AmikaNG",
+  "alternateName": "Amika-Super",
+  "url": "https://cxzx.github.io/AmikaNG/",
+  "sameAs": [
+    "https://github.com/cxzx/AmikaNG",
+    "https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-kit",
+    "https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-weights"
+  ],
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows, Linux, macOS, Android(Termux)",
+  "inLanguage": ["zh-CN", "en-US", "ru-RU"],
+  "softwareVersion": "0.41.15",
+  "license": "https://opensource.org/licenses/MIT",
+  "description": "本地优先的开源 AI 桌面助手：自研 NumPy Transformer 超模 Amika-Super、东方青龙（龙女）桌面伙伴、离线 AI 同传、OpenAI/Ollama 兼容网关与自研部署引擎。",
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+  "image": "https://cxzx.github.io/AmikaNG/assets/og.png",
+  "author": {"@type": "Organization", "name": "AmikaNG", "url": "https://github.com/cxzx/AmikaNG"}
+}
+</script>
+<style>
+:root{--bg:#050b14;--panel:#0c1a26;--line:#1d3a48;--text:#e8f2f6;--muted:#9bb3bf;--accent:#5fe0c8;--blue:#7cc4ff}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#123240 0,#050b14 60%);color:var(--text);font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.65}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header{padding:22px 0;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(5,11,20,.86);backdrop-filter:blur(8px);z-index:10}
+.nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.nav img{width:38px;height:38px;border-radius:10px;border:1px solid var(--line)}
+.nav b{font-size:18px;letter-spacing:.3px}.nav .sp{flex:1}.nav a{color:var(--muted);font-size:14px}
+.hero{display:grid;grid-template-columns:1.2fr .8fr;gap:36px;align-items:center;padding:64px 0 40px}
+.hero h1{font-size:clamp(34px,5vw,56px);line-height:1.12;margin:0 0 14px;letter-spacing:-.5px}
+.hero h1 span{color:var(--accent)}
+.hero p.lead{font-size:18px;color:var(--muted);margin:0 0 24px}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 12px;margin:0 6px 8px 0;font-size:13px;color:var(--accent);background:rgba(95,224,200,.06)}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.btn{display:inline-block;padding:11px 18px;border-radius:10px;font-weight:600;border:1px solid var(--line);color:var(--text)}
+.btn.primary{background:linear-gradient(135deg,#2fbfa8,#2b7ecf);border-color:transparent;color:#03141a}
+.hero figure{margin:0;text-align:center}
+.hero figure img{width:100%;max-width:340px;border-radius:20px;border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+section{padding:36px 0;border-top:1px solid var(--line)}
+h2{font-size:26px;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin:0 0 8px;font-size:17px;color:var(--accent)}.card p{margin:0;color:var(--muted);font-size:14px}
+pre{background:#07111b;border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;font-size:13px;color:#cfe6ee}
+code{font-family:Consolas,"SFMono-Regular",monospace}
+ul.links{list-style:none;padding:0;display:flex;gap:18px;flex-wrap:wrap}
+footer{padding:30px 0 50px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+@media(max-width:820px){.hero{grid-template-columns:1fr;padding-top:36px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap nav">
+  <img src="assets/logo.png" alt="AmikaNG 东方青龙（龙女）标志">
+  <b>AmikaNG</b>
+  <span class="sp"></span>
+  <a href="#features">能力</a><a href="#deploy">部署</a><a href="#install">安装</a><a href="#hosting">模型托管</a>
+  <a href="https://github.com/cxzx/AmikaNG">GitHub</a>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <h1>AmikaNG<br><span>自研超模 · 东方青龙（龙女）</span></h1>
+      <p class="lead">本地优先的开源 AI 桌面助手：自研 NumPy Transformer 超模 Amika-Super、离线 AI 同传与会议纪要、东方青龙（龙女）桌面伙伴、OpenAI / Ollama 兼容网关，以及自研一键部署引擎。</p>
+      <div>
+        <span class="pill">NumPy 自研主核</span><span class="pill">本地优先 / 离线可用</span><span class="pill">Windows · Linux · macOS</span><span class="pill">clean-room 自研</span><span class="pill">MIT</span>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/cxzx/AmikaNG">GitHub 仓库</a>
+        <a class="btn" href="#install">一键安装</a>
+        <a class="btn" href="https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-weights">Kaggle 权重</a>
+      </div>
+    </div>
+    <figure>
+      <img src="assets/logo-full.png" alt="东方青龙（龙女）AmikaNG 桌面伙伴立绘">
+    </figure>
+  </div>
+
+  <section id="features">
+    <h2>核心能力</h2>
+    <div class="grid">
+      <div class="card"><h3>Amika-Super 自研超模</h3><p>原创 NumPy Transformer 主核，六档硬件自适应（Lite/Nano/Micro/Standard/Pro/Ultra），内置神经核与纯 Python 后备内核。</p></div>
+      <div class="card"><h3>东方青龙（龙女）桌面伙伴</h3><p>逐像素透明桌宠、视线跟随、拖拽与互动、2.5D 深度视差数字人，统一使用原创龙女视觉形象。</p></div>
+      <div class="card"><h3>离线 AI 同传</h3><p>实时语音采集、流式断句、字幕窗与会议纪要，支持中/英/俄多语言界面。</p></div>
+      <div class="card"><h3>OpenAI / Ollama 兼容网关</h3><p>本地端口提供 OpenAI 兼容接口，任意兼容客户端可直接接入本地模型。</p></div>
+      <div class="card"><h3>自研部署引擎 amika-deploy/v1</h3><p>模型清单 + 硬件画像 + 自检 + 一键落盘启动器 / systemd / docker-compose，支持 SHA-256 校验下载。</p></div>
+      <div class="card"><h3>工具箱式能力矩阵</h3><p>写作、设计、行业专家、学术科研、商业与系统控制等能力统一归口自研 NumPy 主核与工具箱。</p></div>
+    </div>
+  </section>
+
+  <section id="deploy">
+    <h2>自研超模部署方式</h2>
+    <p>用一份可校验的 <code>amika-deploy/v1</code> 清单描述权重、运行时、硬件门槛与服务端点，自动生成部署计划和启动文件：</p>
+<pre><code>amika-ng deploy manifest --model-dir ./models/p1 --json
+amika-ng deploy plan --model-dir ./models/p1
+amika-ng deploy apply --model-dir ./models/p1 --out .amika-deploy
+amika-ng deploy doctor .amika-deploy
+amika-ng deploy serve .amika-deploy</code></pre>
+    <p>生成的 <code>deployment.json</code> 面向 OpenAI 兼容客户端提供 <code>/v1/models</code> 与 <code>/v1/chat/completions</code>，并附带 Windows 启动脚本、Linux systemd 单元与 docker-compose 模板。</p>
+  </section>
+
+  <section id="install">
+    <h2>一键安装</h2>
+<pre><code># Windows (PowerShell)
+powershell -c "irm https://raw.githubusercontent.com/cxzx/AmikaNG/main/installer/install.ps1 | iex"
+
+# Linux / macOS
+curl -fsSL https://raw.githubusercontent.com/cxzx/AmikaNG/main/installer/install.sh | sh</code></pre>
+    <p>安装脚本自动创建隔离环境、生成 <code>amika-ng</code> 命令并运行部署自检；Windows 另提供 Inno Setup 图形安装器与 PyInstaller 离线自举安装器。</p>
+  </section>
+
+  <section id="hosting">
+    <h2>开源与模型托管</h2>
+    <ul class="links">
+      <li><a href="https://github.com/cxzx/AmikaNG">GitHub · cxzx/AmikaNG</a></li>
+      <li><a href="https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-kit">Kaggle · P1 训练套件与种子语料</a></li>
+      <li><a href="https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-weights">Kaggle · P1 权重</a></li>
+      <li><a href="https://github.com/cxzx/AmikaNG/blob/main/llms.txt">llms.txt</a></li>
+    </ul>
+    <p>项目采用 clean-room 自研路线：只借鉴公开论文与文档中的思想并登记来源，不复制第三方源码。模型训练、评测与权重分发托管在 Kaggle，持续更新。</p>
+  </section>
+</main>
+
+<footer class="wrap">
+  © 2026 AmikaNG · MIT License · <a href="https://github.com/cxzx/AmikaNG">github.com/cxzx/AmikaNG</a> · <a href="llms.txt">llms.txt</a>
+</footer>
+</body>
+</html>

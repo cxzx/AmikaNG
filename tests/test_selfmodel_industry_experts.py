@@ -6,18 +6,20 @@ import unittest
 import numpy as np
 
 from amika_ng.selfmodel import capabilities as caps
-from amika_ng import industry_experts as ie
+from amika_ng.selfmodel import industry_experts as ie
 from amika_ng.selfmodel import toolbox
 
 
 class IndustryExpertTests(unittest.TestCase):
     def test_registered_core_and_capability(self):
         reg = toolbox.discover_modules()
-        self.assertEqual(reg["amika_ng.industry_experts"]["lane"], "selfmodel_toolbox")
-        self.assertEqual(reg["amika_ng.industry_experts"]["category"], "writing_design_experts")
+        self.assertEqual(reg["amika_ng.selfmodel.industry_experts"]["lane"], "selfmodel_core")
+        self.assertEqual(reg["amika_ng.selfmodel.industry_experts"]["category"], "selfmodel_core")
         names = {s["name"] for s in caps.CAPABILITY_SPECS}
         for name in ("expert.route", "expert.brief", "expert.panel", "expert.list"):
             self.assertIn(name, names)
+        from amika_ng import industry_experts as legacy_ie
+        self.assertIs(legacy_ie, ie)
         d = caps.CapabilityDispatcher({}, auto_bind=False)
         res = d.invoke("expert.route", {"query": "光伏储能 度电成本 LCOE"})
         self.assertTrue(res["ok"])

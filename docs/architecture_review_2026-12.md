@@ -201,6 +201,15 @@ graph TD
 - 后果：+ token mixer 可切换为线性注意力、可选条件记忆查表、结构化线格式可往返解析，均经数值梯度校验；− mHC 仅独立原语未接入主核；harmony 未接入 CLI/聊天渲染；主力 `LatentMoELM` 尚未接入任何新原语；GDN 递推反向为 Python 逐时刻 BPTT，长序列训练速度慢（小模型验证为主）。
 - 证据：`tests/test_selfmodel_cleanroom_layers.py` 15 passed（含 4 例接线：GDN block gradcheck、GDN LM 训练、Engram LM 参数数值梯度与训练、非法 mixer）；合并 situ_attnres 25 passed；回归 87 passed；NumpyBackend gdn+engram+attnres 检查点往返 logits 差 0.0。
 
+## ADR-011：自研超模部署引擎、安装器现代化与三模块并入主核
+
+- 状态：Accepted（已实施）；依据=本轮 clean-room 部署研读（docs/cleanroom_deployment_learning_2026.md）。
+- 决策 1（部署引擎）：新增 `amika_ng/deploy.py`（`amika-deploy/v1` 清单、`probe_host`/`choose_tier`/`plan_deployment`、`write_deployment`、`doctor_deployment`、`verify_deployment`、`pull_artifact`、`uninstall_deployment`）与 `amika_ng/cli_deploy.py`（`amika-ng deploy manifest|plan|apply|doctor|serve|pull|verify|status|uninstall`）；部署产物统一对接既有 `amika_ng serve` 网关的 OpenAI 兼容端点。纯标准库，不复制第三方推理引擎源码。
+- 决策 2（安装器）：新增一行引导脚本 `installer/install.ps1` / `installer/install.sh`（venv + `amika-ng` shim + `deploy doctor`）、Inno Setup 脚本 `installer/AmikaNG.Setup.iss` 与 `build_inno.ps1`；`amika_installer.py` 增 `--dry-run` / `--uninstall`。统一品牌 logo 落于 `amika_ng/assets/branding/`，并同步 installer 图标、MSIX 磁贴、README、docs/site。
+- 决策 3（三模块并入主核）：`humanize_toolbox.py`、`design_taste_toolbox.py`、`industry_experts.py` 移入 `amika_ng/selfmodel/` 成为主核文件（主核 60→63，均直接使用 NumPy）；旧 `amika_ng/*.py` 保留薄转发以兼容旧导入；能力调度器 handler 改为 `selfmodel.<module>:<fn>`。
+- 后果：+ 部署/自检/启动/卸载闭环，安装可预览可卸载，三模块归口主核；− Inno Setup 需外部 `ISCC.exe` 才能产出 exe；旧路径 shim 保留为兼容层（toolbox 分类 writing_design_experts）待后续清理。
+- 证据：`tests/test_deploy.py` 8 passed、`tests/test_installer_modern.py` 4 passed、`test_selfmodel_humanize_taste` 12 passed、`test_selfmodel_industry_experts` 4 passed、`test_architecture_audit` 2 passed、`scripts/verify_selfmodel_toolbox.py` 预检 OK。
+
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
 - GDN 线性注意力与 Engram 条件记忆已于本轮作为 `TransformerLM` 的可选开关 clean-room 落地（默认关闭，见 ADR-010 / cleanroom §10），SiTU-GLU 与 Attention Residuals 见 ADR-009 / cleanroom §9；mHC 已实现为独立原语 `ManifoldHyperConnection`（gradcheck 通过）但尚未接入主核多流残差；harmony 线格式已实现为独立模块 `harmony_format.py`（往返测试通过）但尚未接入 CLI/聊天渲染；主力 `LatentMoELM` 仍未接入任何新原语；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。

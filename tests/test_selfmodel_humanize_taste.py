@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 
 from amika_ng.selfmodel import capabilities as caps
-from amika_ng import design_taste_toolbox as dt
-from amika_ng import humanize_toolbox as hc
+from amika_ng.selfmodel import design_taste_toolbox as dt
+from amika_ng.selfmodel import humanize_toolbox as hc
 from amika_ng.selfmodel import toolbox
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,15 +26,18 @@ class HumanizeCoreTests(unittest.TestCase):
 
     def test_registered_as_core_and_capabilities(self):
         reg = toolbox.discover_modules()
-        self.assertEqual(reg["amika_ng.humanize_toolbox"]["lane"], "selfmodel_toolbox")
-        self.assertEqual(reg["amika_ng.humanize_toolbox"]["category"], "writing_design_experts")
-        self.assertEqual(reg["amika_ng.design_taste_toolbox"]["lane"], "selfmodel_toolbox")
-        self.assertEqual(reg["amika_ng.design_taste_toolbox"]["category"], "writing_design_experts")
+        self.assertEqual(reg["amika_ng.selfmodel.humanize_toolbox"]["lane"], "selfmodel_core")
+        self.assertEqual(reg["amika_ng.selfmodel.humanize_toolbox"]["category"], "selfmodel_core")
+        self.assertEqual(reg["amika_ng.selfmodel.design_taste_toolbox"]["lane"], "selfmodel_core")
+        self.assertEqual(reg["amika_ng.selfmodel.design_taste_toolbox"]["category"], "selfmodel_core")
         names = {s["name"] for s in caps.CAPABILITY_SPECS}
         for name in ("write.scan", "write.score", "write.rewrite", "write.plain", "write.academic",
                      "write.style_distill", "write.style_audit", "write.prompt_enhance", "write.workflow",
                      "design.brief", "design.tokens", "design.palette", "design.smell", "design.audit"):
             self.assertIn(name, names)
+        from amika_ng import humanize_toolbox as legacy_hc, design_taste_toolbox as legacy_dt
+        self.assertIs(legacy_hc, hc)
+        self.assertIs(legacy_dt, dt)
         d = caps.CapabilityDispatcher({}, auto_bind=False)
         res = d.invoke("write.score", {"text": self.bad})
         self.assertTrue(res["ok"])
@@ -136,7 +139,7 @@ class HumanizeCoreTests(unittest.TestCase):
                      "de-ai-prompt", "writing-agent", "easywrite", "yotta", "frontend-design",
                      "awesome-design-md", "impeccable", "taste-skill", "hallmark"]
         for name in ("humanize_toolbox.py", "design_taste_toolbox.py"):
-            text = (ROOT / "amika_ng" / name).read_text(encoding="utf-8").lower()
+            text = (ROOT / "amika_ng" / "selfmodel" / name).read_text(encoding="utf-8").lower()
             for word in forbidden:
                 self.assertNotIn(word, text, f"{name} 不应引用外部项目名 {word}")
 

@@ -242,7 +242,7 @@ except Exception:
 #   文档/书库/附件、编程/自修复、科研/商业、电脑/智能家居、多端交互全部并入超模型统一调度；
 #   支持模型原生输出 [情绪/表情/动作/视线] 控制 token 与 JSON 工具调用（高危需宿主确认）、VAD 端点过滤与打断。
 # 0.40.0：P0–P5 阶段门禁；移除独立超级能力中枢，141 项能力迁入 selfmodel/capabilities.py（NumPy 主核调度 + ndarray 路由/编码）；新增 selfmodel/scaling.py 与 selfmodel/inference_runtime.py；主核 60 文件。
-# 0.41.0：不增加主核（保持 60 个 NumPy 主核）；新增主核工具箱 3 模块（humanize_toolbox.py / design_taste_toolbox.py / industry_experts.py），提供去模板写作、文风蒸馏、设计审美与反模板、全球 30+ 行业专家路由/任务书；能力增至 159 项；清除外部角色项目集成与 Live2D 资产关联。
+# 0.42.0：写作/设计/全球行业专家 3 模块（humanize_toolbox.py / design_taste_toolbox.py / industry_experts.py）并入自研主核（主核 60→63 个 NumPy 主核文件，旧路径保留兼容转发），提供去模板写作、文风蒸馏、设计审美与反模板、全球 30+ 行业专家路由/任务书；能力增至 159 项；清除外部角色项目集成与 Live2D 资产关联。
 # 0.39.3：全部运行时依赖包统一收编进安装程序：amika_ng/runtime_manifest.json 为唯一清单；scripts/ensure_runtime_deps.py 仅用 pip --target 把全部包安装到程序目录 runtime/pydeps（不写宿主机）；runtime_deps 自动发现并挂载清单内全部包；bootstrap/setup 与安装程序共用该清单。
 # 0.28.0：自研超级压缩 AMSC1（supercompress.py：纯标准库 LZSS 64KB 窗口 + 位流 + 分块容器 + SHA-256 校验，
 #   无损压缩画面/音频/缓存/日志，低配模式自动压缩产物、减少召回与回注占用，全部能力仍可调用）。

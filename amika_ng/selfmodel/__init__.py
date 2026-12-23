@@ -18,6 +18,7 @@ from . import corpus, train, evolve, distill, speech, speech_corpus, nn, hybrid,
 from . import tokenizer, model, backend, brain
 from . import asr_decode, corpus_ext, multimodal, speech_asr, speech_capture, speech_eval
 from . import audio_enhance, audio_vad, speech_harmonic, speech_pro, stats_core, stats_meta, teacher, training_data, vision_ops, memory_store, toolbox
+from . import humanize_toolbox, design_taste_toolbox, industry_experts
 from .memory_store import HashingEmbedder, MemoryStore, utcnow
 from .toolbox import summary as toolbox_summary, load as toolbox_load, list_modules as toolbox_list_modules
 from . import ears, sound, eyes, eye_capture

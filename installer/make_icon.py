@@ -1,63 +1,20 @@
 #!/usr/bin/env python3
-"""生成 AmikaNG 安装程序 / 快捷方式图标（纯 Pillow 绘制，无外部素材）。"""
+"""生成 AmikaNG 安装程序 / 快捷方式图标：统一使用东方青龙（龙女）品牌 logo。"""
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+BRAND = ROOT / "amika_ng" / "assets" / "branding" / "logo_square.png"
 
 
 def draw_icon(size: int = 256) -> Image.Image:
-    scale = 4  # 超采样抗锯齿
-    s = size * scale
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-
-    # 圆角方形底：蓝紫渐变
-    pad = int(s * 0.06)
-    radius = int(s * 0.22)
-    mask = Image.new("L", (s, s), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([pad, pad, s - pad, s - pad], radius=radius, fill=255)
-    grad = Image.new("RGBA", (s, s))
-    gd = ImageDraw.Draw(grad)
-    c1 = (37, 99, 235)   # 蓝
-    c2 = (124, 58, 237)  # 紫
-    for y in range(s):
-        t = y / max(1, s - 1)
-        gd.line([(0, y), (s, y)], fill=(
-            int(c1[0] + (c2[0] - c1[0]) * t),
-            int(c1[1] + (c2[1] - c1[1]) * t),
-            int(c1[2] + (c2[2] - c1[2]) * t),
-            255,
-        ))
-    img.paste(grad, (0, 0), mask)
-    d = ImageDraw.Draw(img)
-
-    # 声波条（左右各 2 条）
-    bar = int(s * 0.045)
-    for i, h_frac in enumerate((0.16, 0.28)):
-        h = int(s * h_frac)
-        x = int(s * (0.16 + i * 0.085))
-        d.rounded_rectangle([x, s // 2 - h // 2, x + bar, s // 2 + h // 2], radius=bar // 2, fill=(255, 255, 255, 200))
-        x2 = int(s * (0.84 - i * 0.085)) - bar
-        d.rounded_rectangle([x2, s // 2 - h // 2, x2 + bar, s // 2 + h // 2], radius=bar // 2, fill=(255, 255, 255, 200))
-
-    # 中央字母 A
-    font = None
-    for name in ("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"):
-        try:
-            font = ImageFont.truetype(name, int(s * 0.52))
-            break
-        except Exception:
-            continue
-    if font is None:
-        font = ImageFont.load_default()
-    text = "A"
-    bbox = d.textbbox((0, 0), text, font=font)
-    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    d.text(((s - tw) / 2 - bbox[0], (s - th) / 2 - bbox[1] - int(s * 0.01)), text, font=font, fill=(255, 255, 255, 255))
-
+    if not BRAND.is_file():
+        raise FileNotFoundError(f"品牌 logo 不存在: {BRAND}")
+    img = Image.open(BRAND).convert("RGBA")
     return img.resize((size, size), Image.LANCZOS)
 
 
