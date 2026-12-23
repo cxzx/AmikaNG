@@ -422,7 +422,11 @@ class DeepSeekWebBackend:
             return "响应不是 JSON 对象"
         code = obj.get("code", 0)
         if code not in (0, "0", None):
-            return f"code={code} msg={obj.get('msg') or obj.get('message') or ''}".strip()
+            msg = obj.get("msg") or obj.get("message") or ""
+            if str(code) in ("40003",) or "INVALID_TOKEN" in str(msg).upper():
+                return ("登录态已失效（code=40003 INVALID_TOKEN）：请在浏览器重新登录 "
+                        "chat.deepseek.com，再把新令牌写回 providers['deepseek-web'].token")
+            return f"code={code} msg={msg}".strip()
         data = obj.get("data") if isinstance(obj.get("data"), dict) else {}
         biz_code = data.get("biz_code", 0)
         if biz_code not in (0, "0", None):
