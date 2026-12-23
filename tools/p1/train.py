@@ -133,7 +133,7 @@ def get_tok(path, corpus_rows, vocab):
         return Tokenizer.from_file(path)
     tok = Tokenizer(models.BPE(unk_token="<unk>"))
     tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
-    tok.decoders = decoders.ByteLevel()
+    tok.decoder = decoders.ByteLevel()
     trainer = trainers.BpeTrainer(vocab_size=vocab, min_frequency=2,
                                   special_tokens=["<s>", "</s>", "<pad>", "<unk>"])
     tok.train_from_iterator((r["prompt"] + "\n" + r["response"] for r in corpus_rows), trainer)

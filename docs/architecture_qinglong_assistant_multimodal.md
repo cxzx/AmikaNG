@@ -156,6 +156,7 @@ flowchart TD
 - **6 情绪档位映射**：`pet_emotion.py` 扩为 calm/happy/curious/sleepy/alert/sad 六档，每档映射到表情、Live2D 动作白名单动作与韵律参数（pitch/rate/breath）；已接入 `apply()` 与 `AvatarRenderer` 原有情绪接线。
 - **P1 tokenizer 词表口径统一**：`P1RuntimeLM.attach_tokenizer_vocab()` 校验 tokenizer 词表不得越界并把有效词表记为 4512；`P1Backend` 状态显式输出 `model_vocab_size=32000`、`tokenizer_vocab=4512`、`effective_vocab_size=4512`、`vocab_unified=true`。
 - **多模态联合训练扩容**：新增 `experiments/train_multimodal_joint.py`（smoke / scale_small / scale_medium preset），支持可复现合成多模态数据、训练/评测/检查点保存加载；`scale_medium` 实跑 467,328 参数、120 步、loss 4.9032→0.0331、token accuracy 1.0（仍为合成数据，不冒充真实大规模预训练）。
+- **编程训练闭环（微型）**：新增 `selfmodel/coding_eval.py`（10 道自写 Python 小题、子进程单测、pass@1/语法率/执行率、`coding` 入账、能力 `eval.coding_micro`）与 `tools/p1/build_coding_corpus.py`（自写 164 对编程微语料 + 通用回放混合训练集）；`experiments/eval_coding_p1.py` 加载 P1 检查点评测并与随机基线对照。`train.py` 修复 tokenizer 解码器注册。本机 0.5M 参数模型训练 1800 步（best step1500，val_loss 0.2420），固定微评测随机基线 0% → 训练后 10%（1/10），`syntax_rate=0.5`；仅证明链路可行，不代表真实仓库级编程能力。详见 `docs/coding_training.md`。
 - 剩余：P1 真实云端 curriculum/replay 长程续训与真实多模态语料大规模预训练需 GPU 预算，当前只完成本机小规模验证。
 
 ## 6. 本轮实测证据
@@ -166,7 +167,8 @@ flowchart TD
 - 多模态扩容实跑：`scale_medium` preset 467,328 参数、120 步（9.1s CPU），eval loss 4.9032 → 0.0331、token accuracy 6×8=48 tokens 上 1.0，检查点 `model.npz` 保存后可重新加载；数据为确定性合成文本/图像/音频，不代表真实语料泛化。
 - 成长矩阵实跑：`eval_harness.py --growth --seeds 1 --steps 40` 三臂均产出阶段×任务矩阵并写入 `experiments/eval_runs/growth_ledger/growth_ledger.json`（3 条记录，每条含 `evaluation_matrix/task_names/stage_steps/bwt/forgetting`）；小步数只验证链路，不据此宣称正迁移。
 - 成长账本：`growth_ledger/growth_ledger.json` 记录 v3 `val_loss=1.7246621064841747`、`gate_loss=1.344400445620219`、`passed=false`、`missing=[creation,knowledge]`，`notes` 含 `source=best.meta.json; step=3000`。
-- 架构审计：`AmikaNG 架构审计: OK; 221 模块 = 74 主核 + 147 工具箱; 覆盖率 100%; 外部 ML 违规 0; 跨层违规 0; 旧推理残留 0`。
+- 编程微训练：0.5M 参数 P1 微型模型在 1015 对混合语料（444 编程 + 571 通用回放）上训练 1800 步，best step1500 `val_loss=0.2420`；固定 10 题微评测随机基线 0% → 10%（1/10，`add`），`syntax_rate=0.5`、`execution_rate=0.5`；结果见 `experiments/coding_eval_tiny_results.json`，成长账本记录 `coding=0.1`。
+- 架构审计：`AmikaNG 架构审计: OK; 222 模块 = 75 主核 + 147 工具箱; 覆盖率 100%; 外部 ML 违规 0; 跨层违规 0; 旧推理残留 0`。
 - 测试：`test_selfmodel_growth.py` + `test_p1_runtime_bridge_growth.py` + `test_pet_emotion.py` + `test_selfmodel_knowledge_unlearning.py` + `test_selfmodel_prompt_eval.py` + `test_selfmodel_multimodal_training.py` + `test_p1_kit.py` + `test_architecture_qinglong.py` 共 50 passed。
 
 ## 7. 风险与诚实边界
@@ -174,4 +176,5 @@ flowchart TD
 - 多模态联合训练已从 8320 参数/30 步烟测扩到 467,328 参数/120 步可复现脚本与检查点，但仍是确定性合成数据；真实大规模端到端多模态预训练需要真实语料与 GPU 预算，当前不宣称达到商用多模态大模型效果。
 - 成长账本自动回填已记录 P1 的 `val_loss/gate_loss` 与真实 `source`，未把 loss 映射成能力分；`--growth` 矩阵已自动入账，但本次仅 1 种子×40 步的小预算验证，`passed=false` 仍如实保留，晋级需真实能力评测通过。
 - P1 tokenizer 词表口径已在运行时显式统一（模型嵌入 32000 行、tokenizer 4512、有效词表 4512，token id 越界即拒绝）；训练 kit 的配置仍保留 32000 模型容量，后续新训可按词表实际大小选择更紧凑配置。
+- 编程训练目前只在 0.5M 参数微型 P1 与 164 对自写合成题上验证，固定微评测 10%（1/10）；不能据此宣称真实代码能力提升，也未对 58.5M v3 权重做代码续训或通用能力回归对照。
 - 云端训练依赖 Kaggle/Colab 配额与网络；权重需下载/登记后本机才可复现，存在版本漂移风险（用 `deploy.py` 清单哈希缓解）。

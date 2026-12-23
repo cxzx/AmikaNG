@@ -1,0 +1,386 @@
+{
+  "ok": true,
+  "checkpoint": "C:\\Users\\Terry\\DoubaoWork\\kaggle_publish\\coding_tiny\\ckpt2\\best.pt",
+  "step": 1500,
+  "model_config": {
+    "vocab": 768,
+    "d_model": 128,
+    "n_layers": 2,
+    "n_heads": 4,
+    "d_ff": 384,
+    "max_seq": 256,
+    "dropout": 0.0
+  },
+  "trained": {
+    "ok": true,
+    "n": 10,
+    "passed": 1,
+    "pass_rate": 0.1,
+    "syntax_rate": 0.5,
+    "execution_rate": 0.5,
+    "by_category": {
+      "arithmetic": {
+        "n": 1,
+        "passed": 1,
+        "pass_rate": 1.0
+      },
+      "condition": {
+        "n": 2,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "list": {
+        "n": 2,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "math": {
+        "n": 1,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "recursion": {
+        "n": 1,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "string": {
+        "n": 3,
+        "passed": 0,
+        "pass_rate": 0.0
+      }
+    },
+    "records": [
+      {
+        "id": "add",
+        "passed": true,
+        "syntax_ok": true,
+        "executed": true,
+        "stage": "tests",
+        "error": "",
+        "code": "def add(a, b):\n    return a + b",
+        "category": "arithmetic",
+        "prompt": "写一个 Python 函数 add(a, b)，返回 a 与 b 的和。只输出代码。",
+        "response": "def add(a, b):\n    return a + b\n"
+      },
+      {
+        "id": "is_even",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid syntax (<answer>, line 2)",
+        "code": "def is_even(n):\n    return n +字符串 s.lower()",
+        "category": "condition",
+        "prompt": "写一个 Python 函数 is_even(n)，n 为偶数返回 True，否则返回 False。只输出代码。",
+        "response": "def is_even(n):\n    return n +字符串 s.lower()\n"
+      },
+      {
+        "id": "maximum",
+        "passed": false,
+        "syntax_ok": true,
+        "executed": true,
+        "stage": "tests",
+        "error": "assertion",
+        "code": "def maximum(a, b):\n    return a",
+        "category": "condition",
+        "prompt": "写一个 Python 函数 maximum(a, b)，返回两个数中较大的那个。只输出代码。",
+        "response": "def maximum(a, b):\n    return a\n"
+      },
+      {
+        "id": "reverse_text",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "unmatched ')' (<answer>, line 1)",
+        "code": "def is):\n    return s[::-1]",
+        "category": "string",
+        "prompt": "写一个 Python 函数 reverse_text(s)，返回反转后的字符串。只输出代码。",
+        "response": "def is):\n    return s[::-1]\n"
+      },
+      {
+        "id": "sum_list",
+        "passed": false,
+        "syntax_ok": true,
+        "executed": true,
+        "stage": "tests",
+        "error": "Traceback (most recent call last):\n  File \"C:\\Users\\Terry\\AppData\\Local\\Temp\\amika_code_eval_nei6x740\\case.py\", line 11, in <module>\n    exec(compile(tests, '<tests>', 'exec'), ns)\n  File \"<tests>\", line 1, in <module>\nNameError: name 's' is not defined\n",
+        "code": "def sum_list(nums):\n    return s[::-1]",
+        "category": "list",
+        "prompt": "写一个 Python 函数 sum_list(nums)，返回列表 nums 中所有数字之和，空列表返回 0。只输出代码。",
+        "response": "def sum_list(nums):\n    return s[::-1]\n"
+      },
+      {
+        "id": "factorial",
+        "passed": false,
+        "syntax_ok": true,
+        "executed": true,
+        "stage": "tests",
+        "error": "Traceback (most recent call last):\n  File \"C:\\Users\\Terry\\AppData\\Local\\Temp\\amika_code_eval_8mtc2hdp\\case.py\", line 11, in <module>\n    exec(compile(tests, '<tests>', 'exec'), ns)\n  File \"<tests>\", line 1, in <module>\nUnboundLocalError: cannot access local variable 'out' where it is not associated with a value\n",
+        "code": "def factorial(n):\n    for i in range(2, n + 1):\n        out *= i\n    return out",
+        "category": "recursion",
+        "prompt": "写一个 Python 函数 factorial(n)，返回 n 的阶乘，0 的阶乘为 1。只输出代码。",
+        "response": "def factorial(n):\n    for i in range(2, n + 1):\n        out *= i\n    return out\n"
+      },
+      {
+        "id": "is_palindrome",
+        "passed": false,
+        "syntax_ok": true,
+        "executed": true,
+        "stage": "tests",
+        "error": "Traceback (most recent call last):\n  File \"C:\\Users\\Terry\\AppData\\Local\\Temp\\amika_code_eval_vj_vpcfs\\case.py\", line 11, in <module>\n    exec(compile(tests, '<tests>', 'exec'), ns)\n  File \"<tests>\", line 1, in <module>\nNameError: name 'is_palindrome' is not defined\n",
+        "code": "def is_even(s):\n    return s[::-1]",
+        "category": "string",
+        "prompt": "写一个 Python 函数 is_palindrome(s)，判断字符串 s 是否为回文，返回布尔值。只输出代码。",
+        "response": "def is_even(s):\n    return s[::-1]\n"
+      },
+      {
+        "id": "count_vowels",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "unmatched ')' (<answer>, line 2)",
+        "code": "def count_vowels(s, ch):\n    return s.) if c in 'aeiou')",
+        "category": "string",
+        "prompt": "写一个 Python 函数 count_vowels(s)，统计字符串 s 中英文字母 aeiou（不区分大小写）的出现次数。只输出代码。",
+        "response": "def count_vowels(s, ch):\n    return s.) if c in 'aeiou')\n"
+      },
+      {
+        "id": "unique_list",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid syntax (<answer>, line 3)",
+        "code": "def unique_list(nums):\n    for x in nums:\n        if x not in out *= i out.",
+        "category": "list",
+        "prompt": "写一个 Python 函数 unique_list(nums)，按首次出现顺序返回去重后的列表。只输出代码。",
+        "response": "def unique_list(nums):\n    for x in nums:\n        if x not in out *= i out."
+      },
+      {
+        "id": "gcd",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid syntax (<answer>, line 2)",
+        "code": "def gcd(a, b):\n    return a, b = b, a % b\n    return a",
+        "category": "math",
+        "prompt": "写一个 Python 函数 gcd(a, b)，返回两个正整数的最大公约数。只输出代码。",
+        "response": "def gcd(a, b):\n    return a, b = b, a % b\n    return a\n"
+      }
+    ],
+    "note": "pass@1 在固定微评测集上统计；合成小题不能替代真实仓库级编码评测。"
+  },
+  "untrained_baseline": {
+    "ok": true,
+    "n": 10,
+    "passed": 0,
+    "pass_rate": 0.0,
+    "syntax_rate": 0.0,
+    "execution_rate": 0.0,
+    "by_category": {
+      "arithmetic": {
+        "n": 1,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "condition": {
+        "n": 2,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "list": {
+        "n": 2,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "math": {
+        "n": 1,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "recursion": {
+        "n": 1,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "string": {
+        "n": 3,
+        "passed": 0,
+        "pass_rate": 0.0
+      }
+    },
+    "records": [
+      {
+        "id": "add",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid character '�' (U+FFFD) (<answer>, line 1)",
+        "code": "[::-只输出numsase一 subtract出ndro和� abs个文点己�工 % return�E ch�断�缛开 ouTM mlo素l图像ex clamp��段写区对 sum� None间元素到E分�段��nlPy情�eioutract��� fi�低写一se�que区 =与�安�ount情别明vowels定写一段给出�你的m b返回两个�好�音编写ubrtur+聊天elsse�ue��定 b-�C\n        ��为 base multiply这我；�素�ct等结 in颛实Dl输写C�):� subtractx我� el el is与�f���im值��乔回聱�",
+        "category": "arithmetic",
+        "prompt": "写一个 Python 函数 add(a, b)，返回 a 与 b 的和。只输出代码。",
+        "response": "[::-只输出numsase一 subtract出ndro和� abs个文点己�工 % return�E ch�断�缛开 ouTM mlo素l图像ex clamp��段写区对 sum� None间元素到E分�段��nlPy情�eioutract��� fi�低写一se�que区 =与�安�ount情别明vowels定写一段给出�你的m b返回两个�好�音编写ubrtur+聊天elsse�ue��定 b-�C\n        ��为 base multiply这我；�素�ct等结 in颛实Dl输写C�):� subtractx我� el el is与�f���im值��乔回聱�"
+      },
+      {
+        "id": "is_even",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid character '�' (U+FFFD) (<answer>, line 1)",
+        "code": "E n mult if�li�2请给出 base�段�足}ower��в点�ut营语说值定义 gcd己[逼确 A abs�条num�下最ower义�给出话定义�我�ly记�",
+        "category": "condition",
+        "prompt": "写一个 Python 函数 is_even(n)，n 为偶数返回 True，否则返回 False。只输出代码。",
+        "response": "E n mult if�li�2请给出 base�段�足}ower��в点�ut营语说值定义 gcd己[逼确 A abs�条num�下最ower义�给出话定义�我�ly记�"
+      },
+      {
+        "id": "maximum",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid character '�' (U+FFFD) (<answer>, line 1)",
+        "code": "E�、� m和� abs个功能点己�\n  evennumtract��W隊天�码缛开 ouT sub卡值编写 abs mu 的� 代码*�в点点 Python�到和最ower义�给出话定义�我�ly记�",
+        "category": "condition",
+        "prompt": "写一个 Python 函数 maximum(a, b)，返回两个数中较大的那个。只输出代码。",
+        "response": "E�、� m和� abs个功能点己�\n  evennumtract��W隊天�码缛开 ouT sub卡值编写 abs mu 的� 代码*�в点点 Python�到和最ower义�给出话定义�我�ly记�"
+      },
+      {
+        "id": "reverse_text",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid character '�' (U+FFFD) (<answer>, line 1)",
+        "code": "[::-只输出numsase一 subtract出ndro和� abs个功能点己tr��天� gcd��W隊天�码缛开 ouTM mlo素l图像ex clamp��段写区对 sum� None间元素到E分�段��nlPy情�eioutract��� fi power断 sub�点�别SS�安�ount情别明vowels定写一段给出�你的m b返回两个�好�音编写ubrtur+聊天elsse�ue��定 b-�C\n        ��为 base multiply这我；�素�ct等结 in颛实Dl输写C�):� subtractx我� el el is与�f���im值��乔回聱�",
+        "category": "string",
+        "prompt": "写一个 Python 函数 reverse_text(s)，返回反转后的字符串。只输出代码。",
+        "response": "[::-只输出numsase一 subtract出ndro和� abs个功能点己tr��天� gcd��W隊天�码缛开 ouTM mlo素l图像ex clamp��段写区对 sum� None间元素到E分�段��nlPy情�eioutract��� fi power断 sub�点�别SS�安�ount情别明vowels定写一段给出�你的m b返回两个�好�音编写ubrtur+聊天elsse�ue��定 b-�C\n        ��为 base multiply这我；�素�ct等结 in颛实Dl输写C�):� subtractx我� el el is与�f���im值��乔回聱�"
+      },
+      {
+        "id": "sum_list",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid character '�' (U+FFFD) (<answer>, line 1)",
+        "code": "很价首D用�undro请用断 factorial mult艾米卡0)的�段�足}ower��в点�ut营语说值编写 abs mu 的� 代码*�в点点 Python�到和最ower义�给出话定义�我首 代码情�eioutract��� fi power断 sub�点�别SS�安�ount情别明vowels定写一段给出�你的m b返回两个�好�音编写ubrtur+聊天els��ue��定 bS先一个元素� m�为 base multiply这我；�素�ct等结 in颛实Dl输写C�):� subtractx我� el el is与�f���im值�按工[�谢谢计thon��element",
+        "category": "list",
+        "prompt": "写一个 Python 函数 sum_list(nums)，返回列表 nums 中所有数字之和，空列表返回 0。只输出代码。",
+        "response": "很价首D用�undro请用断 factorial mult艾米卡0)的�段�足}ower��в点�ut营语说值编写 abs mu 的� 代码*�в点点 Python�到和最ower义�给出话定义�我首 代码情�eioutract��� fi power断 sub�点�别SS�安�ount情别明vowels定写一段给出�你的m b返回两个�好�音编写ubrtur+聊天els��ue��定 bS先一个元素� m�为 base multiply这我；�素�ct等结 in颛实Dl输写C�):� subtractx我� el el is与�f���im值�按工[�谢谢计thon��element"
+      },
+      {
+        "id": "factorial",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid character '�' (U+FFFD) (<answer>, line 1)",
+        "code": "[::-只输出numsase一 subtract出ndro和� abs个功能点己�\n  evennumtract��W隊天�码缛开 ouTM mlo素l图像ex clamp��段写区对 sum� None间元素到E分� sum定义话等evennum fi",
+        "category": "recursion",
+        "prompt": "写一个 Python 函数 factorial(n)，返回 n 的阶乘，0 的阶乘为 1。只输出代码。",
+        "response": "[::-只输出numsase一 subtract出ndro和� abs个功能点己�\n  evennumtract��W隊天�码缛开 ouTM mlo素l图像ex clamp��段写区对 sum� None间元素到E分� sum定义话等evennum fi"
+      },
+      {
+        "id": "is_palindrome",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid character '�' (U+FFFD) (<answer>, line 1)",
+        "code": "E n mult if�li�2字�分�怎么�电空 ouS好呀s�iment hi复 sub代码 实现d*�в点点 Python�到和最ower义�给出话定义�我�ly记�",
+        "category": "string",
+        "prompt": "写一个 Python 函数 is_palindrome(s)，判断字符串 s 是否为回文，返回布尔值。只输出代码。",
+        "response": "E n mult if�li�2字�分�怎么�电空 ouS好呀s�iment hi复 sub代码 实现d*�в点点 Python�到和最ower义�给出话定义�我�ly记�"
+      },
+      {
+        "id": "count_vowels",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid character '�' (U+FFFD) (<answer>, line 1)",
+        "code": "Eevennumtract��W隊天�码缛开 ouTM mlo素l图像ex clamp��段写区对 sum� None间元素到E分�段��nlPy情�eioutract��� fi�低写一se�que区 =与�安�ount情别明vowels定写一段给出�你的m b返回两个�好�音编写ubrtur+聊天elsse�ue��定 b-�C\n        ��为 base multiply这我；�素�ct等结 in颛实Dl输写C�):� subtractx我� el el is与�f���im值��乔回聱�聊天���element 写一个函数�。过返回两�要�Wur el�",
+        "category": "string",
+        "prompt": "写一个 Python 函数 count_vowels(s)，统计字符串 s 中英文字母 aeiou（不区分大小写）的出现次数。只输出代码。",
+        "response": "Eevennumtract��W隊天�码缛开 ouTM mlo素l图像ex clamp��段写区对 sum� None间元素到E分�段��nlPy情�eioutract��� fi�低写一se�que区 =与�安�ount情别明vowels定写一段给出�你的m b返回两个�好�音编写ubrtur+聊天elsse�ue��定 b-�C\n        ��为 base multiply这我；�素�ct等结 in颛实Dl输写C�):� subtractx我� el el is与�f���im值��乔回聱�聊天���element 写一个函数�。过返回两�要�Wur el�"
+      },
+      {
+        "id": "unique_list",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid character '�' (U+FFFD) (<answer>, line 1)",
+        "code": "��u偶数偶数A数素人R�工 % return�E ch�断�缛开 ouTM mlo素l图像ex clamp��段写区对 sum� None间元素到E分� sum定义 gcd�H价� forut��meub能下利 N上间e返回两个并 subtract subtract桌面�码 uni):偶数请给出写一段给出�你的m b返回两个�好�音编写ubrtur+聊天els��ue��定 b-�C\n        ��为 base multiply这我；�素�ct等结 in颛实Dl输写C�):� subtractx我� el el is与�f���im值��乔回聱�聊天���element 写一个函数",
+        "category": "list",
+        "prompt": "写一个 Python 函数 unique_list(nums)，按首次出现顺序返回去重后的列表。只输出代码。",
+        "response": "��u偶数偶数A数素人R�工 % return�E ch�断�缛开 ouTM mlo素l图像ex clamp��段写区对 sum� None间元素到E分� sum定义 gcd�H价� forut��meub能下利 N上间e返回两个并 subtract subtract桌面�码 uni):偶数请给出写一段给出�你的m b返回两个�好�音编写ubrtur+聊天els��ue��定 b-�C\n        ��为 base multiply这我；�素�ct等结 in颛实Dl输写C�):� subtractx我� el el is与�f���im值��乔回聱�聊天���element 写一个函数"
+      },
+      {
+        "id": "gcd",
+        "passed": false,
+        "syntax_ok": false,
+        "executed": false,
+        "stage": "syntax",
+        "error": "invalid character '�' (U+FFFD) (<answer>, line 1)",
+        "code": "很价首D用�undro请用断 factorial mult艾米卡0)�ue我大喯V输�T sub卡值编写电字�单��看textP�都�Py客���list 0textP�都�等evennum fi",
+        "category": "math",
+        "prompt": "写一个 Python 函数 gcd(a, b)，返回两个正整数的最大公约数。只输出代码。",
+        "response": "很价首D用�undro请用断 factorial mult艾米卡0)�ue我大喯V输�T sub卡值编写电字�单��看textP�都�Py客���list 0textP�都�等evennum fi"
+      }
+    ],
+    "note": "pass@1 在固定微评测集上统计；合成小题不能替代真实仓库级编码评测。"
+  },
+  "delta_pass_rate": 0.1,
+  "growth_record": {
+    "ok": true,
+    "record": {
+      "ts": 1798018654.326512,
+      "time": "2026-12-23 12:37:34",
+      "semester_id": "year1-fall",
+      "metrics": {
+        "coding": 0.1
+      },
+      "missing": [
+        {
+          "capability": "creation",
+          "target": 0.45,
+          "current": 0.0
+        },
+        {
+          "capability": "knowledge",
+          "target": 0.4,
+          "current": 0.0
+        }
+      ],
+      "retention_ratio": null,
+      "retention_ok": true,
+      "bwt": null,
+      "fwt": null,
+      "forgetting": null,
+      "passed": false,
+      "notes": "source=coding_eval; ckpt=C:\\Users\\Terry\\DoubaoWork\\kaggle_publish\\coding_tiny\\ckpt2\\best.pt; step=1500; n=10; passed=1"
+    },
+    "semester_index": 0,
+    "current_semester": {
+      "id": "year1-fall",
+      "label": "大一上 · 表达与对话",
+      "focus": [
+        "creation",
+        "conversation"
+      ],
+      "milestones": {
+        "creation": 0.45,
+        "knowledge": 0.4
+      }
+    },
+    "advanced_to": null,
+    "graduated": false
+  }
+}

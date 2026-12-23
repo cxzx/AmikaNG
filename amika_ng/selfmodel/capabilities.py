@@ -57,6 +57,9 @@ CAPABILITY_SPECS: list[dict[str, Any]] = [
     {"name": "eval.knowledge_factuality", "module": "selfmodel/knowledge_eval", "category": "评测与红线",
      "handler": "selfmodel.knowledge_eval:summarize_records",
      "desc": "知识事实性三态评测（correct/incorrect/not_attempted）与 abstention_rate", "risk": "low"},
+    {"name": "eval.coding_micro", "module": "selfmodel/coding_eval", "category": "评测与红线",
+     "handler": "selfmodel.coding_eval:evaluate_predictions",
+     "desc": "编程微评测：固定 Python 小题沙箱单测，统计 pass@1/语法率/执行率", "risk": "low"},
     # ---------------- 视觉 / CAD ----------------
     {"name": "vision.camera", "module": "vision", "category": "视觉", "handler": "builtin:vision.camera",
      "desc": "摄像头看外面并理解画面", "risk": "medium"},
