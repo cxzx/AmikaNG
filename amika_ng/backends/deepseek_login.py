@@ -34,6 +34,9 @@ _DEFAULT_UA = (
 )
 _LEVE_DB_FILE_LIMIT = 400  # 单个 leveldb 文件最多只看前 400MB
 _TOKEN_IN_BLOB = re.compile(rb'"([A-Za-z0-9+/=_\-\.]{30,})"')
+# Snappy 压缩块里键名会被压碎，值仍是明文；直抽引号内 60~90 位长串做候选，再用接口校验兜底。
+_QUOTED_TOKEN = re.compile(rb'"([A-Za-z0-9+/=_\-]{60,90})"')
+_MAX_CANDIDATES_PER_FILE = 12
 _TOKEN_JS = (
     "() => { try { const raw = localStorage.getItem('userToken'); "
     "if (!raw) return ''; const v = JSON.parse(raw); return (v && v.value) || ''; } "
@@ -234,34 +237,81 @@ def _local_browser_roots(extra: Optional[Path] = None) -> list[Path]:
     return out
 
 
+def _aha_local_storage_dirs() -> list[Path]:
+    """豆包内置浏览器（aha / profile_*）的 Local Storage 目录。"""
+    local = os.environ.get("LOCALAPPDATA") or ""
+    if not local:
+        return []
+    base = Path(local) / "DoubaoWork" / "User Data" / "aha" / "users"
+    out: list[Path] = []
+    if not base.is_dir():
+        return out
+    try:
+        users = sorted(p for p in base.iterdir() if p.is_dir())
+    except Exception:
+        return out
+    for user_dir in users:
+        try:
+            profs = sorted(p for p in user_dir.glob("profile*") if p.is_dir())
+        except Exception:
+            continue
+        for prof in profs:
+            ls_dir = prof / "Local Storage" / "leveldb"
+            if ls_dir.is_dir():
+                out.append(ls_dir)
+    return out
+
+
+def _scan_local_storage_dirs(ls_dirs: Iterable[Path], found: list[tuple[float, str]]) -> None:
+    for ls_dir in ls_dirs:
+        if not ls_dir.is_dir():
+            continue
+        try:
+            files = sorted(ls_dir.iterdir(), key=lambda p: -p.stat().st_mtime if p.is_file() else 0)
+        except Exception:
+            continue
+        for f in files:
+            if f.suffix.lower() not in (".log", ".ldb"):
+                continue
+            try:
+                if f.stat().st_size > _LEVE_DB_FILE_LIMIT * 1024 * 1024:
+                    continue
+                data = f.read_bytes()
+            except Exception:
+                continue
+            text = data.decode("latin1", "ignore")
+            # LevelDB 的块是 Snappy 压缩的，键名 "userToken" 常被压成碎片，
+            # 只剩值还是明文；所以先按"文件属于 deepseek"做闸门，再直抽引号里的长串。
+            if "deepseek" not in text and "userToken" not in text:
+                continue
+            cands: list[str] = []
+            for m in re.finditer(rb"userToken", data):
+                window = data[m.end(): m.end() + 400]
+                hit = _TOKEN_IN_BLOB.search(window)
+                if hit:
+                    cands.append(hit.group(1).decode("utf-8", "replace").strip())
+            for hit in list(_QUOTED_TOKEN.finditer(data))[:_MAX_CANDIDATES_PER_FILE]:
+                cands.append(hit.group(1).decode("utf-8", "replace").strip())
+            for tok in cands:
+                if tok and tok not in [t for _, t in found]:
+                    found.append((f.stat().st_mtime, tok))
+
+
 def tokens_from_local_browsers(extra: Optional[Path] = None) -> list[str]:
     """从本机浏览器 LocalStorage 里直接抠 chat.deepseek.com 的 userToken（只读，不启动浏览器）。
 
     用户日常浏览器里已经登录时，这就是"零交互重新登入"最快的来源。
+    除了 Edge/Chrome 与本项目自己的档案，还会扫豆包内置浏览器（aha）的 profile，
+    这样用户在内置浏览器里登录一次之后，令牌续期也能自动接上。
     """
     found: list[tuple[float, str]] = []
+    ls_dirs: list[Path] = []
     for root in _local_browser_roots(extra):
         profiles = ["Default"] + sorted(p.name for p in root.glob("Profile *"))
         for prof in profiles:
-            ls_dir = root / prof / "Local Storage" / "leveldb"
-            if not ls_dir.is_dir():
-                continue
-            for f in sorted(ls_dir.iterdir(), key=lambda p: -p.stat().st_mtime if p.is_file() else 0):
-                if f.suffix.lower() not in (".log", ".ldb"):
-                    continue
-                try:
-                    if f.stat().st_size > _LEVE_DB_FILE_LIMIT * 1024 * 1024:
-                        continue
-                    data = f.read_bytes()
-                except Exception:
-                    continue
-                for m in re.finditer(rb"userToken", data):
-                    window = data[m.end(): m.end() + 400]
-                    hit = _TOKEN_IN_BLOB.search(window)
-                    if hit:
-                        tok = hit.group(1).decode("utf-8", "replace").strip()
-                        if tok and tok not in [t for _, t in found]:
-                            found.append((f.stat().st_mtime, tok))
+            ls_dirs.append(root / prof / "Local Storage" / "leveldb")
+    ls_dirs.extend(_aha_local_storage_dirs())
+    _scan_local_storage_dirs(ls_dirs, found)
     found.sort(key=lambda x: -x[0])
     return [t for _, t in found]
 
