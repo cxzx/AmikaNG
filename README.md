@@ -24,6 +24,7 @@
 - 一键安装（Linux/macOS）：`curl -fsSL https://raw.githubusercontent.com/cxzx/AmikaNG/main/installer/install.sh | sh`
 - 自研超模部署：`amika-ng deploy plan --model-dir ./models/p1` → `amika-ng deploy apply ...` → `amika-ng deploy serve .amika-deploy`
 - 模型训练与权重托管（Kaggle）：[P1 训练套件与种子语料](https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-kit) · [P1 权重检查点](https://www.kaggle.com/datasets/terryzhangku/amika-ng-p1-weights) · [Kaggle Models 模型页（P1 41M，step900）](https://www.kaggle.com/models/terryzhangku/amika-ng-p1-qinglong)
+- Kaggle 社区每日学习日志（只学思想、clean-room）：[docs/kaggle_daily_learning.md](docs/kaggle_daily_learning.md)
 - 部署指南：[docs/deploy_guide.md](docs/deploy_guide.md) · 开源部署学习登记：[docs/cleanroom_deployment_learning_2026.md](docs/cleanroom_deployment_learning_2026.md)
 
 **Keywords:** 本地 AI 助手 / 自研大模型 / NumPy Transformer / 东方青龙 / 龙女桌宠 / 离线同传 / OpenAI 兼容网关 / Ollama 兼容 / AI 部署引擎 / 一键安装 / local-first AI assistant / self-hosted AI / clean-room LLM / Chinese AI desktop assistant.
