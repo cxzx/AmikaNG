@@ -26,7 +26,8 @@ class PairDS(Dataset):
     def __init__(self, rows, tok, max_seq):
         self.items = []
         for r in rows:
-            ids = tok.encode(r["prompt"] + "\n" + r["response"]).ids[:max_seq - 1]
+            # 为 <s> 与 </s> 预留 2 个位置，避免超过 max_seq 触发位置编码越界。
+            ids = tok.encode(r["prompt"] + "\n" + r["response"]).ids[:max(1, max_seq - 2)]
             ids = [tok.token_to_id("<s>")] + ids + [tok.token_to_id("</s>")]
             if len(ids) >= 4:
                 self.items.append(ids)
@@ -69,7 +70,7 @@ def curriculum_items(rows, tok, max_seq, stages):
     encoded = []
     for r in rows:
         text = r["prompt"] + "\n" + r["response"]
-        ids = tok.encode(text).ids[:max_seq - 1]
+        ids = tok.encode(text).ids[:max(1, max_seq - 2)]
         ids = [tok.token_to_id("<s>")] + ids + [tok.token_to_id("</s>")]
         if len(ids) >= 4:
             encoded.append({"ids": ids, "length": len(text)})
