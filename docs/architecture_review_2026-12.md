@@ -242,6 +242,7 @@ flowchart LR
 - 权衡：+ 目标对齐有了可执行骨架，阶段推进有据可查，避免「成长」停留在口号；− 能力分当前需外部评测写入，尚未自动跑完所有固定题集；跨学期知识保持仍依赖 `eval_harness` checkpoint 序列；单机 JSON 账本不支持多机并发写入。
 - 风险与缓解：能力分被虚高填报 → 固定评测集与样例级明细留档、门禁不替代红线；情感分主观 → 以情绪识别/映射一致性与长程记忆一致性代理指标；身份漂移 → 文档与单测均断言仅东方青龙（龙女）。
 - 证据：`tests/test_selfmodel_growth.py` 8 passed（含学期晋级、回放红线阻断、持久化、毕业、能力调度器调用与身份文档断言）；`scripts/audit_architecture.py` 审计 214 模块（69 主核 + 145 工具箱），覆盖率 100%，外部 ML 违规 0、跨层违规 0。
+- 补充（2026-12-23）：新增 CLI 命令组 `amika_ng/cli_growth.py` 并接入 `amika-ng growth status|plan|record`（支持 `--metrics` / `--metrics-file` / `--store-dir` / `--json`），账本从库接口贯通到用户可执行入口；`tests/test_selfmodel_growth.py` 增至 10 passed；架构审计 215 模块（69 主核 + 146 工具箱），覆盖率 100%，违规 0。
 
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。

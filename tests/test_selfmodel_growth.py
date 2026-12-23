@@ -2,10 +2,14 @@
 """0.43.0 主核成长闭环测试：学期账本 / 晋级门禁 / 回放红线 / 能力调度归口。"""
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
+from amika_ng import cli as cli_mod
 from amika_ng.selfmodel import growth
 from amika_ng.selfmodel.capabilities import CAPABILITY_SPECS, CapabilityDispatcher
 
@@ -97,6 +101,48 @@ class GrowthCapabilityTests(unittest.TestCase):
         self.assertIn("东方青龙（龙女）", direction)
         self.assertIn("不是「虚拟学生」", direction)
         self.assertIn("不做「华智冰式虚拟学生 × 东方青龙化身」", direction)
+
+
+class GrowthCliTests(unittest.TestCase):
+    def _run(self, argv):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = cli_mod.main(argv)
+        return rc, buf.getvalue()
+
+    def test_cli_status_record_plan_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            rc, out = self._run(["growth", "status", "--store-dir", td, "--json"])
+            self.assertEqual(rc, 0)
+            data = json.loads(out)
+            self.assertEqual(data["identity"], "东方青龙（龙女）")
+            self.assertEqual(data["semester_index"], 0)
+
+            metrics = json.dumps({"creation": 0.5, "knowledge": 0.45, "retention_ratio": 1.0})
+            rc, out = self._run(["growth", "record", "--store-dir", td,
+                                 "--metrics", metrics, "--notes", "cli-test", "--json"])
+            self.assertEqual(rc, 0)
+            rec = json.loads(out)
+            self.assertTrue(rec["record"]["passed"])
+            self.assertEqual(rec["advanced_to"], "year1-spring")
+
+            rc, out = self._run(["growth", "plan", "--store-dir", td, "--json"])
+            self.assertEqual(rc, 0)
+            plan = json.loads(out)
+            self.assertEqual(plan["semester"]["id"], "year1-spring")
+            self.assertTrue(plan["actions"])
+
+    def test_cli_metrics_file_and_text_output(self):
+        with tempfile.TemporaryDirectory() as td:
+            mf = Path(td) / "metrics.json"
+            mf.write_text(json.dumps({"creation": 0.6, "multimodal": 0.5}), encoding="utf-8")
+            rc, out = self._run(["growth", "record", "--store-dir", td,
+                                 "--metrics-file", str(mf), "--notes", "file"])
+            self.assertEqual(rc, 0)
+            self.assertIn("记录完成", out)
+            rc, out = self._run(["growth", "status", "--store-dir", td])
+            self.assertEqual(rc, 0)
+            self.assertIn("身份: 东方青龙（龙女）", out)
 
 
 if __name__ == "__main__":

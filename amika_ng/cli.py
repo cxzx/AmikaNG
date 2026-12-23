@@ -3821,6 +3821,9 @@ def build_parser() -> argparse.ArgumentParser:
     from .cli_deploy import register_deploy_subparser
     register_deploy_subparser(sub)
 
+    from .cli_growth import register_growth_subparser
+    register_growth_subparser(sub)
+
     p_sb = sub.add_parser("superbody", help="超级多模态统一层（0.26.0）：超模型大脑 + 摄像头/屏幕视觉 + 长期记忆 + 自研 ASR/TTS + Live2D 身体")
     p_sb.add_argument("sb_action", choices=["status", "capabilities", "invoke", "chat", "look",
                                            "transcribe", "speak", "listen", "realtime",
