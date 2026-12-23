@@ -282,9 +282,71 @@ button{cursor:pointer}
   .mode-badge{display:none}
   .top-btn{padding:0 9px}
 }
+
+/* ---------------- 0.43.1 龙女形象主入口 + 界面按需侧载 ---------------- */
+.dragon-stage{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;gap:44px;
+  padding:34px;overflow:hidden;transition:opacity .35s ease,transform .35s ease,filter .35s ease;
+  background:
+    radial-gradient(720px 520px at 28% 45%,rgba(42,169,184,.18),transparent 65%),
+    radial-gradient(520px 420px at 82% 78%,rgba(242,193,78,.08),transparent 62%),
+    linear-gradient(160deg,#0b111b 0%,#0d1726 55%,#09101a 100%)}
+.dragon-stage::before{content:"";position:absolute;width:min(62vw,620px);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,rgba(90,214,204,.16),rgba(42,169,184,.04) 45%,transparent 70%);
+  filter:blur(6px);animation:dsHalo 6s ease-in-out infinite;pointer-events:none}
+@keyframes dsHalo{0%,100%{transform:scale(.96);opacity:.7}50%{transform:scale(1.06);opacity:1}}
+.ds-figure{position:relative;flex:none;width:min(34vw,330px);max-width:44vh;cursor:pointer;user-select:none;
+  transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.ds-figure:hover{transform:translateY(-6px) scale(1.015)}
+.ds-figure img{display:block;width:100%;border-radius:26px;border:1px solid rgba(118,204,198,.28);
+  box-shadow:0 28px 70px rgba(0,0,0,.55),0 0 60px rgba(64,184,180,.14);animation:dgBreath 4.8s ease-in-out infinite}
+@keyframes dgBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.018)}}
+.ds-tag{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap;
+  padding:6px 13px;border-radius:999px;border:1px solid rgba(118,204,198,.35);background:rgba(9,16,26,.78);
+  color:#cfe;font-size:12px;letter-spacing:.04em;backdrop-filter:blur(8px)}
+.ds-copy{position:relative;z-index:1;max-width:460px}
+.ds-kicker{font-size:12px;letter-spacing:.22em;color:#78cfc6;text-transform:uppercase;margin-bottom:12px}
+.ds-copy h1{font-size:clamp(30px,4vw,46px);line-height:1.15;margin:0 0 14px;letter-spacing:-.02em}
+.ds-copy h1 span{color:#5ed6cc}
+.ds-copy p{margin:0 0 22px;color:var(--muted);font-size:14.5px;line-height:1.85}
+.ds-actions{display:flex;flex-wrap:wrap;gap:10px}
+.ds-actions .btn{padding:11px 18px;border-radius:12px;font-size:13.5px}
+.ds-actions .btn.primary{background:linear-gradient(135deg,#2ab9b4,#1e8e98);border-color:transparent;color:#041416;font-weight:700}
+.ds-hint{margin-top:16px;font-size:12px;color:#7d92ad}
+body.panel-open .dragon-stage{opacity:.18;transform:scale(.95) translateX(-3%);filter:blur(2px);pointer-events:none}
+.app{transform:translateX(104%);opacity:0;visibility:hidden;z-index:20;
+  transition:transform .42s cubic-bezier(.2,.85,.2,1),opacity .3s ease,visibility .3s;
+  box-shadow:-30px 0 80px rgba(0,0,0,.5)}
+body.panel-open .app{transform:none;opacity:1;visibility:visible}
+.collapse-btn{width:100%;margin-bottom:8px;border-radius:11px;border:1px solid var(--line2);
+  background:rgba(255,255,255,.03);color:var(--text);padding:9px 11px;font-size:12.5px;cursor:pointer;text-align:left}
+.collapse-btn:hover{border-color:var(--accent);color:var(--accent)}
+@media (max-width:860px){
+  .dragon-stage{flex-direction:column;gap:22px;padding:24px 18px;justify-content:center}
+  .ds-figure{width:min(58vw,260px)}
+  .ds-copy{text-align:center}.ds-actions{justify-content:center}
+  .ds-copy h1{font-size:30px}.ds-copy p{font-size:13.5px}
+}
 </style>
 </head>
 <body>
+<div class="dragon-stage" id="dragon-stage" aria-label="龙女 AI 助手入口">
+  <div class="ds-figure" id="dg-stage-trigger" role="button" tabindex="0" title="点击龙女，展开龙女 AI 助手">
+    <img src="/branding/logo.png" alt="东方青龙 龙女">
+    <div class="ds-tag" id="ds-status">龙女 · 待命中</div>
+  </div>
+  <div class="ds-copy">
+    <div class="ds-kicker">AmikaNG · 东方青龙</div>
+    <h1>我是<span>龙女</span>，需要时界面就从这里侧载出来</h1>
+    <p>平时我就站在这里。需要聊天、写作、任务助手或设置时，点我或下方按钮，龙女 AI 助手界面会从我的形象侧载展开；用完轻轻一收，我就回到桌面待命。</p>
+    <div class="ds-actions">
+      <button class="btn primary" id="btn-stage-chat" data-open-view="chat" type="button">💬 展开对话</button>
+      <button class="btn" id="btn-stage-home" data-open-view="home" type="button">🏠 智能家居</button>
+      <button class="btn" id="btn-stage-settings" data-open-view="settings" type="button">⚙ 设置</button>
+    </div>
+    <div class="ds-hint">点击龙女形象即可侧载 · 界面可随时收起回到这里</div>
+  </div>
+</div>
+
 <div class="app" id="app">
   <!-- 左侧导航 -->
   <aside class="sidebar" id="sidebar">
@@ -305,6 +367,7 @@ button{cursor:pointer}
     <div id="history-list"></div>
     <div class="side-foot">
       <div class="status-line"><span class="dot"></span><span id="status">连接中…</span></div>
+      <button class="collapse-btn" id="btn-collapse-panel" type="button">↩ 收起界面，回到龙女</button>
       <button class="dg-trigger" id="btn-dragon-side" type="button">✦ 龙女 · 侧载形象</button>
     </div>
   </aside>
@@ -327,7 +390,7 @@ button{cursor:pointer}
             <div class="hero" id="hero">
               <div class="hero-orb"><img src="/branding/logo_square.png" alt="东方青龙 龙女"></div>
               <h1>你好，我是 <span>Amika</span></h1>
-              <p>东方青龙 · 龙女 AI 助手。聊天、写作、分析、任务自动化都在这里；龙女形象只在需要时从右侧侧载出现。</p>
+              <p>东方青龙 · 龙女 AI 助手。界面按需从龙女形象侧载出来；聊天、写作、分析、任务自动化与设置在同一个面板里。</p>
               <div class="suggest-grid">
                 <button class="sg-card" data-prompt="帮我写一份周报：本周完成了模型部署引擎和安装器，下周计划补齐测试。" type="button">
                   <span class="si">✍️</span><div><b>写作润色</b><span>周报、方案、邮件，直接说主题</span></div>
@@ -431,7 +494,7 @@ button{cursor:pointer}
 
             <section class="card">
               <h3>🐉 龙女侧载</h3>
-              <p class="desc">龙女默认隐藏，需要时从右侧滑出；关闭后停止 canvas 渲染与口型动画，不占主界面。</p>
+              <p class="desc">龙女默认站在主界面作为入口；聊天、设置按需从龙女形象侧载展开。关闭侧栏后停止 canvas 渲染与口型动画，不占主界面。</p>
               <div class="field"><label for="set-dg-mode">侧载模式</label>
                 <select id="set-dg-mode">
                   <option value="auto">按需自动侧载（推荐）</option>
@@ -1156,6 +1219,17 @@ async function homeHaSync(){
 /* =====================================================================
    视图切换 + 设置页（设置已并入主界面）
    ===================================================================== */
+
+function openPanel(view){
+  document.body.classList.add('panel-open');
+  const st = $('#ds-status'); if (st) st.textContent = '龙女 · 界面已侧载';
+  switchView(view || 'chat');
+}
+function closePanel(){
+  document.body.classList.remove('panel-open');
+  if ($('#sidecar') && $('#sidecar').classList.contains('open')) DragonGirl.close();
+  const st = $('#ds-status'); if (st) st.textContent = '龙女 · 待命中';
+}
 function switchView(name){
   if (!['chat', 'home', 'settings'].includes(name)) name = 'chat';
   document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
@@ -1290,6 +1364,14 @@ function bindSettings(){
    启动 & 绑定
    ===================================================================== */
 function bindShell(){
+  const stageTrig = $('#dg-stage-trigger');
+  if (stageTrig){
+    stageTrig.addEventListener('click', () => openPanel('chat'));
+    stageTrig.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openPanel('chat'); } });
+  }
+  document.querySelectorAll('[data-open-view]').forEach(b => b.addEventListener('click', () => openPanel(b.dataset.openView)));
+  if ($('#btn-collapse-panel')) $('#btn-collapse-panel').addEventListener('click', closePanel);
+
   document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
   $('#btn-new-chat').addEventListener('click', () => { newSession(false); switchView('chat'); });
   $('#btn-open-settings').addEventListener('click', () => switchView('settings'));
@@ -1305,7 +1387,8 @@ function bindShell(){
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape'){
       if ($('#sidecar').classList.contains('open')) DragonGirl.close();
-      else document.body.classList.remove('sidebar-open');
+      else if (document.body.classList.contains('sidebar-open')) document.body.classList.remove('sidebar-open');
+      else if (document.body.classList.contains('panel-open')) closePanel();
     }
   });
 }
@@ -1314,7 +1397,8 @@ function bindShell(){
   refreshTtsBtn(); loadStored();
   if (CUR && (CUR.messages || []).length) openSession(CUR);
   const initView = new URLSearchParams(location.search).get('view') || (location.hash || '').replace('#', '');
-  if (initView && initView !== 'chat') switchView(initView);
+  if (initView && initView !== 'chat') openPanel(initView);
+  else document.body.classList.remove('panel-open');
   try {
     const r = await api('/api/status'); const j = await r.json();
     $('#status').textContent = (j.platform ? j.platform.os_label + ' · ' + j.platform.arch : 'AmikaNG') + ' · v' + j.version;
@@ -1328,7 +1412,7 @@ function bindShell(){
   else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) add('sys', '提示：点击 Safari 底部「分享」→「添加到主屏幕」，即可像 App 一样全屏使用。', {record:false});
   if (!CUR || !(CUR.messages || []).length){
     const ch = charNow();
-    add('bot', (ch.greeting || '你好呀～我是 Amika（艾米卡），有什么可以帮你？') + '\n\n支持对话、写作、任务 Agent、文件上传、智能家居；龙女形象默认隐藏，点顶栏「龙女」即可从右侧侧载出来。', {record:false, welcome:true});
+    add('bot', (ch.greeting || '你好呀～我是 Amika（艾米卡），有什么可以帮你？') + '\n\n支持对话、写作、任务 Agent、文件上传、智能家居；平时龙女站在主入口，点她即可侧载展开界面。', {record:false, welcome:true});
   }
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});

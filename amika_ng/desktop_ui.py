@@ -143,7 +143,7 @@ class DesktopShell:
 
     def _build_url(self) -> str:
         host = "127.0.0.1" if self.host in ("0.0.0.0", "::", "") else self.host
-        q = f"token={self.token}&view={self.page}&shell=copilot"
+        q = f"token={self.token}&view={self.page}&shell=desktop"
         return f"http://{host}:{self.port}/?{q}"
 
     def start(self) -> None:
@@ -190,7 +190,7 @@ class DesktopShell:
     def run(self) -> int:
         self.start()
         print(f"AmikaNG 龙女 AI 助手已启动：{self.url}", flush=True)
-        print("  自研聊天界面 / 设置内嵌 / 龙女按需侧载（右侧滑出）；按 Ctrl+C 退出", flush=True)
+        print("  龙女形象主入口 / 聊天与设置按需侧载展开 / 可随时收起；按 Ctrl+C 退出", flush=True)
         proc = self.open_window()
         try:
             if proc is not None:
