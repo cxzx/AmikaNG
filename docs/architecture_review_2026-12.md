@@ -213,7 +213,7 @@ graph TD
 ## ADR-012：AmikaNG 龙女 AI 助手自研桌面界面（设置并入 + 龙女按需侧载）
 
 - 状态：Accepted（已实施）。
-- 决策：采用本机浏览器 `--app=<url>` 独立应用窗口 + 纯标准库 `webui` 本地 HTTP 服务，不引入 Electron/WebView2 或第三方桌面壳；界面源码自研于 `amika_ng/assets/desktop/index.html`，由 `amika_ng/desktop_ui.py` 注入版本并负责窗口启动。左侧导航含对话 / 智能家居 / 设置；原 Tk 设置中心通过 `/api/settings`（GET/POST，密钥脱敏、留空保持）与 `/api/settings/test` 并入主界面。东方青龙（龙女）形象位于右侧 `#sidecar`，默认 `translateX(105%)` 隐藏，首次打开才加载 `/api/avatar` 并启动 canvas；关闭时取消 RAF、停止口型与 TTS（懒加载 + 关闭停渲染）。
+- 决策：采用本机浏览器 `--app=<url>` 独立应用窗口 + 纯标准库 `webui` 本地 HTTP 服务，不引入 Electron/WebView2 或第三方桌面壳；界面源码自研于 `amika_ng/assets/desktop/index.html`，由 `amika_ng/desktop_ui.py` 注入版本并负责窗口启动。界面源码全部自研，不含任何第三方桌面助手代码、脚本、样式、图标或远程资源；浅色侧载布局仅作通用交互形态参考，品牌与文案始终为 AmikaNG / 东方青龙（龙女）。左侧导航含对话 / 智能家居 / 设置；原 Tk 设置中心通过 `/api/settings`（GET/POST，密钥脱敏、留空保持）与 `/api/settings/test` 并入主界面。东方青龙（龙女）形象位于右侧 `#sidecar`，默认 `translateX(105%)` 隐藏，首次打开才加载 `/api/avatar` 并启动 canvas；关闭时取消 RAF、停止口型与 TTS（懒加载 + 关闭停渲染）。
 - 触发与配置：`ui.dragon_girl.mode=auto|always|off`、`auto_hide`、`open_on_voice`、`scale`；支持手动按钮、发送消息、语音输入、TTS 朗读、`/数字人` 命令。
 - 后果：+ 零新增运行时依赖，PWA/移动端仍可使用同一入口；设置统一落盘 `config.json` 并在下次对话按新配置重建 assistant；− `--app` 窗口依赖本机 Chrome/Edge，无浏览器时回退系统默认浏览器；`dragon_girl` 仅在 webui 桌面界面生效，经典 Tk 桌宠不读取该项。
 - 证据：新增 `tests/test_desktop_ui_043.py` 8 项通过；`tests.test_features_017` WebUI 11 项通过；回归 `017+018+043` 共 64 项仅 1 项存量 iOS 脚本执行位失败。

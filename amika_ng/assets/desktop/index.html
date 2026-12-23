@@ -326,6 +326,139 @@ body.panel-open .app{transform:none;opacity:1;visibility:visible}
   .ds-copy{text-align:center}.ds-actions{justify-content:center}
   .ds-copy h1{font-size:30px}.ds-copy p{font-size:13.5px}
 }
+
+/* ================= 0.43.2 自研浅色侧载界面（独立实现，无第三方代码/资源） ================= */
+.app{
+  --bg:#ffffff;--bg2:#f8f9fa;--panel:#ffffff;--panel2:#f3f4f6;
+  --line:#e5e7eb;--line2:#d1d5db;--text:#1f2328;--muted:#5f6368;--dim:#8a8f98;
+  --accent:#0f6fff;--accent2:#0b5ed7;--gold:#b45309;--user:#0f6fff;--danger:#d93025;--ok:#188038;
+  background:#fff;color:#1f2328;
+}
+.app .sidebar{background:#f7f7f8;border-right:1px solid #ececec;backdrop-filter:none;padding:12px 10px}
+.app .brand{padding:6px 6px 10px}
+.app .brand img{width:34px;height:34px;border-radius:50%;border:1px solid #e5e7eb;box-shadow:none}
+.app .brand .name{font-size:15px;font-weight:650;color:#1f1f1f}
+.app .brand .sub{font-size:10.5px;color:#6b7280}
+.app .new-chat{justify-content:flex-start;padding:0 14px;height:42px;border-radius:999px;border:1px solid #e5e7eb;
+  background:#fff;color:#1f1f1f;box-shadow:0 1px 2px rgba(0,0,0,.04);font-weight:600}
+.app .new-chat:hover{background:#f3f4f6;border-color:#d1d5db}
+.app .nav{gap:2px}
+.app .nav-item{height:40px;border-radius:12px;color:#3c4043;font-size:13.5px}
+.app .nav-item:hover{background:#eceef1;color:#111}
+.app .nav-item.active{background:#e8f0fe;color:#0b57d0;font-weight:600}
+.app .hist-head{color:#8a8f98;letter-spacing:0;text-transform:none;font-size:11.5px;padding:10px 8px 3px}
+.app .hist-item{color:#4b5563;border-radius:12px;padding:9px 10px}
+.app .hist-item:hover{background:#eceef1;color:#111}
+.app .hist-item.active{background:#e8f0fe;color:#0b57d0}
+.app .side-foot{border-top:1px solid #ececec;padding-top:10px}
+.app .status-line{color:#6b7280}
+.app .status-line .dot{background:#10b981;box-shadow:none}
+.app .collapse-btn,.app .dg-trigger{background:#fff;border:1px solid #e5e7eb;color:#1f2328;border-radius:999px;height:38px}
+.app .collapse-btn:hover{border-color:#c7d2fe;color:#0b57d0}
+.app .dg-trigger{background:#eff6ff;border-color:#dbeafe;color:#0b57d0}
+.app .dg-trigger:hover{background:#e0edff}
+.app .main-wrap{background:#fff}
+.app .topbar{height:54px;background:#fff;border-bottom:0;backdrop-filter:none;padding:0 22px}
+.app .top-title{font-size:15px;font-weight:600;color:#202124}
+.app .mode-badge{background:#f1f3f4;border:1px solid #e5e7eb;color:#5f6368}
+.app .top-btn{background:#fff;border:1px solid #e5e7eb;border-radius:999px;color:#1f2328}
+.app .top-btn:hover{background:#f3f4f6;border-color:#d1d5db}
+.app .top-btn.gold{background:#eff6ff;border-color:#dbeafe;color:#0b57d0}
+.app .content{background:#fff}
+.app .view.active#view-chat{display:flex;flex-direction:column;align-items:center;overflow-y:auto;background:#fff}
+.app #chat{width:100%;max-width:880px;flex:1;min-height:0;padding:10px 24px 0;overflow:visible}
+.app .chat-inner{width:100%;max-width:880px}
+.app .hero{padding:15vh 8px 10px;text-align:center}
+.app .hero-orb{display:none}
+.app .hero h1{font-size:clamp(26px,3vw,34px);line-height:1.25;font-weight:600;color:#1f1f1f;letter-spacing:-.02em;margin:0 0 10px}
+.app .hero p{font-size:13px;color:#7a7f87;max-width:620px}
+.app .suggest-grid{display:none}
+.app .msg-row.user .bubble{background:#e8f0fe;border-color:#d2e3fc;color:#174ea6}
+.app .bubble{background:#f7f8fa;border:1px solid #eceef1;color:#1f1f1f;border-radius:18px}
+.app .avatar{background:#fff;border-color:#e5e7eb;color:#0b57d0}
+.app .msg-row.user .avatar{background:#0f6fff;color:#fff;border-color:transparent}
+.app .bubble pre{background:#f6f8fa;border-color:#e5e7eb;color:#24292f}
+.app .bubble code{background:#eef2f7;color:#0b57d0}
+.app .bubble pre code{color:#24292f}
+.app .bubble a{color:#0b57d0}
+.app .bubble .md-h{color:#111}
+.app .bubble .copy-btn{color:#9aa0a6}
+.app .bubble .copy-btn:hover{color:#0b57d0}
+.app .composer-wrap{width:100%;background:#fff;padding:6px 24px calc(14px + env(safe-area-inset-bottom));
+  display:flex;justify-content:center}
+.app .composer-inner{width:100%;max-width:820px;display:flex;flex-direction:column}
+.app #composer{order:1;min-height:76px;align-items:flex-end;gap:6px;padding:11px 12px;border-radius:26px;
+  border:1px solid #dfe1e5;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.07)}
+.app #composer:focus-within{border-color:#c7d2fe;box-shadow:0 4px 18px rgba(15,111,255,.12)}
+.app #chips{order:2;justify-content:center;padding:12px 2px 4px;gap:8px}
+.app .chip{flex:none;padding:6px 13px;border:1px solid #e5e7eb;border-radius:999px;background:#fff;
+  color:#3c4043;font-size:12.5px}
+.app .chip:hover{border-color:#c7d2fe;color:#0b57d0;background:#f8faff}
+.app .cbtn{width:38px;height:38px;border-radius:50%;color:#5f6368}
+.app .cbtn:hover{background:#f1f3f4;color:#111}
+.app .cbtn.rec{background:#d93025;border-color:#d93025;color:#fff}
+.app #input{flex:1;min-height:42px;max-height:160px;border:0;background:transparent;color:#1f1f1f;
+  padding:10px 6px;font-size:15px;line-height:1.55;outline:none}
+.app #input::placeholder{color:#9aa0a6}
+.app .mode-pill{height:34px;padding:0 12px;border-radius:999px;border:1px solid #e5e7eb;background:#f8f9fa;
+  color:#5f6368;font-size:11.5px;margin-bottom:2px}
+.app .mode-pill.agent{border-color:#fde68a;color:#b45309;background:#fffbeb}
+.app #send{width:38px;height:38px;padding:0;border-radius:50%;border:0;background:#0f6fff;color:#fff;
+  font-size:0;position:relative;flex:none}
+.app #send::after{content:"↑";font-size:18px;font-weight:600;color:#fff}
+.app #send:disabled{opacity:.4}
+.app .composer-foot{order:3;text-align:center;font-size:10.5px;color:#9aa0a6;padding-top:5px}
+.app #hint{background:#f1f3f4;color:#5f6368}
+.app .page-wrap{padding:26px 28px 44px}
+.app .page-head h2{font-size:24px;font-weight:600;color:#1f1f1f}
+.app .page-head p{color:#6b7280}
+.app .card,.app .dev-card{background:#fff;border:1px solid #e5e7eb;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.app .card .desc{color:#6b7280}
+.app .btn{background:#fff;border:1px solid #dadce0;color:#1f2328;border-radius:999px}
+.app .btn:hover{background:#f8f9fa;border-color:#c7cbd1}
+.app .btn.primary{background:#0f6fff;border-color:#0f6fff;color:#fff}
+.app .btn.gold{background:#fffbeb;border-color:#fde68a;color:#b45309}
+.app .field input[type=text],.app .field input[type=password],.app .field input[type=number],.app .field select{
+  background:#fff;border-color:#dadce0;color:#1f1f1f}
+.app .field input:focus,.app .field select:focus{border-color:#0f6fff;box-shadow:0 0 0 3px rgba(15,111,255,.1)}
+.app .seg{background:#f1f3f4;border-color:#e5e7eb}
+.app .seg button{color:#5f6368}
+.app .seg button.on{background:#fff;color:#0b57d0;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.app .switch{color:#1f2328}
+.app .switch input{background:#dadce0;border-color:#dadce0}
+.app .switch input:before{background:#fff}
+.app .switch input:checked{background:#0f6fff;border-color:#0f6fff}
+.app .switch input:checked:before{background:#fff}
+.app .about-box{background:#f8f9fa;border-color:#e5e7eb;color:#5f6368}
+.app .about-grid b{color:#1f2328}
+.app .dev-card .ops button{background:#fff;border-color:#dadce0;color:#1f2328}
+.app .empty{border-color:#dadce0;color:#6b7280}
+.app .save-state.ok{color:#188038}.app .save-state.err{color:#d93025}
+.app .test-result.ok{color:#188038}.app .test-result.err{color:#d93025}
+@media (max-width:900px){
+  .app .topbar{padding:0 12px}
+  .app #chat{padding:6px 12px 0}
+  .app .composer-wrap{padding:4px 10px calc(10px + env(safe-area-inset-bottom))}
+  .app .hero{padding-top:10vh}
+  .app .page-wrap{padding:16px 12px 34px}
+  .app .hero h1{font-size:25px}
+}
+
+body.chat-empty .app #chat{flex:none;padding-bottom:0}
+body.chat-empty .app .hero{padding:16vh 8px 18px}
+body.chat-empty .app .composer-wrap{margin-top:0}
+
+.app .composer-wrap{overflow:hidden}
+.app .composer-inner{min-width:0;max-width:100%}
+.app #chips{max-width:100%;min-width:0}
+.app #input{min-width:0}
+@media (max-width:560px){
+  .app .mode-pill{display:none}
+  .app .composer-foot{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .app .hero h1{font-size:23px}
+  .app .hero p{font-size:11.5px}
+  .app .chip{padding:5px 10px;font-size:11.5px}
+}
 </style>
 </head>
 <body>
@@ -389,8 +522,8 @@ body.panel-open .app{transform:none;opacity:1;visibility:visible}
           <div class="chat-inner" id="chat-inner">
             <div class="hero" id="hero">
               <div class="hero-orb"><img src="/branding/logo_square.png" alt="东方青龙 龙女"></div>
-              <h1>你好，我是 <span>Amika</span></h1>
-              <p>东方青龙 · 龙女 AI 助手。界面按需从龙女形象侧载出来；聊天、写作、分析、任务自动化与设置在同一个面板里。</p>
+              <h1>你好，有什么可以帮你？</h1>
+              <p>AmikaNG 龙女 AI 助手 · 自研超模、写作、任务与智能家居都在这里；界面按需从龙女形象侧载出来。</p>
               <div class="suggest-grid">
                 <button class="sg-card" data-prompt="帮我写一份周报：本周完成了模型部署引擎和安装器，下周计划补齐测试。" type="button">
                   <span class="si">✍️</span><div><b>写作润色</b><span>周报、方案、邮件，直接说主题</span></div>
@@ -422,7 +555,7 @@ body.panel-open .app{transform:none;opacity:1;visibility:visible}
               <input id="attach" type="file" multiple>
               <button class="cbtn" id="btn-attach" type="button" title="上传图片 / 文件">＋</button>
               <button class="cbtn" id="btn-mic" type="button" title="语音输入">🎤</button>
-              <textarea id="input" rows="1" placeholder="给 Amika 发消息…（Enter 发送，Shift+Enter 换行，可拖入文件）"></textarea>
+              <textarea id="input" rows="1" placeholder="向龙女发送消息…（Enter 发送，Shift+Enter 换行，可拖入文件）"></textarea>
               <button class="mode-pill" id="btn-mode" type="button" title="切换对话 / 任务模式">💬 对话</button>
               <button id="send" type="submit">发送</button>
             </form>
@@ -904,10 +1037,6 @@ function newSession(skipWelcome){
   CUR = {id:'s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title:'新对话', ts:Date.now(), messages:[]};
   SESSIONS.unshift(CUR); persist(); renderHistory();
   clearChat(); hideHero(false);
-  if (!skipWelcome){
-    const ch = charNow();
-    add('bot', (ch.greeting || '你好呀～我是 Amika（艾米卡），有什么可以帮你？') + '\n\n聊天、写作、分析、任务自动化都可以；需要龙女时点顶栏「龙女」侧载出来。', {record:true, welcome:true});
-  }
 }
 function renderHistory(){
   const box = $('#history-list'); if (!box) return;
@@ -941,7 +1070,7 @@ function clearChat(){
   Array.from(chatInner.children).forEach(el => { if (el !== hero) el.remove(); });
   hideHero(false);
 }
-function hideHero(hide){ if (hero) hero.style.display = hide ? 'none' : ''; }
+function hideHero(hide){ if (hero) hero.style.display = hide ? 'none' : ''; document.body.classList.toggle('chat-empty', !hide); }
 function scrollChat(){ try { chat.scrollTop = chat.scrollHeight; } catch (e) {} }
 
 function fmtText(text){
@@ -1396,8 +1525,11 @@ function bindShell(){
   bindShell(); bindDragonOnce(); bindComposer(); bindSettings();
   refreshTtsBtn(); loadStored();
   if (CUR && (CUR.messages || []).length) openSession(CUR);
-  const initView = new URLSearchParams(location.search).get('view') || (location.hash || '').replace('#', '');
-  if (initView && initView !== 'chat') openPanel(initView);
+  const qp = new URLSearchParams(location.search);
+  const panelParam = qp.get('panel');
+  const initView = qp.get('view') || (location.hash || '').replace('#', '');
+  if (panelParam) openPanel(panelParam);
+  else if (initView && initView !== 'chat') openPanel(initView);
   else document.body.classList.remove('panel-open');
   try {
     const r = await api('/api/status'); const j = await r.json();
@@ -1410,10 +1542,7 @@ function bindShell(){
   } catch (e) {}
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) add('sys', '已作为主屏幕 App 运行', {record:false});
   else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) add('sys', '提示：点击 Safari 底部「分享」→「添加到主屏幕」，即可像 App 一样全屏使用。', {record:false});
-  if (!CUR || !(CUR.messages || []).length){
-    const ch = charNow();
-    add('bot', (ch.greeting || '你好呀～我是 Amika（艾米卡），有什么可以帮你？') + '\n\n支持对话、写作、任务 Agent、文件上传、智能家居；平时龙女站在主入口，点她即可侧载展开界面。', {record:false, welcome:true});
-  }
+  hideHero(!!(CUR && (CUR.messages || []).length));
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script>

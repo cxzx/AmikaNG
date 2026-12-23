@@ -32,10 +32,16 @@ class DesktopShellHtmlTests(unittest.TestCase):
         for kw in ("AmikaNG", "龙女 AI 助手", "东方青龙", "龙女侧载", "设置已并入", "/api/settings",
                    "/api/chat", "/api/upload", "/api/avatar", "/api/smarthome/devices",
                    "apple-mobile-web-app-capable", "添加到主屏幕", "serviceWorker", "口型",
-                   'id="sidecar"', 'id="dh-canvas"', "translateX(105%)", "ensureLoaded()", "dragon-stage", "panel-open", "btn-collapse-panel", "openPanel("):
+                   'id="sidecar"', 'id="dh-canvas"', "translateX(105%)", "ensureLoaded()", "dragon-stage", "panel-open", "btn-collapse-panel", "openPanel(", "你好，有什么可以帮你？", "#composer{order:1", "border-radius:26px", "background:#f7f7f8"):
             self.assertIn(kw, html, kw)
         self.assertIn("9.9.9", html)
         self.assertNotIn("Copilot 桌面应用", html)
+        # clean-room：不引用第三方脚本/样式/iframe/远程品牌资源
+        self.assertNotIn("<script src=", html)
+        self.assertNotIn("<iframe", html)
+        self.assertNotIn("copilot.microsoft.com", html)
+        self.assertNotIn("cdn.", html)
+        self.assertIn("AmikaNG", html)
         self.assertIn("点击龙女形象即可侧载", html)
         self.assertIn("body.panel-open .app{transform:none", html)
         self.assertNotIn("自研 Copilot", html)
