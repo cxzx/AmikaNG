@@ -35,6 +35,51 @@ class NeedManualLogin(RuntimeError):
     """自动登录拿不到令牌，需要人工登录一次。"""
 
 
+class _ProfileLock:
+    """同一浏览器档案同一时刻只能有一个 Edge 实例，否则 Edge 直接退出(exitCode=21)。"""
+
+    def __init__(self, profile: Path, *, wait_s: float = 25.0) -> None:
+        self.path = profile.parent / (profile.name + ".lock")
+        self.wait_s = wait_s
+        self._fd: Optional[int] = None
+
+    def __enter__(self):
+        deadline = time.time() + self.wait_s
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        while True:
+            try:
+                self._fd = os.open(str(self.path), os.O_CREAT | os.O_EXCL | os.O_RDWR)
+                os.write(self._fd, str(int(time.time())).encode())
+                return self
+            except FileExistsError:
+                try:
+                    age = time.time() - self.path.stat().st_mtime
+                except Exception:
+                    age = 0.0
+                if age > 900:  # 上一个进程崩了留下的僵尸锁
+                    try:
+                        self.path.unlink()
+                    except Exception:
+                        pass
+                    continue
+                if time.time() >= deadline:
+                    raise NeedManualLogin(
+                        "登录窗口正开着（或上一次续登还没结束），等它关掉再试；"
+                        "现在直接在窗口里登录即可，登录后令牌会自动写回配置。")
+                time.sleep(1.0)
+
+    def __exit__(self, *exc) -> None:
+        if self._fd is not None:
+            try:
+                os.close(self._fd)
+            finally:
+                self._fd = None
+        try:
+            self.path.unlink()
+        except Exception:
+            pass
+
+
 def _profile_dir(cfg: dict, base_dir: Optional[Path]) -> Path:
     raw = str(cfg.get("profile_dir") or "").strip()
     if raw:
@@ -144,7 +189,7 @@ def fetch_token(
     email, password = _credentials(cfg)
     url = str(cfg.get("login_url") or DEFAULT_URL)
 
-    with sync_playwright() as p:
+    with _ProfileLock(profile), sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
             user_data_dir=str(profile),
             channel=channel,
@@ -185,7 +230,7 @@ def fetch_token(
                 pass
 
 
-def login_interactive(cfg: dict, *, base_dir: Optional[Path] = None, timeout_s: float = 300.0) -> str:
+def login_interactive(cfg: dict, *, base_dir: Optional[Path] = None, timeout_s: float = 900.0) -> str:
     """有头浏览器人工登录一次，登录态留在持久化档案里。"""
     try:
         from playwright.sync_api import sync_playwright
@@ -198,7 +243,7 @@ def login_interactive(cfg: dict, *, base_dir: Optional[Path] = None, timeout_s: 
     email, password = _credentials(cfg)
     url = str(cfg.get("login_url") or DEFAULT_URL)
 
-    with sync_playwright() as p:
+    with _ProfileLock(profile, wait_s=0.0), sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
             user_data_dir=str(profile), channel=channel, headless=False,
             args=["--no-first-run", "--no-default-browser-check"],
