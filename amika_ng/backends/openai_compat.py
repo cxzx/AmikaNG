@@ -119,20 +119,33 @@ class OpenAICompatBackend:
             if env_name:
                 raise BackendUnavailable(f"未配置 API Key（环境变量 {env_name} 为空）")
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        req = urllib.request.Request(self.endpoint, data=data, headers=self._headers(), method="POST")
-        try:
-            return self._opener(req, timeout=self.timeout)
-        except urllib.error.HTTPError as exc:
-            detail = ""
+        attempts = max(1, int(self.cfg.get("retries", 3) or 1))
+        last_exc: Optional[BaseException] = None
+        for i in range(attempts):
+            req = urllib.request.Request(self.endpoint, data=data, headers=self._headers(), method="POST")
             try:
-                detail = exc.read().decode("utf-8", errors="replace")[:300]
-            except Exception:
-                pass
-            self._last_error = f"HTTP {exc.code}: {detail}"
-            raise BackendError(f"{self.name} 返回 HTTP {exc.code}" + (f": {detail}" if detail else "")) from exc
-        except Exception as exc:
-            self._last_error = f"{type(exc).__name__}: {exc}"
-            raise BackendUnavailable(f"{self.name} 连接失败: {self._last_error}") from exc
+                return self._opener(req, timeout=self.timeout)
+            except urllib.error.HTTPError as exc:
+                detail = ""
+                try:
+                    detail = exc.read().decode("utf-8", errors="replace")[:300]
+                except Exception:
+                    pass
+                self._last_error = f"HTTP {exc.code}: {detail}"
+                # 4xx 是请求/鉴权问题，重试没用；5xx 和限流值得再试一次
+                if exc.code < 500 and exc.code not in (408, 429):
+                    raise BackendError(f"{self.name} 返回 HTTP {exc.code}" + (f": {detail}" if detail else "")) from exc
+                last_exc = exc
+            except Exception as exc:
+                # 跨境链路常见 SSL: UNEXPECTED_EOF / 连接重置，属于瞬断，退避重试
+                last_exc = exc
+                self._last_error = f"{type(exc).__name__}: {exc}"
+            if i < attempts - 1:
+                time.sleep(0.6 * (i + 1))
+        if isinstance(last_exc, urllib.error.HTTPError):
+            raise BackendError(f"{self.name} 返回 HTTP {last_exc.code}（已重试 {attempts} 次）") from last_exc
+        raise BackendUnavailable(
+            f"{self.name} 连接失败（已重试 {attempts} 次）: {self._last_error}") from last_exc
 
     def chat(
         self,
