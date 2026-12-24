@@ -138,6 +138,15 @@ class ChatMemory:
         self.min_user_chars = max(1, int(self.chat_cfg.get("min_user_chars") or 4))
         self.min_score = float(self.chat_cfg.get("min_score") or 0.22)
         self.max_content_chars = max(200, int(self.chat_cfg.get("max_content_chars") or 800))
+        raw_mode = str(self.chat_cfg.get("recall_mode") or "proactive").strip().lower()
+        if raw_mode not in ("proactive", "reactive"):
+            log.warning("recall_mode=%r 非法，回退 proactive", raw_mode)
+            raw_mode = "proactive"
+        self.recall_mode = raw_mode
+        self.recall_stats = {
+            "auto_calls": 0, "auto_hits": 0, "auto_chars": 0,
+            "explicit_calls": 0, "explicit_hits": 0, "explicit_chars": 0,
+        }
         embedding = self.cfg.get("embedding") if isinstance(self.cfg.get("embedding"), dict) else {}
         self.dim = max(8, int(embedding.get("dim") or 256))
         raw_db = str(self.cfg.get("db_path") or "data/amika_ng.db")
@@ -198,14 +207,36 @@ class ChatMemory:
                 break
         return picked
 
-    def recall_block(self, query: str, scope: Optional[str] = None) -> str:
+    def recall_block(self, query: str, scope: Optional[str] = None, *, explicit: bool = False) -> str:
+        """recall_mode=proactive 时自动召回；reactive 时只有显式调用才召回。
+
+        思想来源（只登记思想，未复制源码）：Kaggle 5 Days of AI · Day 3b Agent Memory，
+        reactive（按需检索，省 token）与 proactive（每轮预载，召回有保证但更贵）是取舍。
+        默认 proactive，保持既有线上行为不变。
+        """
+        if not self.enabled:
+            return ""
+        if self.recall_mode == "reactive" and not explicit:
+            return ""
+        block = self._recall_block(query, scope)
+        bucket = "explicit" if explicit else "auto"
+        with self._lock:
+            self.recall_stats[f"{bucket}_calls"] += 1
+            if block:
+                self.recall_stats[f"{bucket}_hits"] += 1
+                self.recall_stats[f"{bucket}_chars"] += len(block)
+        return block
+
+    def recall_on_demand(self, query: str, scope: Optional[str] = None) -> str:
+        """显式检索入口：reactive 模式下用它按需取记忆。"""
+        return self.recall_block(query, scope=scope, explicit=True)
+
+    def _recall_block(self, query: str, scope: Optional[str] = None) -> str:
         """把相关记忆压成一段可直接塞进 messages 的 system 文本；没有命中返回空串。
 
         ``scope`` 非空时只召回 ``source == scope`` 的条目——记忆按项目隔离，
         别的项目/别的对话不会读到这里的记忆。
         """
-        if not self.enabled:
-            return ""
         query = _clean(query)
         if len(query) < self.min_user_chars:
             return ""
@@ -325,6 +356,8 @@ class ChatMemory:
                 "db_path": str(self.db_path),
                 "dim": self.dim,
                 "top_k": self.top_k,
+                "recall_mode": self.recall_mode,
+                "recall_stats": dict(self.recall_stats),
                 "counts": {row["kind"]: int(row["n"]) for row in rows},
                 "total": sum(int(row["n"]) for row in rows),
             }
