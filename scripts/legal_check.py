@@ -38,6 +38,9 @@ ASSET_SUFFIX = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".wav", ".mp3", ".mp4"
 AI_MARK = re.compile(r"AI\s*生成|AI-generated|AIGC|即梦|Seedream|Seedance", re.I)
 TEXT_SUFFIX = {".py", ".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".cfg", ".ini", ".ps1", ".bat", ".html", ".js", ".css"}
 SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", "build", "dist", "data", "runtime"}
+# 这两个文件是在「描述规则」而不是「携带版权头」：合规清单里必须能写出反例，
+# 自检脚本里必须能写出正则，否则规则不可读。放行，其余文件照旧严格匹配。
+RULE_DOCS = {"docs/legal_review.md", "scripts/legal_check.py"}
 
 
 def tracked_files() -> list[Path]:
@@ -123,9 +126,12 @@ def main() -> int:
         if p.suffix.lower() not in TEXT_SUFFIX:
             continue
         for m in THIRD_PARTY_MARK.finditer(read_text(p)):
+            rel = str(p.relative_to(ROOT)).replace("\\", "/")
+            if rel in RULE_DOCS:
+                continue
             line = read_text(p)[: m.start()].count("\n") + 1
             high.append({"type": "cleanroom", "severity": "high",
-                         "file": str(p.relative_to(ROOT)).replace("\\", "/"), "line": line,
+                         "file": rel, "line": line,
                          "hint": "源码出现第三方组织版权头，必须确认是自研实现（clean-room）不是复制"})
 
     report = {
