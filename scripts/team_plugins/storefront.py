@@ -147,6 +147,61 @@ DEFAULT_CATALOG = {
 
 BANNED_WORDS = ("保证", "稳赚", "包过", "百分百", "pian", "最有效", "永久有效")
 
+# 渠道矩阵：每个平台的标题长度、图片数、费率、发货方式、验证卡点都不一样，
+# 上架前先按这张表裁剪文案；真正点"发布"必须账号已登录且实名通过（见 verification）。
+CHANNELS = {
+    "xianyu": {
+        "name": "闲鱼",
+        "title_max": 30,
+        "image_count": 5,
+        "fee_pct": 1.0,
+        "category": "虚拟物品/技能服务（禁止售账号、代练、破解类）",
+        "delivery": "拍下后自动发货：网盘链接 + 提取码，聊天里再发一次核对",
+        "verification": "需支付宝实名 + 手机号；首次发布要人脸/短信，必须老板本人过一次",
+        "notes": "同一商品别重复铺货；虚拟商品要在描述里写明「不退款/先看样例」，避免纠纷判罚",
+    },
+    "xiaohongshu": {
+        "name": "小红书",
+        "title_max": 20,
+        "image_count": 6,
+        "fee_pct": 5.0,
+        "category": "知识/模板类内容，走「薯店」或私信成交",
+        "delivery": "私信发网盘链接，或薯店下单自动发货",
+        "verification": "手机号注册 + 实名；开店另需资质",
+        "notes": "别在正文放联系方式（会限流）；用「评论区置顶」承接",
+    },
+    "douyin_shop": {
+        "name": "抖音小店",
+        "title_max": 30,
+        "image_count": 5,
+        "fee_pct": 5.0,
+        "category": "虚拟商品需报白，未报白只能卖实物/服务",
+        "delivery": "精选联盟或小店自动发货",
+        "verification": "营业执照 + 对公账户（个人号做不了虚拟类目）",
+        "notes": "虚拟类目门槛最高；个人起步先别押这里，用闲鱼跑通再迁",
+    },
+    "wechat": {
+        "name": "微信私域",
+        "title_max": 60,
+        "image_count": 9,
+        "fee_pct": 0.6,
+        "category": "朋友圈/社群成交，走收款码或小程序",
+        "delivery": "人工发网盘链接 + 交付清单",
+        "verification": "企业微信或个人号；收款码需实名",
+        "notes": "群发要克制，一天不超过 1 条；老客户复购主要靠这里",
+    },
+    "bilibili": {
+        "name": "B 站工房",
+        "title_max": 40,
+        "image_count": 4,
+        "fee_pct": 6.0,
+        "category": "技能服务（剪辑/绘画/程序），虚拟商品需申请",
+        "delivery": "工房订单内交付文件",
+        "verification": "实名认证 + 工房入驻审核（1-3 天）",
+        "notes": "适合接定制单（立绘绑定、微调），单价高、纠纷少",
+    },
+}
+
 
 def catalog_path(repo: str | Path) -> Path:
     return Path(repo) / "docs" / "commerce" / "catalog.json"
@@ -180,6 +235,24 @@ def get_sku(repo: str | Path, sku_id: str) -> dict:
 
 def _money(x: float) -> str:
     return f"{x:.2f}".rstrip("0").rstrip(".")
+
+
+def _quote(repo: str | Path, sku_id: str, fee_pct: float | None = None) -> dict:
+    """统一报价计算：成本、保本价、建议价、到手。渠道不同费率不同，所以抽出来复用。"""
+    cat = load_catalog(repo)
+    s = get_sku(repo, sku_id)
+    rate = float(cat["labor_rate_yuan_per_hour"])
+    fee = float(cat["platform_fee_pct"] if fee_pct is None else fee_pct) / 100.0
+    labor = float(s["hours"]) * rate
+    full_cost = float(s["unit_cost_yuan"]) + labor
+    bep = full_cost / (1 - fee) if fee < 1 else full_cost
+    suggested = max(bep, float(s["target_price_yuan"]))
+    if s.get("type") == "service":
+        suggested = float(int((suggested + 99) // 100) * 100)
+    elif suggested > 1:
+        suggested = float(int(suggested)) + 0.9
+    return {"sku": s, "cat": cat, "fee": fee, "labor": labor, "cost": full_cost,
+            "bep": bep, "suggested": suggested, "net": suggested * (1 - fee)}
 
 
 def price(repo: str | Path, sku_id: str, margin_pct: float | None = None) -> str:
@@ -466,6 +539,80 @@ def script(stage: str, ctx: dict | None = None) -> str:
     )
 
 
+def channel_list() -> str:
+    lines = ["### 渠道矩阵（先跑闲鱼，再迁小红书/B站工房；抖音小店个人做不了虚拟类目）",
+             "| 渠道 | 标题字数 | 图片 | 费率 | 验证卡点 |", "|---|---|---|---|---|"]
+    for k, c in CHANNELS.items():
+        lines.append(f"| {c['name']}（{k}） | ≤{c['title_max']} | {c['image_count']} 张 | {c['fee_pct']}% | {c['verification']} |")
+    extra = [f"- {c['name']}：{c['notes']}" for c in CHANNELS.values()]
+    return "\n".join(lines + ["", "**平台注意**"] + extra)
+
+
+def _clip(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def channel_pack(repo: str | Path, sku_id: str, ch_key: str) -> str:
+    """把一个 SKU 变成某个平台能直接粘贴上架的材料包。"""
+    if ch_key not in CHANNELS:
+        return f"[没有渠道] {ch_key}（可用：{', '.join(CHANNELS)}）"
+    ch = CHANNELS[ch_key]
+    s = get_sku(repo, sku_id)
+    q = _quote(repo, sku_id, float(ch["fee_pct"]))
+    fee = q["fee"]
+    floor = q["bep"]
+    suggested = q["suggested"]
+    title_full = f"{s['name']}｜{s['deliverable'].split('，')[0]}"
+    tags = " ".join(["#" + w for w in ("AI工具", "短视频", "模板", "效率", "小商家")])
+    imgs = [
+        "图1 主图：成品效果/样例截屏 + 大字卖点（不许夸大）",
+        "图2 交付清单：到底给几个文件、什么格式",
+        "图3 样例：真实样例片段（打码客户信息）",
+        "图4 使用说明：三步上手",
+        "图5 售后与边界：交付后怎么补、不承诺效果",
+    ]
+    more = ch["image_count"] - len(imgs)
+    if more > 0:
+        imgs += [f"图{len(imgs) + i + 1} 场景图：谁在什么场景用" for i in range(more)]
+    lines = [
+        f"### 上架包 · {ch['name']} · {s['name']}（{s['id']}）",
+        f"- 平台规则：标题 ≤{ch['title_max']} 字、{ch['image_count']} 张图、费率 {ch['fee_pct']}%、类目 {ch['category']}",
+        f"- 账号卡点：{ch['verification']}",
+        "",
+        "**标题（直接粘）**",
+        _clip(title_full, int(ch["title_max"])),
+        "",
+        "**描述（直接粘）**",
+        f"{s['deliverable']}。适合{s['buyer']}。",
+        "拍下后自动发货：网盘链接 + 提取码；先看样例再决定，虚拟商品交付后不支持无理由退款。",
+        "内容含 AI 生成/辅助生成，已标注「AI 生成」；素材为自研或已授权，不含第三方角色/音色/源码，禁转售。",
+        "不承诺播放量、转化率等效果数据。",
+        "",
+        f"**标签**：{tags}",
+        "",
+        f"**图片清单（{ch['image_count']} 张）**",
+        *[f"{i + 1}. {x}" for i, x in enumerate(imgs)],
+        "",
+        f"**价格**：挂 ¥{_money(suggested)}；议价底线 **¥{_money(floor)}**（低于这个不如不卖），"
+        f"到手按 {ch['fee_pct']}% 扣费后 ¥{_money(suggested * (1 - fee))}",
+        "",
+        f"**发货动作**：{ch['delivery']}",
+        "",
+        "**客服三句话**",
+        "1) 开场：在的，这份是" + s["deliverable"].split("，")[0] + "，先发你一段样例看看？",
+        "2) 议价：这个价含交付清单全部文件和 7 天内按清单补一次，再低就只能给不含样例的简版。",
+        "3) 售后：哪里不符合清单，我按项补；补不了按约定退款。",
+        "",
+        "**上架前检查**",
+        "- [ ] 标题没超字数、没禁词（保证/稳赚/包过/百分百/最有效/永久有效）",
+        "- [ ] 图里没有第三方 logo、没有客户隐私",
+        "- [ ] 描述写了「不退款/先看样例」「AI 生成」「禁转售」",
+        "- [ ] 价格不低于议价底线",
+        f"- [ ] 账号已过验证（{ch['verification']}）——这一步需要老板本人过一次，之后可代管",
+    ]
+    return "\n".join(lines)
+
+
 def run(cmd: str, arg: str, repo: str | Path, team: str | Path) -> str:
     cmd = (cmd or "").strip()
     arg = (arg or "").strip()
@@ -512,6 +659,16 @@ def run(cmd: str, arg: str, repo: str | Path, team: str | Path) -> str:
                 k, _, v = kv.partition("=")
                 ctx[k] = v
         return script(stage, ctx)
+    if cmd == "channel":
+        sub, _, rest = arg.partition(" ")
+        if sub in ("pack", "上架"):
+            parts = rest.split()
+            if len(parts) < 1:
+                return "用法：channel pack <渠道> [sku]，例如 channel pack xianyu prompt_pack"
+            if len(parts) == 1:
+                return channel_pack(repo, "prompt_pack", parts[0])
+            return channel_pack(repo, parts[1], parts[0])
+        return channel_list()
     if cmd == "ticket":
         sub, _, rest = arg.partition(" ")
         if sub == "add":

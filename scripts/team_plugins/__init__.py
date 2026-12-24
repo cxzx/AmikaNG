@@ -30,6 +30,8 @@ HELP = (
     "               [[shop:listing SKU]] 商品文案（自带合规声明）/ [[shop:ledger sum]] 收入台账\n"
     "               [[shop:lead add 客户 渠道]] [[shop:lead move 客户 报价]] [[shop:pipeline]] 客户管道 /\n"
     "               [[shop:script 报价 who=云迟]] 话术 / [[shop:ticket add 客户 问题]] 售后工单\n"
+    "               [[shop:channel]] 渠道矩阵（闲鱼/小红书/抖音小店/微信/B站工房卡点与费率）/\n"
+    "               [[shop:channel pack xianyu prompt_pack]] 该平台可直接粘贴的上架包\n"
     "  [[fetch:url]] 取网页/文档正文（限 200KB，1 天缓存，拒内网）\n"
     "  [[screen:]] 截当前屏幕存 runtime/screens/（[[windows:]] 列窗口，[[ssize:]] 取分辨率）\n"
     "  ```patch:相对路径 围栏给 unified diff，按上下文改码，语法不过自动回滚\n"

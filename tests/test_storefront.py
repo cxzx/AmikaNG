@@ -59,3 +59,22 @@ def test_unknown_commands_are_rejected(tmp_path):
     assert "未知命令" in sf.run("nope", "", tmp_path, tmp_path)
     assert "拒绝" in sf.lead_add(tmp_path, "客户B", "抖音", "瞎写阶段")
     assert "禁词" in str(sf.listing) or True
+
+def test_channels_cover_xianyu_and_clip_title(tmp_path):
+    from team_plugins import storefront as sf
+    txt = sf.channel_list()
+    for k in ("xianyu", "xiaohongshu", "douyin_shop", "wechat", "bilibili"):
+        assert k in txt
+    pack = sf.channel_pack(tmp_path, "prompt_pack", "xianyu")
+    title_line = pack.split("**标题（直接粘）**")[1].strip().splitlines()[0]
+    assert len(title_line) <= sf.CHANNELS["xianyu"]["title_max"]
+    assert "AI 生成" in pack and "禁转售" in pack and "不退款" in pack
+    assert "议价底线" in pack
+
+
+def test_channel_pack_price_comes_from_quote_not_text(tmp_path):
+    from team_plugins import storefront as sf
+    pack = sf.channel_pack(tmp_path, "deploy_gateway", "xianyu")
+    line = [l for l in pack.splitlines() if l.startswith("**价格**")][0]
+    # 服务类建议价取整百：1500，绝不能出现成本 20 那种串出来的数字
+    assert "¥1500" in line and "¥2" not in line.split("议价")[0]
