@@ -40,6 +40,10 @@ class OpenAICompatBackend:
         if self.model not in models:
             models.insert(0, self.model)
         self.models = models
+        # 同一上游挂多条通道（稳定档 / 特惠档用不同 key）时，模型 id 会撞车：
+        # 这里允许把对外 id 映射到真正的上游模型名，例如 batch-deepseek-v4.1-flash -> deepseek-v4.1-flash
+        raw_map = self.cfg.get("model_map")
+        self.model_map = {str(k): str(v) for k, v in raw_map.items()} if isinstance(raw_map, dict) else {}
         self.timeout = float(self.cfg.get("timeout_s") or 120)
         self._api_key = self._resolve_api_key()
         self._opener = opener or urllib.request.urlopen
@@ -94,7 +98,11 @@ class OpenAICompatBackend:
 
     def _eff_model(self, model: Optional[str]) -> str:
         raw = str(model or "").strip()
-        return raw if raw in self.models else self.model
+        if raw in self.models:
+            return self.model_map.get(raw, raw)
+        if raw in self.model_map:
+            return self.model_map[raw]
+        return self.model_map.get(self.model, self.model)
 
     def _payload(self, messages, max_tokens, temperature, tools, stream: bool,
                  model: Optional[str] = None) -> dict:
