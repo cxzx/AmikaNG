@@ -36,6 +36,18 @@ def _boot(repo: str | Path):
     return repo
 
 
+def _cfg(repo: Path) -> dict:
+    """显式给绝对 store_dir：默认值 data/selfmodel 是相对 cwd 的，而调度器跑在
+    team/ 目录，直接不传就会把权重找/写到 team/data/selfmodel（砚舟第一次就踩了）。"""
+    store = repo / "data" / "selfmodel"
+    store.mkdir(parents=True, exist_ok=True)
+    return {"selfmodel": {"store_dir": str(store)}}
+
+
+def _conv(repo: Path) -> Path:
+    return repo / "data" / "selfmodel" / "conversations.jsonl"
+
+
 def _kv(arg: str) -> dict:
     out: dict = {}
     for tok in (arg or "").split():
@@ -58,7 +70,7 @@ def _num(d: dict, key: str, default: float, lo: float, hi: float) -> float:
 # ---------------- corpus ----------------
 def corpus_stats(repo: Path) -> str:
     from amika_ng.selfmodel import corpus as C
-    pairs = C.all_dialogues()
+    pairs = C.all_dialogues(_conv(repo))
     if not pairs:
         return "### mrd corpus\n[空] 语料文件里没有对话，先 collect_dialogue 收录。"
     qs = [q for q, _ in pairs]
@@ -84,7 +96,7 @@ def tokenizer_check(repo: Path, arg: str) -> str:
     from amika_ng.selfmodel.tokenizer import SelfTokenizer
     kv = _kv(arg)
     vocab = int(_num(kv, "vocab", 760, 128, 4000))
-    pairs = C.all_dialogues()[:1500]
+    pairs = C.all_dialogues(_conv(repo))[:1500]
     if not pairs:
         return "### mrd tok\n[空] 没有语料可训练分词器"
     texts = [q for q, _ in pairs] + [a for _, a in pairs]
@@ -113,7 +125,7 @@ def quant_check(repo: Path, arg: str) -> str:
     from amika_ng.selfmodel import weight_quant as Q
     kv = _kv(arg)
     bits = int(_num(kv, "bits", 4, 4, 4))   # 目前只有 FP4(E2M1) 实现
-    paths = T.model_paths(None)
+    paths = T.model_paths(_cfg(repo))
     model_file = Path(paths["model"])
     src = "真实权重"
     w = None
@@ -146,7 +158,7 @@ def quant_check(repo: Path, arg: str) -> str:
 # ---------------- ckpt ----------------
 def ckpt_info(repo: Path) -> str:
     from amika_ng.selfmodel import train as T
-    paths = T.model_paths(None)
+    paths = T.model_paths(_cfg(repo))
     lines = [f"### mrd ckpt\n- 目录：{paths['dir']}"]
     for name in ("model", "tokenizer", "meta", "conversations"):
         p = Path(paths[name])
@@ -174,7 +186,7 @@ def train_run(repo: Path, arg: str) -> str:
     lr = kv.get("lr")
     t0 = time.time()
     logs: list[str] = []
-    rec = T.train_from_config(None, steps=steps,
+    rec = T.train_from_config(_cfg(repo), steps=steps,
                               lr=float(lr) if lr else None,
                               verbose=False, log_fn=logs.append)
     secs = time.time() - t0
@@ -195,11 +207,11 @@ def eval_run(repo: Path, arg: str) -> str:
     from amika_ng.selfmodel import train as T
     kv = _kv(arg)
     n = int(_num(kv, "n", 200, 10, 2000))
-    pairs = C.all_dialogues()
+    pairs = C.all_dialogues(_conv(repo))
     if len(pairs) < 10:
         return "### mrd eval\n[空] 语料不足 10 条，无法评测"
     val = pairs[-min(n, len(pairs)):]
-    model, tok = T.load_model(None)
+    model, tok = T.load_model(_cfg(repo))
     sc = 128
     try:
         loss = T.evaluate(model, tok, val, sc)
