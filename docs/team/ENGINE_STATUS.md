@@ -90,3 +90,35 @@ Microsoft Copilot 返回错误：Copilot isn't available in your region.
 | 网关 `/v1` `sonnet-5.5` | `OK: 通了` |
 
 **复发防护**：切换订阅或重启 Clash Verge 会重新渲染配置，merge 里的 `prepend-rules` 会一并带上。若再次出现该报错，先确认运行时配置 `rules:` 首行是否还有 `substrate.office.com` 这条；没有就说明 merge 没被应用。
+## 七、DeepSeek 重登（2026-12-24 22:5x，已完成）
+
+**症状**：`providers['deepseek-web'].token` 仍在，但 `GET /api/v0/users/current` 返回 `{"code":40003,"msg":"Authorization Failed"}`，即令牌已作废。
+
+**卡点**：点「发送验证码」前有 hCaptcha（出现过「点破坏行规律的元素」「选正在游泳的动物」「点不符合列规律的对象」三种题，均两页）。这道人机验证不能代过，必须账号本人操作。
+
+**恢复流程（已实测跑通）**：
+
+1. 用专用档案起一个普通 Edge 窗口（独立 user-data-dir，不碰日常标签页）：
+   ```powershell
+   Start-Process "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" `
+     -ArgumentList "--user-data-dir=<repo>\data\deepseek-profile","--new-window","https://chat.deepseek.com/sign_in"
+   ```
+2. 用户本人在窗口里填账号密码、过 hCaptcha、填邮箱验证码，进入对话页。
+3. 只读取令牌，不启动自动化浏览器：
+   ```python
+   from amika_ng.backends import deepseek_login as dl
+   cands = dl.tokens_from_local_browsers(extra=Path(repo) / "data" / "deepseek-profile")
+   tok = dl.first_valid_token(cands)   # 内部用 users/current 逐个校验
+   ```
+   本次实测：候选 3 个，仅 1 个有效（64 字符，尾 `MudLND`）。
+4. 写入两处配置的 `providers['deepseek-web'].token`（仓库 `config.json` + 网关 `runtime/amika_cp/config.json`），并置 `auto_login=true`；写入前各留 `.bak-dstoken-<时间戳>`。
+5. 关掉该 Edge 窗口释放档案锁（`_ProfileLock` 会独占 `data/deepseek-profile`，浏览器占着会导致后续自动续登失败）。
+
+**复测**：
+
+| 项 | 结果 |
+|---|---|
+| 网关 `/v1` `deepseek-v4-pro` | `通了` |
+| 团队 `orchestrator.py ask moyan` | `通道正常` |
+
+**后续**：令牌过期由 `auto_login` + 该档案自动续；如果哪天又报 40003 且自动续登失败，说明档案登录态也过期了，重走上面 1–5 步即可。
