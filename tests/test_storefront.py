@@ -63,7 +63,7 @@ def test_unknown_commands_are_rejected(tmp_path):
 def test_channels_cover_xianyu_and_clip_title(tmp_path):
     from team_plugins import storefront as sf
     txt = sf.channel_list()
-    for k in ("xianyu", "xiaohongshu", "douyin_shop", "wechat", "bilibili"):
+    for k in ("xianyu", "xiaohongshu", "douyin_shop", "wechat", "bilibili", "avito"):
         assert k in txt
     pack = sf.channel_pack(tmp_path, "prompt_pack", "xianyu")
     title_line = pack.split("**标题（直接粘）**")[1].strip().splitlines()[0]
@@ -78,3 +78,15 @@ def test_channel_pack_price_comes_from_quote_not_text(tmp_path):
     line = [l for l in pack.splitlines() if l.startswith("**价格**")][0]
     # 服务类建议价取整百：1500，绝不能出现成本 20 那种串出来的数字
     assert "¥1500" in line and "¥2" not in line.split("议价")[0]
+
+
+def test_avito_pack_uses_rub_and_russian_copy(tmp_path):
+    from team_plugins import storefront as sf
+    pack = sf.channel_pack(tmp_path, "prompt_pack", "avito")
+    price = [l for l in pack.splitlines() if l.startswith("**价格**")][0]
+    assert "₽" in price and "¥" not in price.split("（按")[0]
+    assert "Заголовок" in pack and "Цена" in pack
+    ru_title = [l for l in pack.splitlines() if l.startswith("Заголовок")][0].split(": ", 1)[1]
+    assert len(ru_title) <= sf.CHANNELS["avito"]["title_max"]
+    # 俄语渠道也要带 AI 标注与禁转售，不能因为换语言就漏合规
+    assert "ИИ" in pack and "перепродажа" in pack
