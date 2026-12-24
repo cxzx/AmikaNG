@@ -4,12 +4,12 @@
 
 ## 内容
 
-- 记录数：**1207**（唯一 PMID 1112，重复 95）
-- 主题分档：clinical_guideline 157、emergency_medicine 150、internal_medicine 150、nursing_care 150、oncology 150、pharmacology 150、radiology 150、surgery 150
-- 期刊数：460
-- 时间跨度：2026 – 2026
-- MeSH 主题词覆盖率：**96.9%**
-- 摘要字符数：p50 = 1801，p90 = 2702，最长 = 8148
+- 记录数：**1782**（唯一 PMID 1782，重复 0）
+- 主题分档：acupuncture 140、chinese_herbal 140、clinical_guideline 182、emergency_medicine 150、internal_medicine 204、nursing_care 209、oncology 73、pharmacology 209、radiology 178、surgery 199、tcm_general 98
+- 期刊数：732
+- 时间跨度：2013 – 2026
+- MeSH 主题词覆盖率：**97.9%**
+- 摘要字符数：p50 = 1631，p90 = 2517，最长 = 8148
 - 空摘要：0
 
 ## 字段
@@ -49,4 +49,4 @@ python scripts/build_medical_dataset.py --src data/medical/en --stage build/kagg
 
 抓取端做了三件事：只取摘要、按 PMID 去重、断点续跑（中断不重抓）。
 
-生成时间：2026-12-24 04:09 +0300
+生成时间：2026-12-24 04:18 +0300

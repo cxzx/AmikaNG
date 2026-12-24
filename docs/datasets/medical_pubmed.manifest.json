@@ -1,11 +1,21 @@
 {
-  "generated": "2026-12-24 04:09 +0300",
+  "generated": "2026-12-24 04:18 +0300",
   "source": "PubMed (NCBI E-utilities)",
   "files": [
     {
+      "name": "pubmed_acupuncture.jsonl",
+      "bytes": 314045,
+      "sha256": "36a29549d1569269"
+    },
+    {
+      "name": "pubmed_chinese_herbal.jsonl",
+      "bytes": 306498,
+      "sha256": "b3d2d97b2010befb"
+    },
+    {
       "name": "pubmed_clinical_guideline.jsonl",
-      "bytes": 374749,
-      "sha256": "e110cd3f15fc3e9b"
+      "bytes": 400390,
+      "sha256": "7c4acc44d7fe084c"
     },
     {
       "name": "pubmed_emergency_medicine.jsonl",
@@ -14,13 +24,13 @@
     },
     {
       "name": "pubmed_internal_medicine.jsonl",
-      "bytes": 366932,
-      "sha256": "d969713cdd72c3c3"
+      "bytes": 411232,
+      "sha256": "39b3da5936b56861"
     },
     {
       "name": "pubmed_nursing_care.jsonl",
-      "bytes": 347772,
-      "sha256": "59b29289261e24c6"
+      "bytes": 383092,
+      "sha256": "d90f222b8f4c0fac"
     },
     {
       "name": "pubmed_oncology.jsonl",
@@ -29,45 +39,53 @@
     },
     {
       "name": "pubmed_pharmacology.jsonl",
-      "bytes": 358690,
-      "sha256": "bc6d89120bb4198a"
+      "bytes": 415602,
+      "sha256": "5ad0058a00addd20"
     },
     {
       "name": "pubmed_radiology.jsonl",
-      "bytes": 355164,
-      "sha256": "f6fa7ddca85582d0"
+      "bytes": 393723,
+      "sha256": "cf9f046f41685450"
     },
     {
       "name": "pubmed_surgery.jsonl",
-      "bytes": 343891,
-      "sha256": "bd026f6cc620cb67"
+      "bytes": 378186,
+      "sha256": "7397afae9bd1bcaf"
+    },
+    {
+      "name": "pubmed_tcm_general.jsonl",
+      "bytes": 299755,
+      "sha256": "e9b9c9546ca0604a"
     }
   ],
   "stats": {
-    "records": 1207,
-    "unique_pmids": 1112,
-    "duplicate_pmids": 95,
+    "records": 1782,
+    "unique_pmids": 1782,
+    "duplicate_pmids": 0,
     "topic_counts": {
-      "clinical_guideline": 157,
+      "acupuncture": 140,
+      "chinese_herbal": 140,
+      "clinical_guideline": 182,
       "emergency_medicine": 150,
-      "internal_medicine": 150,
-      "nursing_care": 150,
-      "oncology": 150,
-      "pharmacology": 150,
-      "radiology": 150,
-      "surgery": 150
+      "internal_medicine": 204,
+      "nursing_care": 209,
+      "oncology": 73,
+      "pharmacology": 209,
+      "radiology": 178,
+      "surgery": 199,
+      "tcm_general": 98
     },
-    "journals": 460,
-    "mesh_coverage_pct": 96.9,
+    "journals": 732,
+    "mesh_coverage_pct": 97.9,
     "empty_abstract": 0,
-    "abstract_char_p50": 1801,
-    "abstract_char_p90": 2702,
+    "abstract_char_p50": 1631,
+    "abstract_char_p90": 2517,
     "abstract_char_max": 8148,
-    "year_min": "2026",
+    "year_min": "2013",
     "year_max": "2026",
-    "total_abstract_chars": 2231638,
+    "total_abstract_chars": 2801012,
     "licenses": {
-      "NCBI-public-abstract": 1207
+      "NCBI-public-abstract": 1782
     }
   },
   "invalid_lines": 0,

@@ -36,6 +36,10 @@ TOPICS = {
     "radiology": "radiology[MeSH] AND hasabstract[text] AND english[lang]",
     "emergency_medicine": "emergency medicine[MeSH] AND hasabstract[text] AND english[lang]",
     "oncology": "medical oncology[MeSH] AND hasabstract[text] AND english[lang]",
+    # 中医药：PubMed 有独立 MeSH 标引，是英文侧最可靠的抓取入口
+    "tcm_general": "medicine, chinese traditional[MeSH] AND hasabstract[text] AND english[lang]",
+    "acupuncture": "acupuncture therapy[MeSH] AND hasabstract[text] AND english[lang]",
+    "chinese_herbal": "drugs, chinese herbal[MeSH] AND hasabstract[text] AND english[lang]",
 }
 
 
@@ -53,8 +57,13 @@ def _get(path: str, params: dict, retries: int = 4) -> str:
     raise RuntimeError(f"请求失败 {path}: {last}")
 
 
-def esearch(term: str, retmax: int) -> list[str]:
-    xml = _get("esearch.fcgi", {"db": "pubmed", "term": term, "retmax": retmax, "retmode": "xml"})
+def esearch(term: str, retmax: int, mindate: str = "", maxdate: str = "") -> list[str]:
+    params = {"db": "pubmed", "term": term, "retmax": retmax, "retmode": "xml"}
+    if mindate and maxdate:
+        # 实测：不带日期窗口时 ESearch 返回的全是最新一年（全部 2026），
+        # 语料会退化成"只有当年文献"，训练分布严重偏斜。必须显式给窗口。
+        params.update({"datetype": "pdat", "mindate": mindate, "maxdate": maxdate, "sort": "relevance"})
+    xml = _get("esearch.fcgi", params)
     return re.findall(r"<Id>(\d+)</Id>", xml)
 
 
@@ -107,6 +116,8 @@ def main() -> None:
     ap.add_argument("--per-topic", type=int, default=150)
     ap.add_argument("--out", default="data/medical/en")
     ap.add_argument("--topics", default="")
+    ap.add_argument("--mindate", default="", help="起始年（pdat 窗口），用于补历史年份，避免只抓到当年")
+    ap.add_argument("--maxdate", default="", help="结束年（pdat 窗口）")
     args = ap.parse_args()
 
     out_dir = Path(args.out)
@@ -118,7 +129,7 @@ def main() -> None:
         dst = out_dir / f"pubmed_{tag}.jsonl"
         seen = existing_pmids(dst)
         try:
-            ids = [i for i in esearch(term, args.per_topic) if i not in seen]
+            ids = [i for i in esearch(term, args.per_topic, args.mindate, args.maxdate) if i not in seen]
         except Exception as e:
             print(f"[{tag}] 检索失败：{e}", flush=True)
             continue

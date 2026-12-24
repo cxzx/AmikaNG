@@ -28,7 +28,13 @@ REQUIRED = ("pmid", "title", "abstract", "source", "license", "ai_generated")
 
 
 def load(paths: list[Path]) -> tuple[list[dict], int]:
+    """读取并跨文件去重（同一 PMID 可能同时命中多个主题分档）。
+
+    去重必须放在跨文件这一层：单个主题文件内部是干净的，但主题之间会重叠
+    （例如一条肿瘤学指南同时属于 clinical_guideline 与 oncology）。
+    """
     recs, bad = [], 0
+    seen: set[str] = set()
     for p in paths:
         with p.open(encoding="utf-8") as f:
             for line in f:
@@ -43,6 +49,10 @@ def load(paths: list[Path]) -> tuple[list[dict], int]:
                 if any(k not in r for k in REQUIRED):
                     bad += 1
                     continue
+                pid = str(r.get("pmid") or "")
+                if pid and pid in seen:
+                    continue
+                seen.add(pid)
                 recs.append(r)
     return recs, bad
 
