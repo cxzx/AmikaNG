@@ -333,15 +333,31 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
     #      使旧知识不被新难度冲掉（虚拟学生"成长但不遗忘"）。
     cur_cfg = tr.get("curriculum") or {}
     stages = int(cur_cfg.get("stages", 0)) if isinstance(cur_cfg, dict) else int(cur_cfg or 0)
-    replay_ratio = float(tr.get("replay_ratio") or 0.0)
-    snap_steps = {int(s) for s in (tr.get("snapshot_steps") or []) if 0 < int(s) <= total_steps}
+    # 兼容两种键路径：training.curriculum.{replay_ratio,snapshot_steps}（growth.growth_hint()
+    # 返回的 curriculum_hint 就是扁平一层的结构，直觉上会整体塞进 curriculum）与旧写法
+    # training.{replay_ratio,snapshot_steps}。历史行为（缺省 0.0）保持不变。
+    _cur = cur_cfg if isinstance(cur_cfg, dict) else {}
+    replay_ratio = float(tr.get("replay_ratio") or _cur.get("replay_ratio") or 0.0)
+    _snap_raw = tr.get("snapshot_steps") or _cur.get("snapshot_steps") or []
+    snap_steps = {int(s) for s in _snap_raw if 0 < int(s) <= total_steps}
     difficulty = np.asarray([len(tok.encode(u + " " + a)) for u, a in train_pairs], dtype=np.int64)
     order = np.argsort(difficulty, kind="stable")
     reservoir = np.empty(0, dtype=np.int64)
     last_stage = -1
     replay_used = 0
     snapshots: list = []
-    retention_pairs = [train_pairs[i] for i in order[:max(4, len(order) // 4)]]
+    # 保留集（retention）必须来自「本轮训练没见过的样本」，否则量到的是训练集拟合度、
+    # 不是遗忘。旧实现取 train_pairs 里最短 1/4（训练集自身子集），于是出现
+    # growth_ledger 里 BWT 为正而 retention 归零的自相矛盾。默认改用固定留出集
+    # val_pairs（"每条对话换一种新问法"，训练语义上不进梯度）；确实要复现旧口径时
+    # 显式传 training.retention_source="train_short"。
+    _ret_src = str(tr.get("retention_source") or "holdout")
+    if _ret_src == "train_short" or len(val_pairs) < 4:
+        retention_pairs = [train_pairs[i] for i in order[:max(4, len(order) // 4)]]
+        _ret_src = "train_short"
+    else:
+        retention_pairs = list(val_pairs)
+        _ret_src = "holdout_val"
 
     # 4) 模型：续训则加载旧权重（要求配置一致），否则新建
     base_val = None
@@ -491,8 +507,9 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
         "corpus_stats": corpus_ext_mod.corpus_stats() if use_extended else {},
         "elapsed_s": round(time.time() - t0, 1), "config": {**mc, "vocab_size": tok.vocab_size},
         "curriculum": {"stages": stages, "replay_ratio": replay_ratio,
-                       "replay_batches": replay_used},
+                       "replay_batches": replay_used, "snapshot_steps": sorted(snap_steps)},
         "snapshots": snapshots, "retention_pairs": len(retention_pairs),
+        "retention_source": _ret_src,
         # 续训可复原信息（与 model.meta 同步，读 meta.json 就能判断能不能接着练）
         "optimizer": {"file": OPT_STATE_FILE, "step": int(opt.t),
                       "betas": [opt.b1, opt.b2], "weight_decay": opt.wd, "lr0": lr0},
