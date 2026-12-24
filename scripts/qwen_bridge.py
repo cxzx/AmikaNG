@@ -1,0 +1,262 @@
+"""千问网页版桥接服务：把 www.qianwen.com 包成 OpenAI 兼容接口，给网关当后端用。
+
+为什么用桥接而不是直接写进网关：
+    千问网页不需要登录就能对话（实测直接答"通了"），但它是 SPA，只能靠浏览器驱动。
+    网关是多线程 HTTP 服务，Playwright 的同步 API 不能跨线程用，所以单独起一个进程：
+    一个专用工作线程独占一个 Edge 上下文，HTTP 层只负责排队和回包。
+
+用法：
+    python scripts/qwen_bridge.py --port 5900          # 常驻（可配 pythonw）
+    curl http://127.0.0.1:5900/v1/models
+    POST http://127.0.0.1:5900/v1/chat/completions    # OpenAI 格式
+
+稳定性要点（都是实测出来的）：
+    1. 每轮先点"新对话"，避免历史把本轮回答带偏；
+    2. 发完不能只看文本变化——流式输出会中途停顿，必须等 .qk-markdown-complete；
+    3. 输入框是 contenteditable，用 keyboard.type 而不是 fill，否则部分情况下不触发发送；
+    4. 浏览器必须带 --proxy-server，否则真实 IP 直接暴露（netguard 负责）。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import queue
+import threading
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from amika_ng import netguard  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+PROFILE = ROOT / "data" / "qwen-profile"
+LOG = ROOT / "build" / "qwen_bridge.log"
+MODEL_ID = "qwen-web-chat"
+INPUT_SELECTORS = ["textarea", "div[contenteditable='true']", "[contenteditable]"]
+
+_jobs: "queue.Queue[tuple]" = queue.Queue()
+
+
+def log(msg: str) -> None:
+    line = f"[{time.strftime('%H:%M:%S')}] {msg}"
+    print(line, flush=True)
+    try:
+        LOG.parent.mkdir(parents=True, exist_ok=True)
+        with LOG.open("a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except Exception:
+        pass
+
+
+def flatten(messages: list[dict]) -> str:
+    """网页版只有一个输入框，把 system/历史压成一段文本；历史过长会超限，只留最近几条。"""
+    parts: list[str] = []
+    sys_msg = [m for m in messages if m.get("role") == "system"]
+    if sys_msg:
+        parts.append("【角色设定】" + str(sys_msg[-1].get("content") or "")[:1500])
+    hist = [m for m in messages if m.get("role") in ("user", "assistant")][-6:]
+    for m in hist[:-1]:
+        who = "我" if m.get("role") == "user" else "你"
+        parts.append(f"【{who}】" + str(m.get("content") or "")[:800])
+    last = hist[-1] if hist else {"content": ""}
+    parts.append(str(last.get("content") or ""))
+    return "\n\n".join(parts)[:8000]
+
+
+class Worker(threading.Thread):
+    """独占浏览器上下文的工作线程。"""
+
+    def __init__(self) -> None:
+        super().__init__(daemon=True)
+        self.page = None
+        self.ctx = None
+        self.pw = None
+
+    def _boot(self) -> None:
+        from playwright.sync_api import sync_playwright
+
+        netguard.install()
+        PROFILE.mkdir(parents=True, exist_ok=True)
+        self.pw = sync_playwright().start()
+        self.ctx = self.pw.chromium.launch_persistent_context(
+            user_data_dir=str(PROFILE),
+            channel="msedge",
+            headless=False,
+            args=["--no-first-run", "--no-default-browser-check"] + netguard.browser_args(),
+            viewport={"width": 1280, "height": 900},
+        )
+        self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
+        self.page.set_default_timeout(30000)
+        self.page.goto("https://www.qianwen.com/", wait_until="domcontentloaded", timeout=60000)
+        self.page.wait_for_timeout(4000)
+        log("浏览器就绪")
+
+    def _input(self):
+        for sel in INPUT_SELECTORS:
+            try:
+                loc = self.page.locator(sel).first
+                if loc.count() and loc.is_visible():
+                    return loc
+            except Exception:
+                continue
+        return None
+
+    def ask(self, prompt: str, timeout_s: float = 180.0) -> str:
+        page = self.page
+        # 新对话：不清理历史会让本轮回答被上文污染
+        for sel in ["text=新对话", "text=新建对话"]:
+            try:
+                page.locator(sel).first.click(timeout=3000)
+                page.wait_for_timeout(1200)
+                break
+            except Exception:
+                continue
+        box = self._input()
+        if box is None:
+            page.goto("https://www.qianwen.com/", wait_until="domcontentloaded", timeout=60000)
+            page.wait_for_timeout(3000)
+            box = self._input()
+        if box is None:
+            raise RuntimeError("找不到输入框")
+        before = page.locator(".chat-round").count()
+        box.click()
+        page.keyboard.type(prompt, delay=8)
+        page.wait_for_timeout(300)
+        page.keyboard.press("Enter")
+        deadline = time.time() + timeout_s
+        last = ""
+        stable = 0
+        while time.time() < deadline:
+            page.wait_for_timeout(1500)
+            rounds = page.locator(".chat-round").count()
+            if rounds <= before:
+                continue
+            try:
+                done = page.evaluate(
+                    """() => {
+                    const rs = document.querySelectorAll('.chat-round');
+                    if (!rs.length) return {t: '', done: false};
+                    const last = rs[rs.length - 1];
+                    const md = last.querySelector('.qk-markdown');
+                    if (!md) return {t: '', done: false};
+                    const cls = md.className || '';
+                    return {t: (md.innerText || '').trim(), done: /complete/.test(cls)};
+                }"""
+                )
+            except Exception:
+                continue
+            text = (done or {}).get("t") or ""
+            if text and text == last:
+                stable += 1
+            else:
+                stable = 0
+            last = text or last
+            if text and ((done or {}).get("done") or stable >= 2):
+                return text
+        if last:
+            return last
+        raise RuntimeError("等待回答超时")
+
+    def run(self) -> None:
+        while True:
+            job = _jobs.get()
+            if job is None:
+                return
+            prompt, fut, timeout_s = job
+            try:
+                if self.page is None:
+                    self._boot()
+                fut["result"] = self.ask(prompt, timeout_s=timeout_s)
+            except Exception as exc:  # noqa: BLE001
+                fut["error"] = f"{type(exc).__name__}: {exc}"
+                # 浏览器状态可能已坏，下次请求重开
+                try:
+                    if self.ctx is not None:
+                        self.ctx.close()
+                except Exception:
+                    pass
+                self.page = None
+            finally:
+                fut["event"].set()
+
+
+WORKER: Worker | None = None
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def _send(self, code: int, payload: dict) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, fmt, *args):  # 安静点，别刷屏
+        return
+
+    def do_GET(self):  # noqa: N802
+        if self.path.rstrip("/").endswith("/v1/models"):
+            self._send(200, {"object": "list", "data": [
+                {"id": MODEL_ID, "object": "model", "created": int(time.time()), "owned_by": "qianwen-web"}]})
+            return
+        if self.path.rstrip("/").endswith("/health"):
+            self._send(200, {"ok": True, "worker": WORKER is not None})
+            return
+        self._send(404, {"error": "not found"})
+
+    def do_POST(self):  # noqa: N802
+        if not self.path.rstrip("/").endswith("/chat/completions"):
+            self._send(404, {"error": "not found"})
+            return
+        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+        except Exception as exc:  # noqa: BLE001
+            self._send(400, {"error": f"bad json: {exc}"})
+            return
+        messages = body.get("messages") or []
+        prompt = flatten(messages)
+        if not prompt.strip():
+            self._send(400, {"error": "empty messages"})
+            return
+        fut = {"event": threading.Event(), "result": "", "error": ""}
+        _jobs.put((prompt, fut, float(body.get("timeout_s") or 180)))
+        if not fut["event"].wait(float(body.get("timeout_s") or 180) + 30):
+            self._send(504, {"error": {"message": "千问桥接排队超时"}})
+            return
+        if fut["error"]:
+            self._send(502, {"error": {"message": fut["error"]}})
+            return
+        text = fut["result"]
+        self._send(200, {
+            "id": "chatcmpl-" + uuid.uuid4().hex[:16],
+            "object": "chat.completion",
+            "created": int(time.time()),
+            "model": MODEL_ID,
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": len(prompt), "completion_tokens": len(text),
+                      "total_tokens": len(prompt) + len(text)},
+        })
+
+
+def main() -> int:
+    global WORKER
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=5900)
+    a = ap.parse_args()
+    WORKER = Worker()
+    WORKER.start()
+    log(f"千问桥接启动：http://127.0.0.1:{a.port}/v1  模型 {MODEL_ID}")
+    ThreadingHTTPServer(("127.0.0.1", a.port), Handler).serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
