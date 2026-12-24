@@ -33,3 +33,11 @@
 3. 发送样例：`docs/commerce/samples/prompt_pack_sample.md`（直接贴文字或转成图片）
 4. 设置自动回复（含「先看样例，虚拟商品交付后不支持无理由退款」）
 5. 台账建第一行（成交后）+ 周报模板跑一次
+
+## Windows 端安卓环境（跑闲鱼 App 用）
+
+本机已装 **WSA-Next**（`C:\Program Files\WSA-Next`，Android 15，带 Google Play），adb 在 `C:\platform-tools\adb.exe`，开发人员模式已开、adb 端口 58526。
+
+- 启动方式：打开 WSA-Next →「启动」；adb 端口需在 Android 内确认一次「允许 USB 调试」。
+- APK 来源：国内商店直链（小米 / 豌豆荚 / APKPure）在当前网络下**全部返回 0 字节，不可用**；改走 WSA 内 **Google Play 安装 闲鱼（com.taobao.idlefish）**。
+- Avito **不需要** App，浏览器直接发；闲鱼 App 只用于「自动回复」「App 专有类目」这两件事。
