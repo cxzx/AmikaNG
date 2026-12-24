@@ -1,0 +1,31 @@
+{
+  "name": "dsh-plugin-amika-team",
+  "version": "0.1.0",
+  "private": true,
+  "description": "在 DSH NEXT 里原生显示「青龙研发组」花名册 / 任务看板 / 日志（只读，数据取自 AmikaTest/team）",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.5"
+  },
+  "license": "MIT"
+}

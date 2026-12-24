@@ -1,0 +1,5 @@
+# amika-team bundle patch：把「青龙研发组」看板的宿主半边插进 DSH。
+# 浏览器半边由 package.json 的 dsh.client 自动发现。
+- insert:
+    - id: amika-team
+      name: "dsh-plugin-amika-team"
