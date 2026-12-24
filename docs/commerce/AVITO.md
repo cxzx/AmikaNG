@@ -78,3 +78,32 @@
   2) **手机装 Avito + 手机移动数据注册**（运营商 IP 天然合规，短信验证码同机自收），文案与图片由团队给。
 - 决策：走路径 2。
 
+
+## VPN 拦截已解决（2026-12-24 16:35 实测，合规路径）
+
+**结论：avito.ru 走直连后，页面正常打开，`Возможно, у вас включён VPN` 提示消失，注册流程可进到短信验证码。**
+
+做法（不伪造指纹、不换节点、不骗检测，只改路由）：
+
+1. 实测 `Merge.yaml` 的 `prepend-rules` 在本机 Verge 版本里**没有**插到 rules 顶部（落在 `MATCH,一元机场` 之后 = 永不命中），所以此前两次"重载成功但依旧被拦"。
+2. 改为直接在订阅文件 `profiles/RCAHitzghABB.yaml` 的 `rules:` 之后插入两条：
+   `- DOMAIN-SUFFIX,avito.ru,DIRECT` / `- DOMAIN-SUFFIX,avito.st,DIRECT`
+3. GUI 订阅页右键当前卡 →「使用」重载；`clash-verge.yaml` 的 `rules:` 首两条即为 avito 直连（已核）。
+4. 验证：`curl https://www.avito.ru/kazan/` → 301 / 0.56s；InPrivate 打开 avito 首页正常渲染喀山列表，无 VPN 弹窗。
+5. 备份：`profiles/RCAHitzghABB.yaml.bak_20261224`。**注意**：订阅更新会覆盖这条规则，更新后需重插（或改用 Verge 的 Script 覆写）。
+
+账号侧：注册已走到「Подтвердите номер」— 验证码发往 +7 986 916 69 98（号码不入库），等老板回读短信码后继续。
+
+## 卡点已解：Avito 走直连（2026-12-24 22:0x 实测）
+
+**根因（已修）**：`Merge.yaml` 的 `prepend-rules` 在本版本 Clash Verge 里**没有**插到 rules 顶部，规则被追加到 `MATCH,一元机场` 之后＝永不命中，所以 avito.ru 一直走代理，触发 `Возможно, у вас включён VPN`。
+
+**修法（改动最小、可回滚）**：
+1. 备份 `profiles/RCAHitzghABB.yaml.bak_20261224`；
+2. 直接在订阅文件 `rules:` 后插入两条：`DOMAIN-SUFFIX,avito.ru,DIRECT`、`DOMAIN-SUFFIX,avito.st,DIRECT`；
+3. GUI 订阅页右键当前卡「Remote File」→「使用」重载；
+4. 验证运行时 `clash-verge.yaml` 第 323 行 `rules:` 之后**前两条就是 avito DIRECT**；`curl https://www.avito.ru/kazan/` → 301（0.56s）；浏览器无 VPN 拦截，首页正常出喀山房源。
+
+**账号状态**：`+7 986 916 69 98` 已能收到并提交短信验证码（一次通过）；该号码**已有资料 `Chzhan Khuankou`**，Avito 提示「Похоже, у вас уже есть профиль」→ 需二选一：①用原密码登录并绑定；②短信重置密码（`Восстановление пароля`）。**主控未擅自改密**，等东家确认原密码有没有。
+
+**合规声明**：全程只做「让 avito 流量不走代理」，未改指纹、未伪造位置、未换节点骗检测。
