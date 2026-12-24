@@ -5,7 +5,7 @@
 - **产品实体只仅仅是东方青龙（龙女）**：品牌、人格、桌宠/数字人形象、语音与界面均归东方青龙（龙女）。
 - **不是华智冰**：不把产品称为「虚拟学生」，不做「华智冰式虚拟学生 × 东方青龙化身」的拼接叙事，不借用其名称/形象/身份，也不复制任何第三方源码。
 - **能力路线对标华智冰项目**：只借鉴公开报道中的能力成长目标——持续学习、按学期阶段成长、创作/推理/编程/情感交互、数据与知识双轮、多模态感知；全部 clean-room 自研并以固定评测证据为准。
-- 本设计是对 `docs/direction_virtual_student_qinglong.md` 与 `docs/goal_huazhibing_opensource_benchmark.md` 的架构落地；身份口径由文档断言与单测共同锁定。
+- 本设计是对 `docs/direction_qinglong_learning_loop.md` 与 `docs/goal_qinglong_capability_benchmark.md` 的架构落地；身份口径由文档断言与单测共同锁定。
 
 ## 1. 设计原则
 

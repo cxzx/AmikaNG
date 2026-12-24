@@ -170,7 +170,7 @@ class GrowthCapabilityTests(unittest.TestCase):
 
     def test_direction_docs_keep_qinglong_identity(self):
         root = Path(__file__).resolve().parents[1]
-        direction = (root / "docs" / "direction_virtual_student_qinglong.md").read_text(encoding="utf-8")
+        direction = (root / "docs" / "direction_qinglong_learning_loop.md").read_text(encoding="utf-8")
         self.assertIn("只仅仅是", direction)
         self.assertIn("东方青龙（龙女）", direction)
         self.assertIn("不是「虚拟学生」", direction)
