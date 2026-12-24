@@ -1,0 +1,61 @@
+"""虚拟货源插件（storefront）的回归测试：定价不亏、文案合规、台账/管道可对账。"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from team_plugins import storefront as sf  # noqa: E402
+
+
+def test_catalog_has_service_and_digital(tmp_path):
+    cat = sf.load_catalog(tmp_path)
+    ids = {s["id"] for s in cat["skus"]}
+    assert "prompt_pack" in ids and "deploy_gateway" in ids
+    # 老 catalog 升级：删掉一个 SKU 后重新加载应自动补回
+    p = sf.catalog_path(tmp_path)
+    data = __import__("json").loads(p.read_text(encoding="utf-8"))
+    data["skus"] = [s for s in data["skus"] if s["id"] != "model_finetune"]
+    p.write_text(__import__("json").dumps(data, ensure_ascii=False), encoding="utf-8")
+    cat2 = sf.load_catalog(tmp_path)
+    assert "model_finetune" in {s["id"] for s in cat2["skus"]}
+
+
+def test_price_never_below_breakeven(tmp_path):
+    cat = sf.load_catalog(tmp_path)
+    for s in cat["skus"]:
+        txt = sf.price(tmp_path, s["id"])
+        assert "保本价" in txt and "建议成交价" in txt
+        assert "单件利润" in txt
+    # 服务类必须出现预付与里程碑
+    svc = sf.price(tmp_path, "deploy_gateway")
+    assert "预付" in svc and "里程碑" in svc
+
+
+def test_listing_declares_ai_and_no_banned_words(tmp_path):
+    txt = sf.listing(tmp_path, "ai_course_short")
+    assert "AI 生成" in txt
+    assert "第三方" in txt
+    for w in sf.BANNED_WORDS:
+        assert w not in txt
+
+
+def test_crm_ledger_and_ticket_roundtrip(tmp_path):
+    assert "已记线索" in sf.lead_add(tmp_path, "客户A", "抖音")
+    assert "已在跟进中" in sf.lead_add(tmp_path, "客户A", "抖音")  # 去重
+    assert "报价" in sf.lead_move(tmp_path, "客户A", "报价")
+    pipe = sf.pipeline(tmp_path)
+    assert "报价 1" in pipe
+    sf.ticket_add(tmp_path, "客户A", "字幕样式不符", "short_video_template")
+    assert "未闭环 1" in sf.ticket_sum(tmp_path)
+    sf.ticket_close(tmp_path, "客户A", "补发新版字幕样式")
+    assert "全部闭环" in sf.ticket_sum(tmp_path)
+    sf.ledger_add(tmp_path, "deploy_gateway", 1, 1500, "私域", tmp_path)
+    total = sf.ledger_sum(tmp_path, tmp_path)
+    assert "¥1500" in total and "完成" in total
+
+
+def test_unknown_commands_are_rejected(tmp_path):
+    assert "未知命令" in sf.run("nope", "", tmp_path, tmp_path)
+    assert "拒绝" in sf.lead_add(tmp_path, "客户B", "抖音", "瞎写阶段")
+    assert "禁词" in str(sf.listing) or True

@@ -17,7 +17,7 @@ import re
 import time
 from pathlib import Path
 
-from . import deliver, fetcher, longdoc, memindex, model_rd, patcher, screen
+from . import deliver, fetcher, longdoc, memindex, model_rd, patcher, screen, storefront
 
 __all__ = ["run", "HELP", "sync_index"]
 
@@ -26,6 +26,10 @@ HELP = (
     "  [[digest:相对路径]] 长文本地摘要（支持 md/txt/py/log/docx/xlsx/pdf/html，不调模型）\n"
     "  [[mrd:命令 参数]] 大模型研发：corpus 语料体检 / tok 分词检查 / quant 量化对照 /\n"
     "                    ckpt 检查点 / train steps=10 小步真训练 / eval n=200 验证集 loss\n"
+    "  [[shop:sku]] 虚拟货源目录 / [[shop:price SKU]] 成本+保本价+建议价 /\n"
+    "               [[shop:listing SKU]] 商品文案（自带合规声明）/ [[shop:ledger sum]] 收入台账\n"
+    "               [[shop:lead add 客户 渠道]] [[shop:lead move 客户 报价]] [[shop:pipeline]] 客户管道 /\n"
+    "               [[shop:script 报价 who=云迟]] 话术 / [[shop:ticket add 客户 问题]] 售后工单\n"
     "  [[fetch:url]] 取网页/文档正文（限 200KB，1 天缓存，拒内网）\n"
     "  [[screen:]] 截当前屏幕存 runtime/screens/（[[windows:]] 列窗口，[[ssize:]] 取分辨率）\n"
     "  ```patch:相对路径 围栏给 unified diff，按上下文改码，语法不过自动回滚\n"
@@ -90,6 +94,9 @@ def run(name: str, arg: str = "", ctx: dict | None = None) -> str:
     if name == "mrd":
         cmd, _, rest = arg.partition(" ")
         return model_rd.run(cmd, rest, repo)
+    if name == "shop":
+        cmd, _, rest = arg.partition(" ")
+        return storefront.run(cmd, rest, repo, team)
     if name == "fetch":
         return fetcher.fetch(arg, _cache_dir(ctx) / "webcache")
     if name == "screen":

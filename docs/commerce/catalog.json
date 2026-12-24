@@ -1,0 +1,118 @@
+{
+  "goal_month_yuan": 1000,
+  "labor_rate_yuan_per_hour": 60,
+  "platform_fee_pct": 5.0,
+  "skus": [
+    {
+      "id": "prompt_pack",
+      "name": "分镜/口播提示词包（60 条）",
+      "category": "知识型数字商品",
+      "target_price_yuan": 29,
+      "unit_cost_yuan": 2,
+      "hours": 0.15,
+      "deliverable": "60 条可复制提示词 + 3 个案例成片对照",
+      "buyer": "做短视频的小商家、剪辑师、运营",
+      "risk": "低"
+    },
+    {
+      "id": "short_video_template",
+      "name": "短视频模板包（10 套分镜+字幕样式）",
+      "category": "模板",
+      "target_price_yuan": 59,
+      "unit_cost_yuan": 4,
+      "hours": 0.4,
+      "deliverable": "10 套分镜脚本 + 字幕/转场参数 + 素材规范",
+      "buyer": "本地生活门店、口播博主",
+      "risk": "低"
+    },
+    {
+      "id": "ecom_detail",
+      "name": "电商详情页模板（图文排版+文案）",
+      "category": "模板",
+      "target_price_yuan": 39,
+      "unit_cost_yuan": 3,
+      "hours": 0.3,
+      "deliverable": "3 套详情页结构 + 卖点文案库 + 排版说明",
+      "buyer": "白牌小家电、食品商家",
+      "risk": "低"
+    },
+    {
+      "id": "live2d_rig",
+      "name": "2.5D 立绘+表情口型绑定（自研龙女风）",
+      "category": "定制服务",
+      "target_price_yuan": 299,
+      "unit_cost_yuan": 30,
+      "hours": 3.0,
+      "deliverable": "1 套立绘分层 + 表情/口型参数 + 使用说明",
+      "buyer": "虚拟主播、企业数字人试点",
+      "risk": "中（须签授权，禁转售）"
+    },
+    {
+      "id": "ai_course_short",
+      "name": "AI 生成教学短视频成片（60 秒/条）",
+      "category": "内容成品",
+      "target_price_yuan": 199,
+      "unit_cost_yuan": 45,
+      "hours": 1.5,
+      "deliverable": "1 条 1080p 成片 + 字幕 + 生成说明",
+      "buyer": "知识付费号、培训机构",
+      "risk": "中（须标注 AI 生成）"
+    },
+    {
+      "id": "deploy_gateway",
+      "name": "私有化 AI 网关部署（内网/本机，接 Ollama·vLLM·OpenAI 兼容）",
+      "category": "技术服务",
+      "type": "service",
+      "target_price_yuan": 1500,
+      "unit_cost_yuan": 20,
+      "hours": 6.0,
+      "prepay_pct": 50,
+      "milestones": "1) 现场/远程环境勘察 2) 网关与模型接入跑通 3) 交付部署文档+一键启动脚本 4) 一周内答疑",
+      "deliverable": "可运行网关 + 部署脚本 + 接入文档 + 一周内答疑",
+      "buyer": "要把 AI 放进内网、不想数据出境的中小企业",
+      "risk": "中（须签服务协议，不承诺模型效果）"
+    },
+    {
+      "id": "digital_human_setup",
+      "name": "数字人落地包（自研立绘 + TTS + 表情口型绑定）",
+      "category": "技术服务",
+      "type": "service",
+      "target_price_yuan": 2600,
+      "unit_cost_yuan": 60,
+      "hours": 12.0,
+      "prepay_pct": 50,
+      "milestones": "1) 需求与形象确认 2) 立绘分层+绑定 3) TTS 音色与口型对齐 4) 交付工程与使用说明",
+      "deliverable": "1 套可用数字人工程 + 立绘源文件 + 使用说明（禁转售）",
+      "buyer": "虚拟主播、企业展厅、课程录播",
+      "risk": "中（形象自研，不用第三方角色/音色）"
+    },
+    {
+      "id": "model_finetune",
+      "name": "小模型微调与评测交付（客户自有语料）",
+      "category": "技术服务",
+      "type": "service",
+      "target_price_yuan": 3000,
+      "unit_cost_yuan": 120,
+      "hours": 14.0,
+      "prepay_pct": 50,
+      "milestones": "1) 语料体检与清洗 2) 训练与断点续训配置 3) 评测报告（loss/ppl/样例对比）4) 交付权重与复现脚本",
+      "deliverable": "可复现训练脚本 + 权重 + 评测报告 + 一次线上调优",
+      "buyer": "有行业语料、想要专属小模型的团队",
+      "risk": "中（客户语料须有权使用，签数据处理约定）"
+    },
+    {
+      "id": "video_ops",
+      "name": "短视频代运营（每月 12 条，含脚本·生成·剪辑）",
+      "category": "技术服务",
+      "type": "service",
+      "target_price_yuan": 1200,
+      "unit_cost_yuan": 260,
+      "hours": 10.0,
+      "prepay_pct": 100,
+      "milestones": "1) 账号定位与选题 2) 每月 12 条成片 3) 数据复盘一份",
+      "deliverable": "12 条成片 + 字幕 + 选题表 + 月度复盘",
+      "buyer": "本地生活门店、知识付费号",
+      "risk": "中（不承诺播放/转化，AI 生成须标注）"
+    }
+  ]
+}
