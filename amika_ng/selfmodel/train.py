@@ -21,6 +21,7 @@ MODEL_FILE = "model.npz"
 TOKENIZER_FILE = "tokenizer.json"
 META_FILE = "meta.json"
 CONVERSATIONS_FILE = "conversations.jsonl"
+OPT_STATE_FILE = "optimizer.npz"
 
 DEFAULT_TRAIN = {
     "steps": 500,
@@ -227,11 +228,53 @@ def collect_train_pairs(paths: dict, *, conversations=None, extra_pairs=None, us
     return pairs, len(conv_pairs), len(paper_pairs), len(fulltext_pairs), len(ext_pairs)
 
 
+def _jsonable(obj):
+    """把 numpy 标量转成 Python 原生类型，保证 random state 能写进 meta.json。"""
+    if isinstance(obj, dict):
+        return {str(k): _jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_jsonable(v) for v in obj]
+    if isinstance(obj, np.integer):
+        return int(obj)
+    if isinstance(obj, np.floating):
+        return float(obj)
+    return obj
+
+
+def _save_opt_state(opt: AdamW, dir_path: Path) -> Path:
+    """把 AdamW 的步数 + 一阶/二阶矩写成 optimizer.npz（与 model.npz 同目录、同寿命）。"""
+    data = {f"m__{k}": v for k, v in opt.m.items()}
+    data.update({f"v__{k}": v for k, v in opt.v.items()})
+    data["step"] = np.asarray(int(opt.t), dtype=np.int64)
+    path = Path(dir_path) / OPT_STATE_FILE
+    np.savez_compressed(path, **data)
+    return path
+
+
+def _restore_opt_state(opt: AdamW, dir_path: Path, prev: dict) -> tuple[int, bool]:
+    """读回 optimizer.npz。成功返回 (已完成步数, True)；文件缺失/形状不符返回 (0, False)。
+
+    只要有一个参数的形状对不上就整份不接（load_state_dict 返回 False），宁可退化成
+    新训也不让半套矩估计混进来——那样会得到"表面续训、实际错位"的假成功。
+    """
+    path = Path(dir_path) / OPT_STATE_FILE
+    if not path.is_file():
+        return 0, False
+    with np.load(path) as z:
+        keys = list(z.keys())
+        m = {k[3:]: z[k] for k in keys if k.startswith("m__")}
+        v = {k[3:]: z[k] for k in keys if k.startswith("v__")}
+        step = int(z["step"]) if "step" in keys else int(prev.get("steps") or 0)
+    if not opt.load_state_dict({"step": step, "m": m, "v": v}):
+        return 0, False
+    return int(opt.t), True
+
+
 def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: Optional[float] = None,
                       batch: Optional[int] = None, conversations: Optional[list] = None,
                       store_dir=None, fresh: bool = False, seed: Optional[int] = None,
                       verbose: bool = True, log_fn: Optional[Callable[[str], None]] = None,
-                      extra_pairs: Optional[list] = None) -> dict:
+                      extra_pairs: Optional[list] = None, resume: bool = False) -> dict:
     sc = dict((cfg or {}).get("selfmodel") or {})
     tr = dict(DEFAULT_TRAIN)
     tr.update({k: v for k, v in (sc.get("train") or {}).items() if v is not None})
@@ -313,6 +356,24 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
     prev = dict(model.meta or {})
     t0 = time.time()
     opt = AdamW(model.params, lr=lr0)
+    # 5) 断点续训：把优化器一阶/二阶矩、更新步数、随机数状态一起接回来。
+    #    只接模型权重不接优化器 = 每轮都要重新暖机，等于半程重启（这是 T150 要修的点）。
+    start_step = 0
+    resumed = False
+    if resume and not fresh:
+        try:
+            start_step, resumed = _restore_opt_state(opt, paths["dir"], prev)
+        except Exception as exc:  # noqa: BLE001
+            log(f"[selfmodel] 续训状态读取失败，按新训继续：{exc}")
+            start_step, resumed = 0, False
+        if resumed:
+            rng_state = prev.get("rng_state")
+            if isinstance(rng_state, dict):
+                try:
+                    rng.bit_generator.state = rng_state
+                except Exception:  # noqa: BLE001
+                    pass
+            log(f"[selfmodel] 续训：接回优化器状态，已完成 {start_step} 步，本轮到 {start_step + total_steps} 步")
     log(f"[selfmodel] 开始训练: 参数={model.n_params} 词表={tok.vocab_size} 对话={len(pairs)}（扩展语料 {len(ext_pairs)}，真实收集 {n_conv}，论文问答 {n_paper}，正文级 {n_fulltext}） "
         f"训练样本={len(train_pairs)} 验证样本={len(val_pairs)} steps={total_steps} batch={B} lr={lr0} 多模态={use_extended}")
     if base_val is not None:
@@ -325,15 +386,17 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
     best_val = base_val if base_val is not None else float("inf")
     best_params = {k: v.copy() for k, v in model.params.items()} if base_val is not None else None
     best_steps = int(prev.get("steps") or 0)
+    sched_total = start_step + total_steps  # 续训时学习率按"全程步数"退火，不从头再来一遍
     for step in range(1, total_steps + 1):
-        # 学习率：线性预热 + 余弦退火
-        if step <= warmup:
-            lr = lr0 * step / warmup
+        gstep = start_step + step
+        # 学习率：线性预热 + 余弦退火（按全局步数算，续训能无缝接上）
+        if gstep <= warmup:
+            lr = lr0 * gstep / warmup
         else:
-            frac = (step - warmup) / max(1, total_steps - warmup)
+            frac = (gstep - warmup) / max(1, sched_total - warmup)
             lr = lr0 * (float(tr["min_lr_ratio"]) + (1.0 - float(tr["min_lr_ratio"])) * 0.5 * (1.0 + math.cos(math.pi * frac)))
         if stages > 1:
-            s = min(stages - 1, (step - 1) * stages // max(1, total_steps))
+            s = min(stages - 1, (gstep - 1) * stages // max(1, sched_total))
             pool = order[:max(B, int(math.ceil((s + 1) / stages * len(order))))]
             if s != last_stage:
                 if s > 0:
@@ -403,9 +466,18 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
         "arch": "amika-latent-moe-v1" if lm_arch else "amika-self-transformer-v1",
         "origin": "original numpy implementation",
         "history": (history + [{"ts": time.time(), "steps": total_steps, "train_loss": train_loss, "val_loss": val_loss, "pairs": len(pairs)}])[-20:],
+        # 续训所需的三样东西：优化器状态文件、随机数状态、本轮配置摘要（按这些字段能复原同一训练）
+        "optimizer": {"file": OPT_STATE_FILE, "step": int(opt.t),
+                      "betas": [opt.b1, opt.b2], "weight_decay": opt.wd, "lr0": lr0},
+        "rng_state": _jsonable(rng.bit_generator.state),
+        "resumed_from": start_step if resumed else 0,
+        "train_config": {"steps": total_steps, "batch": B, "lr0": lr0, "warmup": warmup,
+                         "grad_clip": float(tr["grad_clip"]), "arch": arch,
+                         "seed": int(tr["seed"])},
     }
     model.save(paths["model"])
     tok.save(paths["tokenizer"])
+    _save_opt_state(opt, paths["dir"])
     summary = {
         "model_path": str(paths["model"]), "tokenizer_path": str(paths["tokenizer"]),
         "params": model.n_params, "vocab_size": tok.vocab_size, "steps": total_steps,
@@ -421,6 +493,14 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
         "curriculum": {"stages": stages, "replay_ratio": replay_ratio,
                        "replay_batches": replay_used},
         "snapshots": snapshots, "retention_pairs": len(retention_pairs),
+        # 续训可复原信息（与 model.meta 同步，读 meta.json 就能判断能不能接着练）
+        "optimizer": {"file": OPT_STATE_FILE, "step": int(opt.t),
+                      "betas": [opt.b1, opt.b2], "weight_decay": opt.wd, "lr0": lr0},
+        "rng_state": _jsonable(rng.bit_generator.state),
+        "resumed_from": start_step if resumed else 0,
+        "train_config": {"steps": total_steps, "batch": B, "lr0": lr0, "warmup": warmup,
+                         "grad_clip": float(tr["grad_clip"]), "arch": arch,
+                         "seed": int(tr["seed"])},
     }
     paths["meta"].write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     log(f"[selfmodel] 完成: 验证损失={val_loss:.4f} 用时={summary['elapsed_s']}s 权重={paths['model']}")

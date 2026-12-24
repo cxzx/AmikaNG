@@ -449,3 +449,22 @@ class AdamW:
             if self.wd and p.ndim >= 2:
                 upd = upd + self.wd * p
             p -= (lr * upd).astype(p.dtype)
+
+    # ---- 断点续训：把优化器内部状态（步数 + 一阶/二阶矩）存下来、再装回去 ----
+    # 只按参数名和形状对齐；对不上就整体放弃（返回 False），让调用方退回"新训"，
+    # 绝不半套状态混进训练，避免出现"看起来续训成功、其实矩估计错位"的假成功。
+    def state_dict(self) -> dict:
+        return {"step": int(self.t), "m": dict(self.m), "v": dict(self.v)}
+
+    def load_state_dict(self, state: dict) -> bool:
+        m = state.get("m") or {}
+        v = state.get("v") or {}
+        if set(m) != set(self.m) or set(v) != set(self.v):
+            return False
+        for k in self.m:
+            if np.shape(m[k]) != self.m[k].shape or np.shape(v[k]) != self.v[k].shape:
+                return False
+        self.m = {k: np.array(m[k], dtype=self.m[k].dtype) for k in self.m}
+        self.v = {k: np.array(v[k], dtype=self.v[k].dtype) for k in self.v}
+        self.t = int(state.get("step") or 0)
+        return True
