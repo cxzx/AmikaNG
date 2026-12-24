@@ -164,7 +164,7 @@ def main() -> None:
         encoding="utf-8")
 
     meta = {
-        "title": "China Medical Research Abstracts (ZH/EN) — AmikaNG corpus",
+        "title": "China Medical Research Abstracts ZH-EN (AmikaNG)",
         "id": f"terryzhangku/{args.slug}",
         "licenses": [{"name": "other"}],
         "subtitle": f"{st['records']} China-affiliated & Chinese-language medical abstracts with MeSH",
