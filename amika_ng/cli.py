@@ -4696,6 +4696,14 @@ def main(argv=None) -> int:
             argv = ["run"]  # 无参数 = 一体化启动（自举环境 + 网关 + 托盘 + 同传）
     parser = build_parser()
     args = parser.parse_args(argv)
+    # 全进程出站加固：网页通道按 IP 判会话，直连一次真实 IP 就会被踢下线，
+    # 所以进任何命令前先把代理环境钉好（代理不可达时严格模式会拒绝出站）。
+    try:
+        from . import netguard as _netguard
+
+        _netguard.install()
+    except Exception as exc:  # noqa: BLE001
+        print(f"警告: 出站代理加固未生效（{type(exc).__name__}: {exc}）", file=sys.stderr)
     try:
         return int(args.func(args) or 0)
     except FileNotFoundError as exc:

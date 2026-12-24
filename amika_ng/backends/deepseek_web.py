@@ -426,6 +426,13 @@ class DeepSeekWebBackend:
 
     def _open(self, method: str, path: str, *, body: Optional[dict] = None,
               headers: Optional[dict] = None, timeout: Optional[float] = None):
+        # 出站前过一遍 netguard：代理不可达就拒绝发出，避免从真实 IP 直连把网页通道踢下线
+        try:
+            from ..netguard import guard as _netguard
+
+            _netguard()
+        except RuntimeError as exc:
+            raise BackendUnavailable(f"出站网络加固拦截：{exc}") from exc
         url = path if path.startswith("http") else self.base_url + path
         data = json.dumps(body or {}, ensure_ascii=False).encode("utf-8") if body is not None else None
         req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)

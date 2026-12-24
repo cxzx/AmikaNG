@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Iterator, Optional
 
 from .base import BackendError, BackendUnavailable, ChatResult, StreamChunk
+from .. import netguard
 
 log = logging.getLogger("amika_ng.copilot")
 
@@ -1004,7 +1005,7 @@ class DirectWebSocket:
         path = parts.path or "/"
         if parts.query:
             path += "?" + parts.query
-        raw = socket.create_connection((host, port), timeout=timeout)
+        raw = netguard.tcp_connect(host, port, timeout=timeout)  # 走 CONNECT 隧道，不直连
         if parts.scheme == "wss":
             raw = _ssl_context().wrap_socket(raw, server_hostname=host)
         raw.settimeout(timeout)

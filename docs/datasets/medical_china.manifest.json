@@ -1,0 +1,119 @@
+{
+  "generated": "2026-12-24 04:37 +0300",
+  "source": "PubMed (NCBI E-utilities), axes: china[ad] OR chinese[la]",
+  "files": [
+    {
+      "name": "china_cardiology.jsonl",
+      "bytes": 206772,
+      "sha256": "e3ed6f3e438931f3"
+    },
+    {
+      "name": "china_endocrine.jsonl",
+      "bytes": 255615,
+      "sha256": "4c26c6ab3f63cb0e"
+    },
+    {
+      "name": "china_imaging.jsonl",
+      "bytes": 207983,
+      "sha256": "8997c01ca0f4a485"
+    },
+    {
+      "name": "china_infectious.jsonl",
+      "bytes": 242996,
+      "sha256": "1e383242b9945c5a"
+    },
+    {
+      "name": "china_neurology.jsonl",
+      "bytes": 155970,
+      "sha256": "0340fca001c7300d"
+    },
+    {
+      "name": "china_nursing.jsonl",
+      "bytes": 272063,
+      "sha256": "1afaa15f13cf157d"
+    },
+    {
+      "name": "china_oncology.jsonl",
+      "bytes": 172892,
+      "sha256": "cca378002db480d4"
+    },
+    {
+      "name": "china_pediatrics.jsonl",
+      "bytes": 290465,
+      "sha256": "7cb33f20d5fef684"
+    },
+    {
+      "name": "china_pharmacy.jsonl",
+      "bytes": 207104,
+      "sha256": "6d98a290417dce61"
+    },
+    {
+      "name": "china_psychiatry.jsonl",
+      "bytes": 212551,
+      "sha256": "cf325e484cce3c3f"
+    },
+    {
+      "name": "china_public_health.jsonl",
+      "bytes": 148940,
+      "sha256": "26616aa96b0e8973"
+    },
+    {
+      "name": "china_respiratory.jsonl",
+      "bytes": 141388,
+      "sha256": "53da1c92448fde28"
+    },
+    {
+      "name": "china_surgery.jsonl",
+      "bytes": 133991,
+      "sha256": "9f178943433ee755"
+    },
+    {
+      "name": "china_tcm.jsonl",
+      "bytes": 226364,
+      "sha256": "a3ef696aae5637bb"
+    }
+  ],
+  "stats": {
+    "records": 1508,
+    "unique_pmids": 1508,
+    "lang_counts": {
+      "zh": 1088,
+      "en": 420
+    },
+    "lang_share_pct": {
+      "zh": 72.1,
+      "en": 27.9
+    },
+    "topic_counts": {
+      "china_cardiology": 120,
+      "china_endocrine": 113,
+      "china_imaging": 113,
+      "china_infectious": 120,
+      "china_neurology": 97,
+      "china_nursing": 120,
+      "china_oncology": 108,
+      "china_pediatrics": 120,
+      "china_pharmacy": 119,
+      "china_psychiatry": 108,
+      "china_public_health": 95,
+      "china_respiratory": 80,
+      "china_surgery": 80,
+      "china_tcm": 115
+    },
+    "journals": 295,
+    "mesh_coverage_pct": 100.0,
+    "vernacular_title_pct": 3.1,
+    "affiliation_pct": 98.3,
+    "abstract_char_p50": 956,
+    "abstract_char_p90": 1687,
+    "year_min": 2013,
+    "year_max": 2026,
+    "total_abstract_chars": 1605152,
+    "licenses": {
+      "NCBI-public-abstract": 1508
+    }
+  },
+  "invalid_lines": 0,
+  "kaggle_dataset": "terryzhangku/amika-ng-china-medical-research-abstracts",
+  "build_script": "scripts/build_china_dataset.py"
+}

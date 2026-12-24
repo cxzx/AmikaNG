@@ -25,6 +25,18 @@ import urllib.request
 from pathlib import Path
 from typing import Iterable, Optional
 
+from .. import netguard
+
+
+def _browser_args(extra: Optional[list[str]] = None) -> list[str]:
+    """浏览器必须自带代理参数：Playwright 起的 Edge/Chrome 默认是直连，
+    不显式传 --proxy-server 就会用真实 IP 登录，网页通道立刻被判异地。"""
+    args = ["--no-first-run", "--no-default-browser-check"]
+    args.extend(netguard.browser_args())
+    if extra:
+        args.extend(extra)
+    return args
+
 DEFAULT_PROFILE_NAME = "deepseek-profile"
 DEFAULT_URL = "https://chat.deepseek.com/"
 _VALIDATE_PATH = "/api/v0/users/current"
@@ -377,11 +389,12 @@ def fetch_token(
             return tok
 
     with _ProfileLock(profile), sync_playwright() as p:
+        netguard.install()  # 先把进程级代理设好，后面的令牌校验也走代理
         ctx = p.chromium.launch_persistent_context(
             user_data_dir=str(profile),
             channel=channel,
             headless=headless,
-            args=["--no-first-run", "--no-default-browser-check", "--disable-blink-features=AutomationControlled"],
+            args=_browser_args(["--disable-blink-features=AutomationControlled"]),
         )
         try:
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
@@ -444,9 +457,10 @@ def login_interactive(cfg: dict, *, base_dir: Optional[Path] = None, timeout_s: 
     url = str(cfg.get("login_url") or DEFAULT_URL)
 
     with _ProfileLock(profile, wait_s=0.0), sync_playwright() as p:
+        netguard.install()  # 人工登录同样必须走代理，否则这次登录就把真实 IP 交给对方了
         ctx = p.chromium.launch_persistent_context(
             user_data_dir=str(profile), channel=channel, headless=False,
-            args=["--no-first-run", "--no-default-browser-check"],
+            args=_browser_args(),
         )
         try:
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
