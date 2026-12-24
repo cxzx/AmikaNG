@@ -35,11 +35,29 @@ from pathlib import Path
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/120.0 Safari/537.36")
-BASE_CANDIDATES = (
+_DEFAULT_BASES = (
     "http://175.27.157.42",          # 线路二：直连 IP（系统代理异常时仍可用）
-    "https://www.xueshu789.cc",      # 线路一：域名
-    "https://www.xueshu789.com",     # 备用域名
+    "http://www.xueshu789.cc",       # 线路一：域名（站点只有 80 端口，无 HTTPS）
+    "http://www.xueshu789.com",      # 备用域名
 )
+
+
+def _bases() -> tuple[str, ...]:
+    """门户线路不写死：AMIKA_PORTAL_HOSTS(逗号分隔) > AMIKA_PORTAL_BASE > 默认线路。
+
+    站点会换域名/关停/换 IP，写死三条线路迟早全废，所以把线路交给配置，
+    并保留「检索结果落盘 + OpenAlex 公共源兜底」，站点挂了仍能出数据。
+    """
+    env_hosts = os.environ.get("AMIKA_PORTAL_HOSTS", "").strip()
+    if env_hosts:
+        return tuple(h.strip().rstrip("/") for h in env_hosts.split(",") if h.strip())
+    single = os.environ.get("AMIKA_PORTAL_BASE", "").strip()
+    if single:
+        return (single.rstrip("/"),)
+    return _DEFAULT_BASES
+
+
+BASE_CANDIDATES = _bases()
 SETDOMAIN_HOSTS = ("http://82.157.23.222:5888", "http://120.53.241.46:5888")
 ENTRY_ITEM = "1"                     # /dbItem/1：知网 PDF（最好用）
 OPENALEX_API = "https://api.openalex.org/works"

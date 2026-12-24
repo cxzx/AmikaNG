@@ -1,0 +1,76 @@
+{
+  "generated": "2026-12-24 04:09 +0300",
+  "source": "PubMed (NCBI E-utilities)",
+  "files": [
+    {
+      "name": "pubmed_clinical_guideline.jsonl",
+      "bytes": 374749,
+      "sha256": "e110cd3f15fc3e9b"
+    },
+    {
+      "name": "pubmed_emergency_medicine.jsonl",
+      "bytes": 396943,
+      "sha256": "df97b47467ba0b28"
+    },
+    {
+      "name": "pubmed_internal_medicine.jsonl",
+      "bytes": 366932,
+      "sha256": "d969713cdd72c3c3"
+    },
+    {
+      "name": "pubmed_nursing_care.jsonl",
+      "bytes": 347772,
+      "sha256": "59b29289261e24c6"
+    },
+    {
+      "name": "pubmed_oncology.jsonl",
+      "bytes": 352406,
+      "sha256": "9d4f02e137629d01"
+    },
+    {
+      "name": "pubmed_pharmacology.jsonl",
+      "bytes": 358690,
+      "sha256": "bc6d89120bb4198a"
+    },
+    {
+      "name": "pubmed_radiology.jsonl",
+      "bytes": 355164,
+      "sha256": "f6fa7ddca85582d0"
+    },
+    {
+      "name": "pubmed_surgery.jsonl",
+      "bytes": 343891,
+      "sha256": "bd026f6cc620cb67"
+    }
+  ],
+  "stats": {
+    "records": 1207,
+    "unique_pmids": 1112,
+    "duplicate_pmids": 95,
+    "topic_counts": {
+      "clinical_guideline": 157,
+      "emergency_medicine": 150,
+      "internal_medicine": 150,
+      "nursing_care": 150,
+      "oncology": 150,
+      "pharmacology": 150,
+      "radiology": 150,
+      "surgery": 150
+    },
+    "journals": 460,
+    "mesh_coverage_pct": 96.9,
+    "empty_abstract": 0,
+    "abstract_char_p50": 1801,
+    "abstract_char_p90": 2702,
+    "abstract_char_max": 8148,
+    "year_min": "2026",
+    "year_max": "2026",
+    "total_abstract_chars": 2231638,
+    "licenses": {
+      "NCBI-public-abstract": 1207
+    }
+  },
+  "invalid_lines": 0,
+  "kaggle_dataset": "terryzhangku/amika-ng-pubmed-medical-abstracts",
+  "build_script": "scripts/build_medical_dataset.py"
+}
