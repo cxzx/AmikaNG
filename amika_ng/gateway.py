@@ -673,6 +673,22 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 })
             elif path == "/health":
                 self._send_json(200, {"ok": True, "version": __version__})
+            elif path in ("/team", "/team/data"):
+                # 青龙研发组只读看板：直接读 AmikaTest/team 下的 roster/board/journal，
+                # 团队本身是 files-first 的，之前没有任何服务化出口，所以 DSH 里看不到。
+                try:
+                    from . import teamview
+                    if path == "/team/data":
+                        self._send_json(200, teamview.summary())
+                    else:
+                        body = teamview.html().encode("utf-8")
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/html; charset=utf-8")
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        self.wfile.write(body)
+                except Exception as exc:  # noqa: BLE001
+                    self._send_json(500, {"error": f"团队看板读取失败: {exc}"})
             elif path == "/v1/models":
                 self._handle_v1_models()
             elif path == "/v1/status":
