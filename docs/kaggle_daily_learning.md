@@ -75,3 +75,30 @@
   - **多模态联合训练扩容**：新增 `experiments/train_multimodal_joint.py`（smoke/scale_small/scale_medium），支持可复现合成多模态数据、训练/评测/检查点保存加载；`scale_medium` 实跑 467,328 参数、120 步、loss 4.9032→0.0331、token accuracy 1.0（仍为合成数据，不冒充真实大规模预训练）。
 - 验证：相关 8 个测试文件 **50 passed**；`scripts/audit_architecture.py` OK（221 模块 = 74 主核 + 147 工具箱，覆盖率 100%，外部 ML 违规 0、跨层违规 0）。
 - 仍待执行（诚实边界）：真实云 GPU 上的 P1 长程 curriculum/replay 续训、真实多模态语料的大规模端到端预训练；SSD 只有在独立遗忘集/保留集评测通过后才考虑接入。
+
+### 2026-12-24（Kaggle 公开内容学习：Agent 记忆 / 持续学习基线 / 裁判聚合）
+
+- 状态：完成本轮 Kaggle 公开内容浏览（Datasets / Notebooks / Models 检索 + 3 份公开 notebook 的说明与思路阅读），落地一个纯标准库评测工具；未复制任何第三方源码，未使用任何第三方数据/权重，来源只登记思想与链接。
+- 学习主题与来源：
+  1. **Agent 记忆：Session 与 Memory 分离**（Kaggle 5 Days of AI · Day 3b Agent Memory）
+     来源：https://www.kaggle.com/code/kaggle5daysofai/day-3b-agent-memory
+     核心：Session 是单轮对话的短期状态，Memory 是跨会话的长期知识库；两者必须显式分层，Memory 不会自动生效——要先 ingest（把 session 交给记忆服务），再给 agent 检索工具；生产型记忆服务在 ingest 时做 consolidation，提炼事实而不是把 50 条原始消息全存进去；检索有两种模式：reactive（agent 自己判断何时查，省 token 但可能忘查）与 proactive（每轮预载，召回有保证但更贵）；LLM 调用要配指数退避重试。
+  2. **持续学习的最小可信基线**（Causal Learning and Continual Learning: A Tutorial）
+     来源：https://www.kaggle.com/code/tahmidmir/casual-learning-continual-learning-a-tutorial
+     核心：顺序训练 Task A → Task B 后必须回到 A 上重测（灾难性遗忘基线）；只报新任务分数等于自欺；教程还特意注入合成混淆特征做因果/不变性检查，用来判断提升来自真实信号还是捷径。
+  3. **LLM-as-Judge 的工程约束**（AIMO 3: LLM as Judge）
+     来源：https://www.kaggle.com/code/nahidhossainredom/aimo-3-llm-as-judge
+     核心：开放式推理用 rubric 三维打分（相关性 / 逻辑严谨 / 连贯推进），不是只比最终答案；**代码明确不交给 LLM 打分**，改用确定性错误惩罚（语法/导入轻罚、运行时逻辑错误重罚）；先按阈值过滤低分链（整组都不达标时保留最好一条），再按票数做加权；多次尝试快速得到同一答案时直接跳过裁判，省一次昂贵评分。
+- 对 AmikaNG 的启发：
+  - 评测侧最该补的不是「再写一个打分 prompt」，而是裁判结果的**校验与聚合**：分数缺失/越界/NaN 必须拒绝，不能拿默认分掩盖裁判失败；票数只能小幅加成，不能让数量压过质量；代码能力继续走 `coding_eval` 的沙箱单测，绝不让模型给自己或别人的代码打主观分。
+  - 成长账本已有 `bwt/forgetting` 与阶段×任务矩阵，方向与教程的「回测旧任务」一致；但还缺「混淆特征翻转」这类捷径探针，属于后续项（需要真实数据构造，暂不伪造）。
+  - 记忆侧现有 `ChatMemory` 的 `recall_block` 是固定预算的 proactive 注入，缺 reactive 开关；这是成本与召回的取舍，登记为路线项，不在本轮改动线上行为。
+- 落地项：
+  - 新增 `amika_ng/selfmodel/judge_eval.py`（纯标准库、无第三方 ML 依赖）：`parse_judge_scores()` 严格校验三维 rubric（缺维度/非数值/NaN 拒绝，越界夹到 1–10）、`code_penalty()` 按错误类型做确定性扣分（runtime 3.0 / syntax·import 0.5，上限 10）、`score_trace()` 加权求最终分、`should_skip_judge()` 在「有效票数达标且答案完全一致」时跳过裁判、`aggregate_traces()` 按规范化答案分组 → 过滤低分链（整组不达标保留最好一条）→ 组均分 × (1 + 0.05·log2(票数+1)) 排名，未评分 trace 只计数不计分。
+  - 新增 `tests/test_selfmodel_judge_eval.py`（9 项）：JSON/dict 解析与夹值、缺维度/NaN/空输入拒绝、代码扣分权重与上限、一致答案跳过裁判、分组去重、低分过滤、整组低分保底、未评分不猜分。
+- 验证：`tests/test_selfmodel_judge_eval.py` + `tests/test_selfmodel_knowledge_unlearning.py` + `tests/test_selfmodel_growth.py` + `tests/test_architecture_qinglong.py` 共 **31 passed**；`scripts/audit_architecture.py` OK（231 模块 = 80 主核 + 151 工具箱，覆盖率 100%，外部 ML 违规 0、跨层违规 0）。
+- 待办（未执行，诚实边界）：
+  - 把 `judge_eval` 接到 `experiments/eval_harness.py` 作为**可选**判定器（需要真实多尝试输出，当前没有真实裁判跑分，不能宣称质量提升）。
+  - 用只读文件访问能力做「纸面 done 抽检」，把 `coding_eval` 的 pass@1 与真实沙箱结果对齐。
+  - 记忆侧增加 `recall_mode: proactive|reactive` 开关，并用评测对比 token 成本与召回；改前先补基线数据。
+  - 捷径探针（混淆特征翻转）需要先有可控合成任务集，再谈「提升来自真实能力」。
