@@ -56,3 +56,20 @@ T41 当时停在 `HTTP 407`（代理要认证），推断是镜像站 `opentoolt
 - Kaggle / Colab 那条线是**训练**通道（P1 千万参数自查模型），不解决 13.6B 视频推理；两者不要混。
 - 云主机 `vm` 环境是 Linux 计算节点，但**没有 GPU**（本机与 vm 都不带卡），视频推理必须在租的 GPU 机上做。
 
+
+---
+
+## 实测修订（2026-12-24 15:0x，Colab Pro 实机）
+
+在 Pro 账号 amika.ng.cxzx@gmail.com 的真机会话里逐条验过，前面 S0/S2 的几处纸面假设要改：
+
+| 纸面写法 | 实测事实 |
+|---|---|
+| 运行时给 A100 40G | 选 A100 后 Colab 弹「所选的 GPU 类型不可用。您现在已连接到 L4。」→ 实拿 **NVIDIA L4，23034 MiB（22.5G 可用），驱动 580.82.07**；RAM 52.96G、磁盘 235.68G |
+| `--resolution 480P` 可切 | `run_demo_text_to_video.py` 的 argparse **只有三个参数**：`--context_parallel_size`、`--checkpoint_dir`、`--enable_compile`。480p/720p 是脚本里写死的三段：480p 50 步 → distill 16 步 → 720p refine |
+| `--use_fp8` / `--use_int8` 在 t2v demo | t2v demo 里没有这两个开关（它们属于别的入口）。要用只能自己在 pipe/dit 上做 dtype 处理 |
+| 直接 python 跑 | 脚本第 40 行 `int(os.environ['RANK'])` 且 `dist.init_process_group` → 必须 `torchrun --nproc_per_node=1` 启动，裸 python 必 KeyError |
+| prompt 可传 | 同样写死在脚本里（一个白人小孩喂狗的示例），要换青龙提示词得改代码或自己写 runner |
+| `pip install -r requirements.txt` | Colab 现镜像 Python **3.13**：`av==12.0.0` 无轮子、源码构建失败（先挂 `av`）；且镜像自带 torchvision **缺 `write_video`**（`ImportError: cannot import name 'write_video'`）。可行装法见 `scripts/colab/longcat_480p_colab.ipynb`：钉 `torch==2.6.0 + torchvision==0.21.0 (cu124)`，跳过 av / flash-attn |
+
+**结论（未跑通，不算完成）**：S2 目前只拿到「卡型/内存/磁盘 + 依赖坑 + 脚本真实接口」四项实测，**480p 一张片子都还没出**。bf16 的 13.6B DiT 光权重就约 27G，L4 22.5G 装不下，必须先解决 int8/fp8 或分块加载，否则 480p 在 L4 上必然 OOM。下一条要跑的就是这件事，不要再用 `--resolution`/`--use_fp8` 这种不存在的参数。
