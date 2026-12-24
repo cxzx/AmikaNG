@@ -31,6 +31,15 @@ class OpenAICompatBackend:
         self.base_url = base
         self.model = str(self.cfg.get("model") or "default")
         self.model_id = str(self.cfg.get("model_id") or self.model)
+        # 一个中转账号常能出多个模型（如沐晨云栈同时提供 flash / pro）：把 cfg.models
+        # 全部登记成独立模型 id，请求哪个就透传哪个给上游，避免"只认第一个"。
+        raw_models = self.cfg.get("models")
+        models: list[str] = []
+        if isinstance(raw_models, list):
+            models = [str(m).strip() for m in raw_models if str(m).strip()]
+        if self.model not in models:
+            models.insert(0, self.model)
+        self.models = models
         self.timeout = float(self.cfg.get("timeout_s") or 120)
         self._api_key = self._resolve_api_key()
         self._opener = opener or urllib.request.urlopen
@@ -68,9 +77,29 @@ class OpenAICompatBackend:
             headers["Authorization"] = f"Bearer {self._api_key}"
         return headers
 
-    def _payload(self, messages, max_tokens, temperature, tools, stream: bool) -> dict:
+    def owns_model(self, model: object) -> bool:
+        raw = str(model or "").strip()
+        if not raw:
+            return False
+        return raw in self.models or raw in (self.model_id, self.name)
+
+    def list_models(self) -> list[dict]:
+        return [{
+            "id": m,
+            "provider": self.name,
+            "type": self.provider_type,
+            "active": m == self.model_id,
+            "loaded": bool(self._api_key),
+        } for m in self.models]
+
+    def _eff_model(self, model: Optional[str]) -> str:
+        raw = str(model or "").strip()
+        return raw if raw in self.models else self.model
+
+    def _payload(self, messages, max_tokens, temperature, tools, stream: bool,
+                 model: Optional[str] = None) -> dict:
         payload = {
-            "model": self.model,
+            "model": self._eff_model(model),
             "messages": messages,
             "stream": stream,
         }
@@ -109,12 +138,13 @@ class OpenAICompatBackend:
         self,
         messages,
         *,
+        model: Optional[str] = None,
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         tools: Optional[list] = None,
         **_: object,
     ) -> ChatResult:
-        payload = self._payload(messages, max_tokens, temperature, tools, stream=False)
+        payload = self._payload(messages, max_tokens, temperature, tools, stream=False, model=model)
         resp = self._request(payload)
         try:
             with resp:
@@ -148,16 +178,17 @@ class OpenAICompatBackend:
         self,
         messages,
         *,
+        model: Optional[str] = None,
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         tools: Optional[list] = None,
         **_: object,
     ) -> Iterator[StreamChunk]:
-        payload = self._payload(messages, max_tokens, temperature, tools, stream=True)
+        payload = self._payload(messages, max_tokens, temperature, tools, stream=True, model=model)
         resp = self._request(payload)
         finish_reason = None
         usage = None
-        model_name = self.model
+        model_name = self._eff_model(model)
         with resp:
             for raw_line in resp:
                 line = raw_line.decode("utf-8", errors="replace").strip() if isinstance(raw_line, bytes) else str(raw_line).strip()
