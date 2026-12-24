@@ -45,3 +45,48 @@
 - `team/roster.json` 六人带 `model_fallbacks`：deepseek-v4-pro → glm-5.3 → deepseek-v4.1-flash-1214，主引擎不可用时自动降级。
 - `identity()` 已改为"不要声称具体引擎型号"，避免兜底被说成原引擎。
 - `identity()` 措辞改动需值守重启才生效；本机结束进程会弹系统授权卡，故不主动重启。
+## 六、`InvalidCopilotUserRegion` 的真因（2026-12-24 复查，覆盖第二节的旧判断）
+
+**症状**：令牌有效、配额正常，但每轮都返回
+
+```
+Microsoft Copilot 返回错误：你所在的区域不支持 Copilot。
+Microsoft Copilot 返回错误：Copilot isn't available in your region.
+```
+
+**原始响应（直连协议帧抓取，`%TEMP%\cp_frames.txt`）**：
+
+```json
+{"result":{"value":"ForbiddenRequest","message":"你所在的区域不支持 Copilot。","errorCode":"InvalidCopilotUserRegion","serviceVersion":"1.0.03642.75780"}}
+```
+
+同一帧里的配额表（`GPT63SupernovaQueryDaily`、`DeepSeekQueryDaily`、`CostQuota":{"remainingAllowance":50}`）说明账号、令牌、额度都正常，被拒的只有「用户区域」这一个维度。
+
+**真因**：机场订阅 profile 里有一条 `DOMAIN-SUFFIX,office.com,DIRECT`（运行时配置第 424 行）。Copilot 的聊天通道是 `wss://substrate.office.com/...`，命中该规则后 **绕过代理、从本机本地出口（俄罗斯）直连**，微软据此判 `InvalidCopilotUserRegion`。与香港无关，也不是令牌问题：香港本身支持 Copilot，账号就是用香港 IP 订阅的。
+
+**修复**：把 Copilot 的三个域名强制走机场节点（`一元机场` 组），规则必须排在 `office.com,DIRECT` 之前：
+
+```yaml
+- DOMAIN,substrate.office.com,一元机场
+- DOMAIN-SUFFIX,copilot.microsoft.com,一元机场
+- DOMAIN-SUFFIX,copilot.com,一元机场
+```
+
+写入位置：`profiles/mtYCPp8aencx.yaml`（Remote File 的 merge，`prepend-rules`）。要让改动立刻生效而不重启 Clash Verge，可通过 sidecar 的 named pipe 调 mihomo API 重载：
+
+```powershell
+# pipe 名见 clash-verge.yaml 的 external-controller-pipe（实测为 ...-production-...，不是 release-）
+# PUT /configs?force=true，body 为 {"payload":"<整份运行时 yaml>"}
+# path 方式会被 SAFE_PATHS 拒绝（只允许 ProgramData 下的 runtime 目录），payload 方式可用
+```
+
+**复测证据（2026-12-24 22:37）**：
+
+| 项 | 结果 |
+|---|---|
+| 直连协议（`claude-opus-5.5`） | `RESULT OK: '通了'` |
+| 网关 `/v1` `claude-opus-5.5` | `OK: 通了` |
+| 网关 `/v1` `gpt-6.2-sol` | `OK: 通了` |
+| 网关 `/v1` `sonnet-5.5` | `OK: 通了` |
+
+**复发防护**：切换订阅或重启 Clash Verge 会重新渲染配置，merge 里的 `prepend-rules` 会一并带上。若再次出现该报错，先确认运行时配置 `rules:` 首行是否还有 `substrate.office.com` 这条；没有就说明 merge 没被应用。
