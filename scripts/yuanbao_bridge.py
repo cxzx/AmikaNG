@@ -91,14 +91,43 @@ class Worker(threading.Thread):
             raise RuntimeError("元宝档案未登录：先跑 scripts/yuanbao_login.py 或 yuanbao_qr.py 登录一次")
         log("浏览器就绪（元宝已登录）")
 
-    def _new_chat(self) -> None:
+    def _ai_bubble_count(self) -> int:
+        try:
+            return int(self.page.evaluate(
+                "document.querySelectorAll('.agent-chat__bubble--ai').length") or 0)
+        except Exception:
+            return -1
+
+    def _new_chat(self) -> int:
+        """新建会话，返回当前已有的 AI 气泡数（作为基线）。
+
+        以前只点「新建对话」就算完事，点失败时页面还停在上一轮的对话上，
+        于是 ask() 立刻把上一轮的气泡当成回答返回（串味事故的根因）。
+        现在返回基线，ask() 只接受 index >= 基线的新气泡。
+        """
+        page = self.page
+        before = self._ai_bubble_count()
+        clicked = False
         for sel in ["text=新建对话", "text=新对话"]:
             try:
-                self.page.locator(sel).first.click(timeout=3000)
-                self.page.wait_for_timeout(1500)
-                return
+                loc = page.locator(sel).first
+                if loc.count() and loc.is_visible():
+                    loc.click(timeout=3000)
+                    page.wait_for_timeout(1200)
+                    clicked = True
+                    break
             except Exception:
                 continue
+        after = self._ai_bubble_count()
+        # 有历史气泡且没被清掉 → 重新打开首页拿一个干净会话
+        if before > 0 and after > 0:
+            log(f"新建对话未生效（气泡 {before} -> {after}），改为重载首页")
+            page.goto(HOME, wait_until="domcontentloaded", timeout=90000)
+            page.wait_for_timeout(4000)
+            after = self._ai_bubble_count()
+        elif before > 0 and after == 0 and clicked:
+            log(f"新建对话成功（清掉 {before} 个气泡）")
+        return max(after, 0)
 
     def _focus_input(self) -> None:
         page = self.page
@@ -124,30 +153,39 @@ class Worker(threading.Thread):
 
     def ask(self, prompt: str, timeout_s: float = 180.0) -> str:
         page = self.page
-        self._new_chat()
+        base = self._new_chat()
         self._focus_input()
         page.keyboard.type(prompt, delay=8)
         page.wait_for_timeout(400)
         page.keyboard.press("Enter")
+        log(f"已发送（基线气泡 {base}），等待回答")
 
         deadline = time.time() + timeout_s
-        last, stable = "", 0
+        last, stable, seen_new = "", 0, False
         while time.time() < deadline:
             page.wait_for_timeout(1500)
             try:
                 got = page.evaluate(
-                    """() => {
+                    """(base) => {
                     const bubbles = document.querySelectorAll('.agent-chat__bubble--ai');
-                    if (!bubbles.length) return {t: '', done: false};
-                    const b = bubbles[bubbles.length - 1];
+                    const n = bubbles.length;
+                    if (n <= base) return {t: '', done: false, n: n};
+                    const b = bubbles[n - 1];
                     const md = b.querySelector('.hyc-content-md') || b;
                     const cls = String(md.className || '');
-                    return {t: (md.innerText || '').trim(), done: cls.includes('done')};
-                }"""
+                    return {t: (md.innerText || '').trim(), done: cls.includes('done'), n: n};
+                }""",
+                    base,
                 )
             except Exception:
                 continue
             text = (got or {}).get("t") or ""
+            n = (got or {}).get("n")
+            if n is not None and n > base:
+                seen_new = True
+            if not seen_new:
+                # 还没出现本轮新气泡，绝不回退到旧气泡
+                continue
             if text and text == last:
                 stable += 1
             else:
@@ -157,6 +195,8 @@ class Worker(threading.Thread):
                 return text
         if last:
             return last
+        if not seen_new:
+            raise RuntimeError(f"元宝未产生新回答气泡（基线 {base}，可能输入未提交）")
         raise RuntimeError("等待元宝回答超时")
 
     def run(self) -> None:
@@ -199,6 +239,46 @@ class Handler(BaseHTTPRequestHandler):
         return
 
     def do_GET(self):  # noqa: N802
+        if self.path.rstrip("/").endswith("/debug/dom"):
+            w = WORKER
+            if w is None:
+                self._send(503, {"error": "worker 未启动"})
+                return
+            try:
+                if w.page is None:
+                    w._boot()
+            except Exception as exc:  # noqa: BLE001
+                self._send(500, {"error": f"boot 失败 {type(exc).__name__}: {exc}"})
+                return
+            try:
+                info = w.page.evaluate(
+                    """() => {
+                    const pick = (el) => {
+                        const r = el.getBoundingClientRect();
+                        const cs = getComputedStyle(el);
+                        return {
+                            tag: el.tagName, cls: String(el.className || '').slice(0, 160),
+                            ce: el.getAttribute('contenteditable'), ph: el.getAttribute('placeholder') || '',
+                            vis: r.width > 4 && r.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none',
+                            x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height)
+                        };
+                    };
+                    const sels = ['.ql-editor', "div[contenteditable='true']", 'textarea', '[contenteditable]'];
+                    const counts = {};
+                    for (const s of sels) counts[s] = document.querySelectorAll(s).length;
+                    const cands = [];
+                    for (const s of sels) {
+                        document.querySelectorAll(s).forEach(el => cands.push(Object.assign({sel: s}, pick(el))));
+                    }
+                    const ai = document.querySelectorAll('.agent-chat__bubble--ai').length;
+                    return {url: location.href, counts: counts, ai: ai,
+                            cands: cands.slice(0, 20), body: (document.body.innerText || '').slice(0, 600)};
+                }"""
+                )
+                self._send(200, info)
+            except Exception as exc:  # noqa: BLE001
+                self._send(500, {"error": f"{type(exc).__name__}: {exc}"})
+            return
         if self.path.rstrip("/").endswith("/v1/models"):
             self._send(200, {"object": "list", "data": [
                 {"id": MODEL_ID, "object": "model", "created": int(time.time()), "owned_by": "yuanbao-web"}]})
