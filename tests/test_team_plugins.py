@@ -132,7 +132,24 @@ def test_fetch_blocks_private_host() -> None:
         fetcher.fetch("http://127.0.0.1:5800/v1/models", "cache")
 
 
-# ---------------- deliver ----------------
+# ---------------- model_rd（大模型研发插件） ----------------
+def test_mrd_corpus_quant_ckpt() -> None:
+    from team_plugins import model_rd as M
+    corpus = M.run("corpus", "", ROOT)
+    assert "mrd corpus" in corpus and "对话" in corpus
+    q = M.run("quant", "bits=4", ROOT)
+    assert "压缩" in q and "相对误差" in q, q
+    ckpt = M.run("ckpt", "", ROOT)
+    assert "目录" in ckpt and "- model:" in ckpt
+    assert "未知命令" in M.run("nope", "", ROOT)
+
+
+def test_mrd_quant_error_bounded() -> None:
+    """FP4 量化必须真算出误差，且不能是 0（0 就是没量化）。"""
+    from team_plugins import model_rd as M
+    out = M.run("quant", "", ROOT)
+    err = float(out.split("相对误差 L2：")[1].split("%")[0])
+    assert 0.0 < err < 60.0, out
 def test_md_to_docx_and_xlsx(tmp_path: Path) -> None:
     md = "# 周报\n\n- 完成 3 项\n\n| 姓名 | 任务 |\n|---|---|\n| 停云 | 前端 |\n"
     docx = tmp_path / "a.docx"

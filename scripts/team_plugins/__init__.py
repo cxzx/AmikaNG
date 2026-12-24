@@ -17,13 +17,15 @@ import re
 import time
 from pathlib import Path
 
-from . import deliver, fetcher, longdoc, memindex, patcher, screen
+from . import deliver, fetcher, longdoc, memindex, model_rd, patcher, screen
 
 __all__ = ["run", "HELP", "sync_index"]
 
 HELP = (
     "  [[find:查询词]] 本地记忆索引检索（记忆/转录/journal/docs，零成本、不联网）\n"
-    "  [[digest:相对路径]] 长文本地摘要（支持 md/txt/py/log/docx/xlsx/html，不调模型）\n"
+    "  [[digest:相对路径]] 长文本地摘要（支持 md/txt/py/log/docx/xlsx/pdf/html，不调模型）\n"
+    "  [[mrd:命令 参数]] 大模型研发：corpus 语料体检 / tok 分词检查 / quant 量化对照 /\n"
+    "                    ckpt 检查点 / train steps=10 小步真训练 / eval n=200 验证集 loss\n"
     "  [[fetch:url]] 取网页/文档正文（限 200KB，1 天缓存，拒内网）\n"
     "  [[screen:]] 截当前屏幕存 runtime/screens/（[[windows:]] 列窗口，[[ssize:]] 取分辨率）\n"
     "  ```patch:相对路径 围栏给 unified diff，按上下文改码，语法不过自动回滚\n"
@@ -85,6 +87,9 @@ def run(name: str, arg: str = "", ctx: dict | None = None) -> str:
     if name == "digest":
         target = arg if Path(arg).is_absolute() else repo / arg
         return longdoc.digest(target)
+    if name == "mrd":
+        cmd, _, rest = arg.partition(" ")
+        return model_rd.run(cmd, rest, repo)
     if name == "fetch":
         return fetcher.fetch(arg, _cache_dir(ctx) / "webcache")
     if name == "screen":
