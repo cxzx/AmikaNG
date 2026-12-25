@@ -1,0 +1,38 @@
+# T233 训练配置（依据 docs/p0_gpu_50k_result.md 的 5 万步过拟合结论）
+# 旧跑：50000 步跑满，best gate 1.1309 @5000 步，之后单调恶化 33%，
+# 训练 loss 0.0519；当时 dropout=0.0、语料仅 738 行。
+# 本配置针对过拟合做三件事：
+#   1) 默认开 dropout=0.1（可配）
+#   2) 早停：按 gate 指标监控，patience=2 个 eval 周期无改善即停
+#   3) 语料扩充入口 + 最小行数校验
+# 注意：新配置是否改善 gate 仍待实跑验证，不预设结论。
+
+train:
+  # 数据
+  corpus_path: "corpus/train.jsonl"   # 真实语料入口（待扩充；旧跑仅 738 行）
+  gate_path: "corpus/gate.jsonl"      # 验证/gate 集
+  min_corpus_lines: 2000              # 低于此值拒绝开跑（旧跑 738 行，明确不够）
+
+  # 优化
+  learning_rate: 2.0e-5
+  batch_size: 16
+  max_steps: 50000
+  warmup_steps: 500
+
+  # 正则（旧跑 dropout=0.0 是过拟合主因之一）
+  dropout: 0.1
+  weight_decay: 0.01
+
+  # 评估与早停
+  eval_steps: 2500
+  early_stopping:
+    enabled: true
+    metric: "gate"        # 以 gate 最优为准，不看最终训练 loss
+    mode: "min"
+    patience: 2           # 连续 2 个 eval 周期无改善即停
+    min_delta: 0.001
+    restore_best_weights: true
+
+  # 检查点
+  save_best_only: true
+  checkpoint_dir: "experiments/checkpoints/t233"

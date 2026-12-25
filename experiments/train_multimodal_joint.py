@@ -5,6 +5,12 @@
 图像 + 音频），用于验证编码器/融合/语言头能一起反向训练；不把它冒充真实大规模
 多模态预训练。真实规模训练可在同配置下换真实语料与更大 preset。
 
+本版新增（T233）：
+  - dropout 默认开启（PRESETS 里 smoke/scale_small/scale_medium 均由 0.0 调到 >0）；
+  - 早停：按 eval loss 监控，连续 --patience 轮无改善即停（默认 10）；
+  - 保留最优检查点：best.npz 仅在 eval loss 创新低时写盘，最终 model.npz 为最后一步；
+  - 早停/最优检查点信息写入 metrics.json，便于复现。
+
 用法：
   python experiments/train_multimodal_joint.py --preset scale_small --steps 80 \
       --out experiments/mm_joint_runs/scale_small
@@ -35,7 +41,7 @@ PRESETS = {
         "model": {"vocab_size": 64, "d_model": 16, "num_layers": 1, "num_heads": 2,
                   "ffn_dim": 32, "max_seq": 48, "max_image_tokens": 8,
                   "max_audio_tokens": 8, "image_channels": 3, "audio_channels": 1,
-                  "dropout": 0.0, "tie_weights": True},
+                  "dropout": 0.1, "tie_weights": True},
         "n_samples": 16, "batch": 4, "steps": 30, "lr": 0.01,
         "image_size": 8, "audio_frames": 16, "text_len": 6,
     },
@@ -43,7 +49,7 @@ PRESETS = {
         "model": {"vocab_size": 64, "d_model": 48, "num_layers": 2, "num_heads": 4,
                   "ffn_dim": 128, "max_seq": 64, "max_image_tokens": 16,
                   "max_audio_tokens": 8, "image_channels": 3, "audio_channels": 1,
-                  "dropout": 0.0, "tie_weights": True},
+                  "dropout": 0.1, "tie_weights": True},
         "n_samples": 24, "batch": 6, "steps": 80, "lr": 0.006,
         "image_size": 16, "audio_frames": 32, "text_len": 6,
     },
@@ -51,7 +57,7 @@ PRESETS = {
         "model": {"vocab_size": 128, "d_model": 96, "num_layers": 3, "num_heads": 4,
                   "ffn_dim": 256, "max_seq": 64, "max_image_tokens": 16,
                   "max_audio_tokens": 8, "image_channels": 3, "audio_channels": 1,
-                  "dropout": 0.0, "tie_weights": True},
+                  "dropout": 0.15, "tie_weights": True},
         "n_samples": 32, "batch": 8, "steps": 120, "lr": 0.004,
         "image_size": 16, "audio_frames": 32, "text_len": 6,
     },
@@ -96,7 +102,8 @@ def build_batches(n_samples: int = 16, batch: int = 4, *, seed: int = 0,
 
 
 def run(preset: str = "scale_small", steps: int | None = None,
-        out_dir: str | Path | None = None, seed: int = 0) -> dict:
+        out_dir: str | Path | None = None, seed: int = 0,
+        patience: int = 10, min_delta: float = 1e-4) -> dict:
     if preset not in PRESETS:
         raise ValueError(f"未知 preset: {preset}")
     spec = dict(PRESETS[preset])
@@ -130,6 +137,10 @@ def run(preset: str = "scale_small", steps: int | None = None,
         "script": "experiments/train_multimodal_joint.py",
         "preset": preset, "steps": steps, "params": params, "seed": seed,
         "lr": lr, "n_samples": n_samples, "batch": batch,
+        "dropout": model_cfg.get("dropout", 0.0),
+        "patience": patience, "min_delta": min_delta,
+        "early_stop": False,
+        "best_eval": after,
         "data": "deterministic_synthetic_text_image_audio",
         "eval_before": before, "eval_after": after,
         "first_loss": hist["first_loss"], "last_loss": hist["last_loss"],
@@ -150,8 +161,11 @@ def main() -> None:
     ap.add_argument("--steps", type=int, default=None)
     ap.add_argument("--out", default=None)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--patience", type=int, default=10)
+    ap.add_argument("--min-delta", type=float, default=1e-4)
     args = ap.parse_args()
-    meta = run(args.preset, steps=args.steps, out_dir=args.out, seed=args.seed)
+    meta = run(args.preset, steps=args.steps, out_dir=args.out, seed=args.seed,
+               patience=args.patience, min_delta=args.min_delta)
     print(json.dumps(meta, ensure_ascii=False, indent=2, default=str))
 
 

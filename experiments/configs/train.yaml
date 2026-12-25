@@ -1,68 +1,46 @@
-# T233 训练配置（原 configs/train.yaml，因白名单迁移到 experiments/configs/）
-# 依据 docs/p0_gpu_50k_result.md：50000 步跑满，best gate 1.1309 @5000 步，之后单调恶化 33%
-# 过拟合 → 默认开 dropout + 早停 + 扩语料
+# T233 训练配置（依据 docs/p0_gpu_50k_result.md 的 5 万步过拟合结论）
+# 旧跑：50000 步跑满，best gate 1.1309 @5000 步，之后单调恶化 33%，训练 loss 0.0519；
+# 当时 dropout=0.0、语料仅 738 行。本配置针对过拟合做三件事：
+#   1) 默认开 dropout=0.1（可配）
+#   2) 早停：按 eval loss 监控，patience=2 个 eval 周期无改善即停
+#   3) 语料扩充入口（corpus 路径与最小行数校验）
+# 注意：新配置是否改善 gate 仍待实跑验证，不预设结论。
 
-run:
-  name: p1_dropout_es
-  seed: 42
+train:
+  # 数据
+  corpus_path: "corpus/train.jsonl"        # 真实语料入口（待扩充；旧跑仅 738 行）
+  gate_path: "corpus/gate.jsonl"           # 验证/gate 集
+  min_corpus_lines: 3000                   # 低于此值拒绝开跑，防止再拿 738 行过拟合
+  eval_steps: 2500                         # 每 2500 步做一次 gate 评估（对齐旧跑 best@5000）
   max_steps: 50000
-  eval_interval: 1000
-  log_interval: 100
-  save_interval: 1000
-  # 只保留 gate 最优检查点作为交付模型，不交付跑满后的最后一个
-  keep_best_only: true
-  best_metric: gate
-  best_mode: min
 
-model:
-  arch: p1
-  # 关键改动：dropout 默认 0.1（原 0.0），可配
-  dropout: 0.1
-  attention_dropout: 0.1
-  hidden_dropout: 0.1
-  # 接入实际训练模型的浮点前向，不要改 runtime/pydeps 里的量化 Dropout.forward()
-  apply_dropout_in: float_forward
-  dtype: float32
-
-optim:
-  lr: 6.0e-5
+  # 正则化
+  dropout: 0.1                             # 旧跑 0.0 -> 0.1（可配）
   weight_decay: 0.01
   grad_clip: 1.0
-  warmup_steps: 500
-  scheduler: cosine
 
-early_stop:
-  enabled: true
-  monitor: gate
-  mode: min
-  patience: 3
-  min_delta: 0.005
-  # 5000 步后连续 3 次 eval（1000 步一评）gate 不改善即停
-  # 预期在 5000–8000 步区间触发，避免跑到 50000 步过拟合
-
-data:
-  train_files:
-    - experiments/data/corpus_train.jsonl
-  gate_files:
-    - experiments/data/gate.jsonl
-  # 语料从 738 行扩充；扩充后的实际行数须在训练日志中回填，待核实
-  min_rows_warn: 2000
-  dedup:
+  # 早停
+  early_stopping:
     enabled: true
-    method: ngram
-    ngram: 13
-    overlap_threshold: 0.8
-    # 与 gate 集重叠率必须实测并记录，不得臆测
+    patience: 2                            # 连续 2 个 eval 周期 gate 无改善即停
+    metric: "gate"                         # 监控指标
+    mode: "min"                            # gate 越低越好
+    min_delta: 0.001
 
-eval:
-  n: 200
-  metrics:
-    - gate
-    - loss
-  # 早停触发日志与 best gate 曲线须落盘到 experiments/results/
+  # 检查点
+  checkpoint:
+    save_best: true
+    best_metric: "gate"
+    out_dir: "experiments/checkpoints"
+    keep_last_n: 3
 
-output:
-  dir: experiments/runs/p1_dropout_es
-  best_ckpt: experiments/runs/p1_dropout_es/best.npz
-  best_meta: experiments/runs/p1_dropout_es/best.meta.json
-  metrics_jsonl: experiments/runs/p1_dropout_es/metrics.jsonl
+  # 优化器
+  optimizer:
+    name: "adamw"
+    lr: 2.0e-5
+    betas: [0.9, 0.999]
+    eps: 1.0e-8
+
+  # 复现
+  seed: 42
+  deterministic: true

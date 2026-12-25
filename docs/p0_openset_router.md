@@ -52,8 +52,3 @@
    并在"删字"硬题面下保持 ≥0.97；同义改写场景尚未验证。
 
 ## 五、复现
-
-```bash
-python experiments/p0_openset_router.py            # 默认 seed=42 / 留出 20% / 240 epoch
-# 产物：experiments/p0_openset_router_results.json
-```
