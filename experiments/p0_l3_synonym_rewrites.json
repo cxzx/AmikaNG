@@ -1,0 +1,6 @@
+{
+  "task": "T232",
+  "description": "L3 同义改写题面（不是删字）。3 类改写 × 每项能力 3 条，共 99 条。capability 字段需与 p0_openset_router.py 留出能力注册表名称逐字一致；ambiguous=true 的题面不计入 Top-1 分母。",
+  "rewrite_types": ["verb_swap", "domain_swap", "colloquial"],
+  "items": []
+}

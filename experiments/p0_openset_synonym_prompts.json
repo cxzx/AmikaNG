@@ -1,0 +1,17 @@
+{
+ "version": "t232-v1",
+ "seed": 42,
+ "expected_holdout_capabilities": 33,
+ "rewrite_types": [
+  "verb",
+  "domain",
+  "colloquial"
+ ],
+ "examples": [
+  {
+   "capability": "<真实能力名称>",
+   "rewrite_type": "domain",
+   "prompt": "<人工审核后的同义请求>"
+  }
+ ]
+}

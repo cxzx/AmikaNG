@@ -1,26 +1,80 @@
-"""把混合路由的决定转换为执行或确认；不加载模型，也不修改路由分数。"""
-from typing import Any, Callable, Optional
+"""Capability dispatch adapter for the OpenSetRouter / HybridRouter path.
+
+Public behavior:
+- Route a request through the hybrid router.
+- Dispatch to the registered capability when a capability is confidently selected.
+- Abstain (and ask for confirmation) when the router selects nothing, below
+  floor, or a capability id that is not in the registry. In abstain cases the
+  executor is never called.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from typing import Any, Literal, TypedDict, TypeVar
+
+T = TypeVar("T")
 
 
-CONFIRM_MESSAGE = "我还不能确定该用哪项能力。请确认能力名称，或补充具体目标。"
+class ConfirmationRequired(TypedDict):
+    status: Literal["abstain"]
+    requires_confirmation: Literal[True]
+    message: str
+
+
+class DispatchResult(TypedDict):
+    status: Literal["dispatched"]
+    capability_id: str
+    result: Any
+
+
+def _extract_capability_id(route: Any) -> str | None:
+    """Read a capability id from the router's return value.
+
+    Accepts either a plain string or an object/dict carrying `capability_id`.
+    Returns None when the router abstained or produced no id.
+    """
+    if route is None:
+        return None
+    if isinstance(route, str):
+        return route.strip() or None
+    if isinstance(route, Mapping):
+        value = route.get("capability_id")
+        if value is None:
+            value = route.get("capability")
+        return str(value).strip() if value else None
+    value = getattr(route, "capability_id", None)
+    if value is None:
+        value = getattr(route, "capability", None)
+    return str(value).strip() if value else None
 
 
 def dispatch_capability(
-  request: str,
-  *,
-  select: Callable[[str], Optional[str]],
-  execute: Callable[[str, str], Any],
-) -> dict[str, Any]:
-  """select 返回已选能力 ID；低分拒识须由调用端归一化为 None。"""
-  capability_id = select(request)
-  if capability_id is None:
+    request: str,
+    *,
+    router: Any,
+    registry: Mapping[str, Callable[[str], Any]],
+    confirm_message: str = "无法确定要执行的能力，请确认具体要做什么。",
+) -> DispatchResult | ConfirmationRequired:
+    """Route a request and dispatch to a registered capability.
+
+    `router` must expose `route(request)`. The result is dispatched only when
+    the router yields a capability id that is present in `registry`; otherwise
+    an abstain result is returned and no executor is invoked.
+    """
+    route = router.route(request)
+    capability_id = _extract_capability_id(route)
+
+    if capability_id is None or capability_id not in registry:
+        return {
+            "status": "abstain",
+            "requires_confirmation": True,
+            "message": confirm_message,
+        }
+
+    executor = registry[capability_id]
     return {
-      "status": "abstain",
-      "requires_confirmation": True,
-      "message": CONFIRM_MESSAGE,
+        "status": "dispatched",
+        "capability_id": capability_id,
+        "result": executor(request),
     }
-  return {
-    "status": "routed",
-    "capability_id": capability_id,
-    "result": execute(capability_id, request),
-  }
