@@ -17,6 +17,7 @@ import importlib.util
 import logging
 import re
 import threading
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -143,6 +144,17 @@ class ChatMemory:
             log.warning("recall_mode=%r 非法，回退 proactive", raw_mode)
             raw_mode = "proactive"
         self.recall_mode = raw_mode
+        # T407 时间时效衰减（默认关闭）：启用后老记忆按半衰期降权，近期记忆优先。
+        decay_cfg = self.chat_cfg.get("time_decay") if isinstance(self.chat_cfg.get("time_decay"), dict) else {}
+        self.decay_enabled = bool(decay_cfg.get("enabled", False))
+        try:
+            self.decay_half_life_days = max(0.01, float(decay_cfg.get("half_life_days") or 30.0))
+        except (TypeError, ValueError):
+            self.decay_half_life_days = 30.0
+        try:
+            self.decay_weight = min(1.0, max(0.0, float(decay_cfg.get("weight") or 0.3)))
+        except (TypeError, ValueError):
+            self.decay_weight = 0.3
         self.recall_stats = {
             "auto_calls": 0, "auto_hits": 0, "auto_chars": 0,
             "explicit_calls": 0, "explicit_hits": 0, "explicit_chars": 0,
@@ -182,7 +194,40 @@ class ChatMemory:
         content = f"{hit.get('title') or ''}\n{hit.get('content') or ''}"
         cover = _coverage(query_tokens, _tokens(content))
         vec = float(hit.get("vector_score") or 0.0)
-        return 0.65 * cover + 0.35 * min(1.0, vec / 0.12)
+        semantic = 0.65 * cover + 0.35 * min(1.0, vec / 0.12)
+        if not self.decay_enabled:
+            return semantic
+        recency = self._time_factor(hit.get("created_at"))
+        return (1.0 - self.decay_weight) * semantic + self.decay_weight * recency
+
+    def _time_factor(self, created_at: Any) -> float:
+        """把 created_at 折成 0~1 的近度分：0.5 ** (年龄/半衰期)。解析失败返回 1（不惩罚）。"""
+        ts = self._parse_ts(created_at)
+        if ts is None:
+            return 1.0
+        age_days = max(0.0, (time.time() - ts) / 86400.0)
+        return 0.5 ** (age_days / self.decay_half_life_days)
+
+    def _parse_ts(self, created_at: Any) -> Optional[float]:
+        """兼容 epoch 数字与 ISO 字符串（'2026-12-20' / '2026-12-20 10:00:00'）。"""
+        if created_at is None:
+            return None
+        if isinstance(created_at, (int, float)):
+            return float(created_at)
+        text = str(created_at).strip()
+        if not text:
+            return None
+        try:
+            return float(text)
+        except ValueError:
+            pass
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+            try:
+                import datetime as _dt
+                return _dt.datetime.strptime(text[:len(fmt) + 2 if fmt.endswith("%S") else 10], fmt).timestamp()
+            except ValueError:
+                continue
+        return None
 
     def _pick(self, query: str, hits: list[dict]) -> list[dict]:
         query_tokens = _tokens(query)
