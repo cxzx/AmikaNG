@@ -171,7 +171,9 @@ def train_router(examples: Iterable[dict[str, Any]], *, dim: int = DEFAULT_FEATU
         probs, h = router.forward(X)
         loss = float(-np.log(np.clip(probs[np.arange(n), y], 1e-9, 1.0)).mean())
         # softmax 梯度
-        dlogits = probs
+        # probs 下一行会被原地改写成梯度，这里先留一份用于统计 train_acc
+        train_acc = float((probs.argmax(axis=1) == y).mean())
+        dlogits = probs.copy()
         dlogits[np.arange(n), y] -= 1.0
         dlogits /= n
         dW2 = h.T @ dlogits + l2 * router.W2
@@ -197,7 +199,7 @@ def train_router(examples: Iterable[dict[str, Any]], *, dim: int = DEFAULT_FEATU
             elif name == "mW2": mW2, vW2 = m, v
             else: mb2, vb2 = m, v
         if epoch % 40 == 0 or epoch == 1 or epoch == epochs:
-            acc = float((probs.argmax(axis=1) == y).mean())
+            acc = train_acc
             history.append({"epoch": epoch, "loss": round(loss, 4), "train_acc": round(acc, 4)})
             if verbose:
                 print(f"[router] epoch={epoch} loss={loss:.4f} train_acc={acc:.4f}", flush=True)
@@ -239,4 +241,5 @@ def evaluate_router(router: CapabilityRouter, examples: Iterable[dict[str, Any]]
 
 __all__ = ["TRAIN_TEMPLATES", "EVAL_TEMPLATES", "load_capabilities", "examples_for",
            "featurize", "CapabilityRouter", "train_router", "evaluate_router"]
+
 

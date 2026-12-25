@@ -1,0 +1,96 @@
+{
+  "ok": true,
+  "kind": "p0_openset_router",
+  "generated_at": "2026-12-25 19:22:00",
+  "setup": {
+    "capabilities": 165,
+    "train_caps": 132,
+    "holdout_caps": 33,
+    "seed": 42,
+    "epochs": 240,
+    "keep_ratio_for_hard": 0.65,
+    "elapsed_sec": 3.7,
+    "closed_train_info": {
+      "epochs": 240,
+      "loss": 0.0262,
+      "train_acc": 1.0,
+      "history": [
+        {
+          "epoch": 1,
+          "loss": 4.8807,
+          "train_acc": 0.0088
+        },
+        {
+          "epoch": 40,
+          "loss": 1.9443,
+          "train_acc": 1.0
+        },
+        {
+          "epoch": 80,
+          "loss": 0.0716,
+          "train_acc": 1.0
+        },
+        {
+          "epoch": 120,
+          "loss": 0.0344,
+          "train_acc": 1.0
+        },
+        {
+          "epoch": 160,
+          "loss": 0.0304,
+          "train_acc": 1.0
+        },
+        {
+          "epoch": 200,
+          "loss": 0.028,
+          "train_acc": 1.0
+        },
+        {
+          "epoch": 240,
+          "loss": 0.0262,
+          "train_acc": 1.0
+        }
+      ]
+    }
+  },
+  "easy_desc_verbatim": {
+    "L1_seen_cap_seen_tpl": {
+      "n": 792,
+      "closed_top1": 1.0,
+      "openset_top1": 1.0,
+      "hybrid_top1": 1.0
+    },
+    "L2_seen_cap_unseen_tpl": {
+      "n": 528,
+      "closed_top1": 1.0,
+      "openset_top1": 1.0,
+      "hybrid_top1": 1.0
+    },
+    "L3_unseen_cap_unseen_tpl": {
+      "n": 132,
+      "closed_top1": 0.0,
+      "openset_top1": 1.0,
+      "hybrid_top1": 1.0
+    }
+  },
+  "hard_desc_degraded": {
+    "L1_seen_cap_seen_tpl": {
+      "n": 792,
+      "closed_top1": 0.9331,
+      "openset_top1": 0.9773,
+      "hybrid_top1": 0.9773
+    },
+    "L2_seen_cap_unseen_tpl": {
+      "n": 528,
+      "closed_top1": 0.8958,
+      "openset_top1": 0.9773,
+      "hybrid_top1": 0.9773
+    },
+    "L3_unseen_cap_unseen_tpl": {
+      "n": 132,
+      "closed_top1": 0.0,
+      "openset_top1": 1.0,
+      "hybrid_top1": 1.0
+    }
+  }
+}
