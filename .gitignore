@@ -34,3 +34,7 @@ os/
 # 本地真实配置（含通道凭据），不进仓库；模板见 config.example.json
 config.json
 secrets_local_config_backup.json
+
+# 历史备份里同样含明文凭据，不得入库
+config.json.bak*
+secrets_*.json
