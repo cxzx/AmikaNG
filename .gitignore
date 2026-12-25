@@ -28,3 +28,9 @@ AmikaNG-Setup-*.exe
 # 评测训练检查点/中间产物与 hostguard 自动修复噪声不入库
 experiments/eval_runs/
 hostguard/autorepair/
+# OS 子项目以 junction 挂入，真实目录在 AmikaTest\os-src，不入本仓
+os/
+
+# 本地真实配置（含通道凭据），不进仓库；模板见 config.example.json
+config.json
+secrets_local_config_backup.json
