@@ -102,3 +102,31 @@
   - 用只读文件访问能力做「纸面 done 抽检」，把 `coding_eval` 的 pass@1 与真实沙箱结果对齐。
   - 记忆侧增加 `recall_mode: proactive|reactive` 开关，并用评测对比 token 成本与召回；改前先补基线数据。
   - 捷径探针（混淆特征翻转）需要先有可控合成任务集，再谈「提升来自真实能力」。
+
+### 2026-12-25（Kaggle 公开内容学习：泄漏判定 / 双过程记忆 / 切分方式）
+
+- 状态：完成本轮 Kaggle 公开内容浏览（Datasets 检索 + Notebooks 检索 + 3 份公开竞赛说明/讨论阅读）。Kaggle CLI 的 kernels 检索中途出现过多次 ConnectionReset，属平台侧瞬时断连，已换关键词重试拿到结果，未反复无效重试；未复制任何第三方源码、数据或权重，只登记思想与链接。
+- 学习主题与来源：
+  1. **泄漏的判定法则：删掉"未来"之后数据，特征值变不变**（Memecoins: Pump or Dump · 官方 quickstart）
+     来源：https://www.kaggle.com/competitions/memecoins-pump-or-dump/overview/quickstart
+     核心：主办方给的判据是「某行特征值，若把该行之后才发生的数据删掉而发生变化，说明它在看未来」；并明确要求不要用打乱的 KFold，要按时间/来源切分且留间隔。更关键的一条工程事实：在同类竞赛里主办方让头部队伍剥掉泄漏特征重算，**排行榜几乎没动**——泄漏往往不带来真实增益，只是把已有工作悄悄作废。
+  2. **双过程记忆：快适应层 + 稳定层 + 优先回放 + EWC 巩固**（讨论帖《Adaptive Learning Architecture of Dual-Process Hebbian-MoE》）
+     来源：https://www.kaggle.com/paladim/discussion
+     核心：把「LoRA 快适应」与「稳定权重」显式分层；回放缓冲按多信号算优先级（TD error / loss / novelty / age）而不是均匀采样；巩固阶段用 EWC + 知识蒸馏，并带"遗忘检测回滚"；专家按新颖性扩张。作者给的两条工程建议很实用：先用小规模（1B 参数 2 experts）验证机制，其次**先调 EWC 强度**——遗忘严重就加大，适应太慢就减小。
+  3. **重复 KFold / 样本打乱在时间结构上会给出虚高 CV**（Sticker Sales 讨论 557127）
+     来源：https://www.kaggle.com/competitions/playground-series-s5e1/discussion/557127
+     核心：同一模型用重复 KFold 拿到异常好的分数时，第一反应应该是切分泄漏，而不是模型变强了。
+- 对 AmikaNG 的启发（与今天团队会议直接对上）：
+  - 我们昨天 5 万步训练 gate_loss 在 5000 步最优 1.1309 之后持续恶化，团队（砚舟）提出的质疑是「1.1309 可能是 train/val 同源泄漏喂出的虚低」。这条竞赛判据正好给了可执行做法：**量验证集 n-gram 有多少在训练集里出现过**，以此作为「能不能拿这个数字当基准」的闸门，而不是靠感觉吵架。
+  - 过拟合的自变量是 **epoch 数**，不是步数。同样 5 万步：语料 7 万 token ≈ 2700 epoch，语料 500 万 token 只有几个 epoch。因此验收应当写「去重后 token 数 + epoch 上限」，而不是「跑多少步」。
+  - 回放机制（T222 保持率 0.281→0.0）对照讨论帖：固定 `replay_ratio=0.25` 均匀抽，很可能根本没覆盖到旧任务分布；正解方向是按任务配额 + 优先级（loss/novelty）采样，而不是加大比例。这条登记为路线项，本轮不动训练代码（无真实数据不伪造结论）。
+- 落地项（本轮真实实现）：
+  - 新增 `amika_ng/selfmodel/leak_audit.py`（纯标准库、无第三方 ML 依赖）：`normalize_text()` 统一大小写/引号/标点/空白；`char_ngrams()` 字符级 n-gram（中英文通用，不依赖分词器）；`overlap_report()` 给出训练/验证重叠率、判定（pass / fail / insufficient）与命中最高样本；`estimate_epochs()` 用「已处理 token ÷ 语料 token」算 epoch，语料为空返回 0 而不是 inf；附带 CLI（`--train/--val/--n/--threshold/--json`），可直接被团队流水线调用。
+  - 判定口径刻意做严：验证集为空或过短一律判 `insufficient`，**不允许拿"没有验证集"冒充"没有泄漏"**；重叠率等于阈值也判 fail（严格小于才算过）。
+  - 新增 `tests/test_selfmodel_leak_audit.py`（11 项）：n-gram 切分、过短文本、引号/大小写归一、全同=100%、无关=0、阈值边界、空验证集判 insufficient、最差样本排序、epoch 手算与零/负数保护、CLI JSON 端到端。
+- 验证：`tests/test_selfmodel_leak_audit.py` + `test_selfmodel_judge_eval.py` + `test_selfmodel_growth.py` + `test_architecture_qinglong.py` 共 **37 passed**；`scripts/audit_architecture.py` OK（234 模块 = 81 主核 + 153 工具箱，覆盖率 100%，外部 ML 框架违规 0、跨层违规 0、旧 llama/GGUF 残留 0）。
+- 待办（未执行，诚实边界）：
+  - 用 `leak_audit` 对**真实 738 行语料**跑一次审计并出报告（需要真实语料与切分方式，属 T225，由砚舟执行）。在审计结果出来前，1.1309 不得当基准、不得对外宣称能力。
+  - 把 `leak_audit` 接进训练前置闸门（训练脚本启动前自动跑，fail 则拒绝启动），需要改 `experiments/` 训练入口，留待与 T227 运行时打通一起做。
+  - 回放侧改成「按任务配额 + 优先级采样」（对齐讨论帖的 priority buffer 思路），需先有任务分组标注，T222 仍未闭环。
+  - 本轮未做任何模型训练，不宣称任何能力提升。
