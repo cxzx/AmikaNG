@@ -1,0 +1,349 @@
+diff --git a/amika_ng/backends/base.py b/amika_ng/backends/base.py
+index 8fd77b8..a294684 100644
+--- a/amika_ng/backends/base.py
++++ b/amika_ng/backends/base.py
+@@ -31,4 +31,7 @@ class StreamChunk:
+     done: bool = False
+     finish_reason: Optional[str] = None
+     usage: Optional[dict] = None
+-    model: str = ""
+\ No newline at end of file
++    model: str = ""
++    # 流式里的工具调用：后端一旦吐出 tool_calls 就挂在这里，网关要原样转发，
++    # 否则严格客户端（DSH）只能看到空 content，判定"模型没回话"。
++    tool_calls: Optional[list] = None
+\ No newline at end of file
+diff --git a/amika_ng/backends/openai_compat.py b/amika_ng/backends/openai_compat.py
+index 3deff57..d34c6c8 100644
+--- a/amika_ng/backends/openai_compat.py
++++ b/amika_ng/backends/openai_compat.py
+@@ -120,7 +120,7 @@ class OpenAICompatBackend:
+             payload["tool_choice"] = "auto"
+         return payload
+ 
+-    def _request(self, payload: dict):
++    def _request(self, payload: dict, *, timeout_s: Optional[float] = None):
+         if not self._api_key and self.cfg.get("require_api_key", True) and not self.cfg.get("api_key_env") is None:
+             # 本地兼容服务可能不要求 key：只有显式配置了 api_key_env 但环境变量缺失时才提示
+             env_name = str(self.cfg.get("api_key_env") or "")
+@@ -128,11 +128,17 @@ class OpenAICompatBackend:
+                 raise BackendUnavailable(f"未配置 API Key（环境变量 {env_name} 为空）")
+         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+         attempts = max(1, int(self.cfg.get("retries", 3) or 1))
++        # 调用方（路由器的 auto 总预算）可以收紧单次超时：取两者更小值。
++        try:
++            timeout = float(timeout_s) if timeout_s else float(self.timeout)
++        except (TypeError, ValueError):
++            timeout = float(self.timeout)
++        timeout = min(timeout, float(self.timeout)) if timeout > 0 else float(self.timeout)
+         last_exc: Optional[BaseException] = None
+         for i in range(attempts):
+             req = urllib.request.Request(self.endpoint, data=data, headers=self._headers(), method="POST")
+             try:
+-                return self._opener(req, timeout=self.timeout)
++                return self._opener(req, timeout=timeout)
+             except urllib.error.HTTPError as exc:
+                 detail = ""
+                 try:
+@@ -163,10 +169,11 @@ class OpenAICompatBackend:
+         max_tokens: Optional[int] = None,
+         temperature: Optional[float] = None,
+         tools: Optional[list] = None,
++        deadline_s: Optional[float] = None,
+         **_: object,
+     ) -> ChatResult:
+         payload = self._payload(messages, max_tokens, temperature, tools, stream=False, model=model)
+-        resp = self._request(payload)
++        resp = self._request(payload, timeout_s=deadline_s)
+         try:
+             with resp:
+                 raw_bytes = resp.read()
+@@ -203,10 +210,11 @@ class OpenAICompatBackend:
+         max_tokens: Optional[int] = None,
+         temperature: Optional[float] = None,
+         tools: Optional[list] = None,
++        deadline_s: Optional[float] = None,
+         **_: object,
+     ) -> Iterator[StreamChunk]:
+         payload = self._payload(messages, max_tokens, temperature, tools, stream=True, model=model)
+-        resp = self._request(payload)
++        resp = self._request(payload, timeout_s=deadline_s)
+         finish_reason = None
+         usage = None
+         model_name = self._eff_model(model)
+@@ -234,6 +242,10 @@ class OpenAICompatBackend:
+                 if choice.get("finish_reason"):
+                     finish_reason = str(choice["finish_reason"])
+                 text = delta.get("content")
++                calls = delta.get("tool_calls")
++                if isinstance(calls, list) and calls:
++                    # 工具调用单独成块送出（先给了，客户端才能开始执行工具）
++                    yield StreamChunk(delta="", model=model_name, tool_calls=calls)
+                 if isinstance(text, str) and text:
+                     yield StreamChunk(delta=text, model=model_name)
+         self._last_error = None
+diff --git a/amika_ng/gateway.py b/amika_ng/gateway.py
+index c0c99c4..bd3de22 100644
+--- a/amika_ng/gateway.py
++++ b/amika_ng/gateway.py
+@@ -45,6 +45,33 @@ def _norm_finish(value: object) -> str:
+     raw = str(value or "").strip().lower().replace("-", "_").replace(" ", "_")
+     return _FINISH_MAP.get(raw, "stop")
+ 
++
++def _tool_calls_of(result) -> list:
++    """从后端结果里取 OpenAI 规范的 tool_calls。
++
++    后端把原始响应放在 result.raw，各家形状不一（有的在 message 里、有的在 delta 里），
++    这里统一掏出来；取不到就返回空列表。**不伪造**：没有工具调用就是没有。
++    """
++    raw = getattr(result, "raw", None)
++    if isinstance(raw, dict):
++        choice = (raw.get("choices") or [{}])[0] or {}
++        msg = choice.get("message") or {}
++        delta = choice.get("delta") or {}
++        for calls in (msg.get("tool_calls"), delta.get("tool_calls")):
++            if isinstance(calls, list) and calls:
++                return calls
++    calls = getattr(result, "tool_calls", None)
++    return calls if isinstance(calls, list) else []
++
++
++def _message_of(result) -> dict:
++    """组装 assistant message：有 tool_calls 就按 OpenAI 规范带上，content 置空。"""
++    calls = _tool_calls_of(result)
++    text = getattr(result, "content", "") or ""
++    if calls:
++        return {"role": "assistant", "content": text or None, "tool_calls": calls}
++    return {"role": "assistant", "content": text}
++
+ MAX_BODY_BYTES = 16 * 1024 * 1024
+ 
+ 
+@@ -572,11 +599,20 @@ class GatewayHandler(BaseHTTPRequestHandler):
+                 "choices": [{"index": 0, "delta": {"content": text[i:i + step]},
+                              "finish_reason": None}],
+             })
++        calls = _tool_calls_of(result)
++        if calls:
++            # 工具调用必须单独一个 delta 送出去，否则严格客户端会只看 content 判空回复
++            emit({
++                "id": cid, "object": "chat.completion.chunk", "created": created,
++                "model": name,
++                "choices": [{"index": 0, "delta": {"role": "assistant", "tool_calls": calls},
++                             "finish_reason": None}],
++            })
+         emit({
+             "id": cid, "object": "chat.completion.chunk", "created": created,
+             "model": name,
+             "choices": [{"index": 0, "delta": {},
+-                         "finish_reason": _norm_finish(getattr(result, "finish_reason", "stop"))}],
++                         "finish_reason": _norm_finish("tool_calls" if calls else getattr(result, "finish_reason", "stop"))}],
+             "usage": _usage_dict(getattr(result, "usage", None)),
+         })
+         self._write(b"data: [DONE]\n\n")
+@@ -981,8 +1017,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
+                 "model": result.model or model or "amika-local",
+                 "choices": [{
+                     "index": 0,
+-                    "message": {"role": "assistant", "content": result.content},
+-                    "finish_reason": _norm_finish(result.finish_reason),
++                    "message": _message_of(result),
++                    "finish_reason": _norm_finish(
++                        "tool_calls" if _tool_calls_of(result) else result.finish_reason),
+                 }],
+                 "usage": usage,
+                 "amika": {"self_model": bool(super_gate), "fallback_model": fell_back},
+@@ -1049,8 +1086,21 @@ class GatewayHandler(BaseHTTPRequestHandler):
+                     model_name = chunk.model
+                 if chunk.done:
+                     finish_reason = _norm_finish(chunk.finish_reason)
++                    if getattr(chunk, "tool_calls", None) and finish_reason == "stop":
++                        finish_reason = "tool_calls"
+                     usage = chunk.usage
+                     return True
++                calls = getattr(chunk, "tool_calls", None)
++                if calls:
++                    finish_reason = "tool_calls"
++                    ok = emit_chunk({
++                        "id": cid, "object": "chat.completion.chunk", "created": created,
++                        "model": model_name,
++                        "choices": [{"index": 0, "delta": {"role": "assistant", "tool_calls": calls},
++                                     "finish_reason": None}],
++                    })
++                    if not ok:
++                        return False
+                 if chunk.delta:
+                     collected.append(chunk.delta)
+                     return emit_delta(chunk.delta)
+diff --git a/amika_ng/router.py b/amika_ng/router.py
+index 198e849..89d9fb8 100644
+--- a/amika_ng/router.py
++++ b/amika_ng/router.py
+@@ -6,6 +6,7 @@
+ 
+ from __future__ import annotations
+ 
++import inspect
+ import logging
+ import threading
+ import time
+@@ -18,17 +19,30 @@ from .hardware import HardwareProfile, detect_hardware
+ 
+ log = logging.getLogger("amika_ng.router")
+ 
++# auto 模式的单次尝试最低预算：剩余预算比这还少就不必再开一个新通道，
++# 否则会出现"打开了却必然超时"的空转，用户体感是卡死。
++MIN_ATTEMPT_S = 5.0
++
+ 
+ class RouterError(Exception):
+     """所有可用后端都调用失败。"""
+ 
+ 
+ class ProviderRouter:
+-    def __init__(self, backends: list, *, hardware: Optional[HardwareProfile] = None):
++    def __init__(self, backends: list, *, hardware: Optional[HardwareProfile] = None,
++                 auto_deadline_s: float = 0.0, auto_reserve_s: float = 0.0,
++                 tail_backends: Optional[list] = None):
+         if not backends:
+             raise ValueError("至少需要一个推理后端")
+         self.backends = list(backends)
+         self.hardware = hardware
++        # auto 模式总预算（秒）。0 表示不限（保持旧行为）。
++        # 意义：云端 12 条通道挨个 120s 超时最坏能拖 20 分钟，DSH 侧体感就是死卡。
++        self.auto_deadline_s = float(auto_deadline_s or 0.0)
++        # 给兜底通道预留的预算（秒）：云端拖到最后也不许把本地托底的份额吃光，
++        # 否则"云端挂了"和"本地也不可用"会变成同一件事。
++        self.auto_reserve_s = float(auto_reserve_s or 0.0)
++        self.tail_names = {str(n) for n in (tail_backends or []) if str(n)}
+         self._lock = threading.RLock()
+         self._last_errors: dict[str, str] = {}
+         self._last_success: Optional[str] = None
+@@ -124,7 +138,13 @@ class ProviderRouter:
+                     backends.append(be)
+         if not backends:
+             raise ValueError("配置里没有可用的推理后端（检查 providers 与 local.enabled）")
+-        return cls(backends, hardware=hw)
++        router_cfg = config.get("router") or {}
++        return cls(
++            backends, hardware=hw,
++            auto_deadline_s=float(router_cfg.get("auto_deadline_s") or config.get("auto_deadline_s") or 0.0),
++            auto_reserve_s=float(router_cfg.get("auto_reserve_s") or 0.0),
++            tail_backends=list(router_cfg.get("tail_backends") or ["local-qwen", "amika-super"]),
++        )
+ 
+     # ------------------------------------------------------------------ 模型匹配
+     def _owns(self, backend, model: Optional[str]) -> bool:
+@@ -209,15 +229,78 @@ class ProviderRouter:
+         with self._lock:
+             self._last_errors[backend.name] = f"{type(exc).__name__}: {exc}"[:400]
+ 
++    # ------------------------------------------------------------------ 预算
++    def _auto_budget(self, model: Optional[str]) -> float:
++        """auto 模式的总预算（秒）；指定具体模型时返回 0（不做总预算裁剪）。"""
++        if model and str(model).strip().lower() not in ("", "auto", "amika-auto"):
++            return 0.0
++        return float(getattr(self, "auto_deadline_s", 0.0) or 0.0)
++
++    @staticmethod
++    def _accepts_deadline(backend) -> bool:
++        """后端是否接受 deadline_s（显式参数或 **kwargs）。"""
++        try:
++            params = inspect.signature(backend.chat).parameters
++        except (TypeError, ValueError):
++            return False
++        if "deadline_s" in params:
++            return True
++        return any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
++
++    def _ordered(self, candidates: list) -> list:
++        """把兜底通道排到最后：云端再挂，本地托底也要排在"最后一道"位置。"""
++        if not self.tail_names:
++            return list(candidates)
++        head = [b for b in candidates if getattr(b, "name", "") not in self.tail_names]
++        tail = [b for b in candidates if getattr(b, "name", "") in self.tail_names]
++        return head + tail
++
++    def _plan(self, backend, budget: float, elapsed: float) -> tuple[str, Optional[float]]:
++        """决定这次要不要试这个后端：返回 ('go', 截止秒) / ('skip', None)。
++
++        关键规则：**非兜底通道的截止时间不能吃掉预留额度**，否则第一条云端通道
++        慢一点就把本地托底的份额耗光，"云端挂了"直接等于"彻底没答案"。
++        """
++        if budget <= 0:
++            return "go", None
++        left = budget - elapsed
++        is_tail = getattr(backend, "name", "") in self.tail_names
++        if not is_tail:
++            allowance = left - max(0.0, self.auto_reserve_s)
++            if allowance <= MIN_ATTEMPT_S:
++                # 预算所剩不多：不再开新的云端通道，把时间留给本地托底。
++                return "skip", None
++            deadline = round(min(left, allowance), 1) if self._accepts_deadline(backend) else None
++            return "go", deadline
++        if left <= MIN_ATTEMPT_S:
++            return "skip", None
++        return "go", (round(left, 1) if self._accepts_deadline(backend) else None)
++
+     # ------------------------------------------------------------------ 推理
+     def chat(self, messages, *, model: Optional[str] = None, max_tokens: Optional[int] = None,
+              temperature: Optional[float] = None, tools: Optional[list] = None, **kw) -> ChatResult:
+         errors: list[str] = []
+-        for backend in self._candidates(model):
++        budget = self._auto_budget(model)
++        t0 = time.monotonic()
++        candidates = self._ordered(self._candidates(model))
++        for idx, backend in enumerate(candidates):
++            extra = dict(kw)
++            action, deadline = self._plan(backend, budget, time.monotonic() - t0)
++            if action == "skip":
++                if budget > 0 and time.monotonic() - t0 >= budget:
++                    skipped = [getattr(b, "name", "?") for b in candidates[idx:]]
++                    errors.append(
++                        f"总预算 {budget:.0f}s 已用尽，跳过 {len(skipped)} 个通道：{'、'.join(skipped)}"
++                    )
++                else:
++                    errors.append(f"{getattr(backend, 'name', '?')}: 预算不足，已跳过（留给兜底通道）")
++                continue
++            if deadline:
++                extra["deadline_s"] = deadline
+             try:
+                 result = backend.chat(
+                     messages, model=model, max_tokens=max_tokens,
+-                    temperature=temperature, tools=tools, **kw,
++                    temperature=temperature, tools=tools, **extra,
+                 )
+                 self._mark_ok(backend)
+                 return result
+@@ -230,12 +313,28 @@ class ProviderRouter:
+     def stream_chat(self, messages, *, model: Optional[str] = None, max_tokens: Optional[int] = None,
+                     temperature: Optional[float] = None, tools: Optional[list] = None, **kw) -> Iterator:
+         errors: list[str] = []
+-        for backend in self._candidates(model):
++        budget = self._auto_budget(model)
++        t0 = time.monotonic()
++        candidates = self._ordered(self._candidates(model))
++        for idx, backend in enumerate(candidates):
++            extra = dict(kw)
++            action, deadline = self._plan(backend, budget, time.monotonic() - t0)
++            if action == "skip":
++                if budget > 0 and time.monotonic() - t0 >= budget:
++                    skipped = [getattr(b, "name", "?") for b in candidates[idx:]]
++                    errors.append(
++                        f"总预算 {budget:.0f}s 已用尽，跳过 {len(skipped)} 个通道：{'、'.join(skipped)}"
++                    )
++                else:
++                    errors.append(f"{getattr(backend, 'name', '?')}: 预算不足，已跳过（留给兜底通道）")
++                continue
++            if deadline:
++                extra["deadline_s"] = deadline
+             iterator = None
+             try:
+                 iterator = backend.stream_chat(
+                     messages, model=model, max_tokens=max_tokens,
+-                    temperature=temperature, tools=tools, **kw,
++                    temperature=temperature, tools=tools, **extra,
+                 )
+                 first = next(iterator)  # 在产生任何输出前失败，可以安全切换下一个后端
+             except StopIteration:
