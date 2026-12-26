@@ -130,3 +130,38 @@
   - 把 `leak_audit` 接进训练前置闸门（训练脚本启动前自动跑，fail 则拒绝启动），需要改 `experiments/` 训练入口，留待与 T227 运行时打通一起做。
   - 回放侧改成「按任务配额 + 优先级采样」（对齐讨论帖的 priority buffer 思路），需先有任务分组标注，T222 仍未闭环。
   - 本轮未做任何模型训练，不宣称任何能力提升。
+
+### 2026-12-26（Kaggle 公开内容学习：智能体轨迹评测 / 结构化评分 / 推理延迟主导项）
+
+- 状态：完成本轮 Kaggle 公开内容浏览（kernels 检索 4 组关键词 + 3 份公开 notebook 的说明性文字阅读）。Kaggle CLI 2.2.6 登录态有效（账号 terryzhangku，凭据仅本机存在，未写入日志/仓库/回复）。未复制任何第三方源码、数据或权重，只登记思想与链接（clean-room）。
+- 学习主题与来源：
+  1. **智能体评测：观测是事后，评测是事前；必须评「工具轨迹」而不只是最终文本**
+     来源：https://www.kaggle.com/code/kaggle5daysofai/day-4b-agent-evaluation
+     核心：可观测性（observability）在问题暴露后才给数据，属被动；评测（evaluation）是主动拦截，靠持续跑评测集提前发现质量退化。智能体与传统软件的根本差异是**非确定性**——用户指令含糊、prompt 小改就换行为、工具调用路径不稳定，所以只比最终回复会漏掉「答案对了但走错路径」的情况。指标分两类：**工具轨迹**（调了哪些工具、参数、顺序）与**最终回复**。做法是把评测集（evalset）与通过阈值（config）拆成两个文件，每次改动重跑同一套 case 做回归检测。
+  2. **评分结果必须结构化可解析，解析失败不能被默认分掩盖**
+     来源：https://www.kaggle.com/code/markishere/day-1-evaluation-and-structured-output
+     核心：开放式输出难量化，所以用 LLM 当评分器时要用 schema 约束输出（否则解析失败被静默填默认分，等于假分）；评估要在**小测试集上快速迭代**，并用来比较不同模型的价格/性能权衡。教程还点明 pointwise（单条绝对打分）与聚合多次运行的做法。
+  3. **推理延迟的主导项是「输入长度 + 输出 token 数」，不是模型大小**
+     来源：https://www.kaggle.com/code/cdeotte/infer-34b-with-vllm
+     核心：34B 模型能在限时内跑完 2.5 万条，靠的是三条工程手段叠加：vLLM 提速、AWQ 4bit 量化避免显存 OOM、把输入截到 1024 token 且只让模型输出 1 个 token。对「跑不动就换模型」的直觉是个反例：**先砍长度再谈换模型**。
+- 对 AmikaNG 的启发：
+  - 我们昨天落地了 `judge_eval.py`（裁判分数校验与聚合），但它只管「评分结果怎么算」，不管「智能体有没有按正确的工具路径做事」。团队现在 30 人派单、多工具调用，恰好缺「轨迹」这一层：一个任务 final 说「已完成」，实际可能没调 `commit`、没跑测试。
+  - `leak_audit` 的判定口径（insufficient 不许冒充 pass）应当沿用到评测：**没有用例、没有轨迹，都不能算通过**。
+  - 回归检测要和团队「驳回—重提」流程对上：同一批 case 在改动前后各跑一次，分数掉超过容差就判回归，而不是靠评审肉眼看 diff。
+  - vLLM 那条属推理侧，登记为路线项：`quant_ab` 上 Kaggle GPU 时应同时记录「输入长度/输出 token 数」对延迟的贡献，否则量化收益会被长度噪声盖住。
+- 落地项（本轮真实实现）：
+  - 新增 `amika_ng/selfmodel/trace_eval.py`（纯标准库、无第三方 ML 依赖）：
+    - `normalize_call()` 把一次工具调用压成（工具名, 键序无关的规范化参数），支持 `{name,args}` 与 `[name,args]` 两种写法；
+    - `compare_trajectory()` 支持 `exact` / `in_order` / `any_order` 三种比对：`in_order` 允许中间夹额外调用但惩罚缺项与乱序，`exact` 要求序列完全一致，`any_order` 只看多重集合；**期望为空时，只有实际也没调工具才给满分**，不允许「没写期望」自动通过；
+    - `check_response()` 做必含/禁含/长度三项确定性检查，空回复一律不通过；
+    - `score_case()` 按 0.6/0.4 加权轨迹与回复；用例既没写期望工具、也没写回复约束时返回 `status=unspecified`、`score=None`，不猜分；
+    - `aggregate()` 给均值、通过率、未达阈值清单；**没有可计分用例时返回 `insufficient`**；
+    - `regression_check()` 只比两次都存在的用例，按容差判定 `regressed`，新/缺用例单列；没有共同用例返回 `insufficient`；
+    - 附带 CLI（`--evalset/--traces/--baseline/--threshold/--tol/--json`），可被流水线直接调用。
+  - 新增 `tests/test_selfmodel_trace_eval.py`（17 项）：参数键序归一、in_order 允许额外调用仍满分、乱序扣分、exact 拒绝多余调用、any_order 忽略顺序、未知模式报错、空期望不白送分、空回复/禁含/长度边界、未声明用例不计分、0.6/0.4 加权精确值、insufficient 保护、回归检出与容差、缺轨迹单列、CLI 端到端。
+- 验证：`test_selfmodel_trace_eval.py` + `test_selfmodel_judge_eval.py` + `test_selfmodel_leak_audit.py` + `test_selfmodel_growth.py` + `test_architecture_qinglong.py` 共 **54 passed**；`scripts/audit_architecture.py` OK（243 模块 = 88 主核 + 155 工具箱，覆盖率 100%，外部 ML 框架违规 0、跨层违规 0、旧 llama/GGUF 残留 0）。
+- 待办（未执行，诚实边界）：
+  - 需要在**真实运行轨迹**上跑一次才能说有效：目前只有工具与测试，没有任何 real trace，不能宣称「评测体系已生效」。
+  - 把 `trace_eval` 接到团队派单流水线（每个任务收工前自动跑一次场景 case），需要先在 `team/` 侧定义 case 集与 trace 落盘格式。
+  - 用户模拟（generative user）属长期项，本轮不涉及。
+  - `quant_ab` 记录「输入长度 / 输出 token 数」维度，需先有 Kaggle GPU 配额可用（研微 T386 在推）。
