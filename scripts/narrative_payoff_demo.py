@@ -1,4 +1,5 @@
-"""叙事伏笔因果回收引擎（原型）。
+# -*- coding: utf-8 -*-
+"""叙事伏笔因果回收引擎（原型 / T406）。
 
 把原创故事中的伏笔、触发条件、因果依赖和回收结果组织为可执行的因果网络：
 - 只允许在全部前置事件已发生时回收伏笔（显式依赖，不做隐含因果推断）
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 import json
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Set
 
 STATUS_OPEN = "open"
@@ -122,7 +123,7 @@ def run_demo() -> int:
     for ev in ["E_blood_awaken", "E_old_woman_gift", "E_hear_bell"]:
         log.append({"step": "event", **eng.add_story_event(ev)})
 
-    # 3. 条件不足：F002 尚缺 E_translate_runes
+    # 3. 条件不足：F002 尚缺 E_translate_runes，必须拒绝
     r = eng.resolve_foreshadow("F002", "断桨龙文补全，指引出沉城入口")
     log.append({"step": "resolve_attempt", **r})
     assert r["ok"] is False and r["error"] == "conditions_not_met"
@@ -138,12 +139,12 @@ def run_demo() -> int:
     log.append({"step": "resolve_attempt", **r})
     assert r["ok"] is False and r["error"] == "already_resolved"
 
-    # 6. 条件齐备的 F001 也可回收
+    # 6. 条件齐备的 F001 成功回收
     r = eng.resolve_foreshadow("F001", "真龙之力苏醒，龙女在沉城钟声中显出真身")
     log.append({"step": "resolve_attempt", **r})
     assert r["ok"] is True
 
-    # 7. 输出（供下一段剧情模块消费）
+    # 7. 输出（含未回收伏笔 F003 与下一段剧情提示），供创作模块消费
     export = eng.export_json()
     print(json.dumps({"log": log, "export": export},
                      ensure_ascii=False, indent=2))
