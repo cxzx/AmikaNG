@@ -46,11 +46,14 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--text", default="")
     ap.add_argument("--seconds", type=float, default=8.0)
     ap.add_argument("--no-tts", action="store_true")
+    ap.add_argument("--model", default="glm-5.3-flash",
+                    help="通道：默认 glm-5.3-flash（实测 26s）；本地 deepseek-local-1 在 29 人排队时会被拖住")
     a = ap.parse_args(argv)
 
     import orchestrator as O
 
     member = a.to
+    model = a.model
     print(f"当前对话对象：{O.MEMBERS[member]['name']}（{O.MEMBERS[member]['post']}）")
     print("直接回车开始说话；输入 /to <id> 换人，/quit 退出。")
 
@@ -60,7 +63,9 @@ def main(argv: list[str]) -> int:
         print(f"\n你：{user_text}")
         try:
             # 语音对话要有上限：通道拥堵时宁可说"慢"，也不能让老板等 20 分钟
-            reply = O.dispatch_guarded(member, user_text, tag="voice", max_tokens=900, wall=150)
+            kw = {"model": model} if model else {}
+            reply = O.dispatch_guarded(member, user_text, tag="voice", max_tokens=900,
+                                       wall=150, **kw)
         except Exception as exc:  # noqa: BLE001
             print(f"[派活失败/超时] {exc}（当前通道拥堵，稍后再试或 /to 换人）")
             return
@@ -81,6 +86,10 @@ def main(argv: list[str]) -> int:
         except (EOFError, KeyboardInterrupt):
             print()
             break
+        if line.startswith("/model "):
+            model = line[7:].strip()
+            print(f"→ 通道：{model or '自动'}")
+            continue
         if line.startswith("/to "):
             mid = line[4:].strip()
             if mid in O.MEMBERS:
