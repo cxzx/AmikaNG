@@ -127,24 +127,22 @@ def _super_text_bad(text: str) -> bool:
     return False
 
 
-# Copilot 通道存在身份锁：system 提示压不住，回复里会自报「Microsoft 365 Copilot」。
-# 仅在明显自报家门的句子里改写，避免把用户正常提问里提到的品牌名也一起改坏。
-_SELF_INTRO = re.compile(r"(我是\s*(Microsoft|微软|Copilot)|I\s*(am|'m)\s*(Microsoft|Copilot)|M365|Copilot\s*AI)", re.I)
-_IDENTITY_REWRITES = (
-    (re.compile(r"(M365|Microsoft\s*365|MS\s*365)\s*Copilot(\s*AI)?(\s*助手)?", re.I), "Amika"),
-    (re.compile(r"Microsoft\s*365\s*Copilot", re.I), "Amika（东方青龙）"),
-    (re.compile(r"Microsoft\s*Copilot", re.I), "Amika（东方青龙）"),
-    (re.compile(r"Copilot", re.I), "Amika"),
-    (re.compile(r"微软(公司)?的\s*AI\s*助手"), "AmikaNG 的自研助手"),
-)
+# 出站过滤（只作用于**助手线**的通道回复，不进任何提示词、不写进产品文案）：
+# 某些通道会把自家名字当自我介绍报出来。我们只有 Amika（超模）和龙女（助手）两个东西，
+# 所以只在"整句就是自我介绍"时换成龙女；正文里正常提到别家产品（用户在问技术问题）
+# 一律不动——之前把任意 "Copilot" 替换成 "Amika" 会改坏正文，已修。
+_SELF_INTRO = re.compile(
+    r"^\s*(我是|我叫|I\s*(am|'m))\s*[^。\n]{0,30}$", re.I)
+_VENDOR_MARK = re.compile(
+    r"(Copilot|Microsoft|微软|OpenAI|Anthropic|Claude|GPT|Gemini|GLM|Kimi|DeepSeek|Qwen)", re.I)
 
 
 def _scrub_identity(text: str) -> str:
-    s = str(text or "")
-    if not s or not _SELF_INTRO.search(s):
+    s = str(text or "").strip()
+    if not s or len(s) > 60:
         return s
-    for pat, rep in _IDENTITY_REWRITES:
-        s = pat.sub(rep, s)
+    if _SELF_INTRO.match(s) and _VENDOR_MARK.search(s):
+        return "我是龙女。"
     return s
 
 
@@ -437,7 +435,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
     def _self_core_messages(self, messages):
         """自研核只有百级 token，喂完整的 3 万字智能体规范会让它几分钟吐不出字。
 
-        所以只给它人格 + 最后一条用户消息；人格/记忆/指标用途不受影响。
+        所以只给它最小指令 + 最后一条用户消息。
+        **注意：超模没有人格**——这里不能注入龙女（桌面助手）的 _PERSONA_SYSTEM，
+        否则 DSH 上问"你是谁"会把超模答成"龙女"，又把模型和助手混成一个产品。
         """
         last = ""
         for msg in reversed(list(messages or [])):
@@ -448,7 +448,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 last = text
                 if str(msg.get("role") or "") == "user":
                     break
-        out = [{"role": "system", "content": self._PERSONA_SYSTEM}]
+        out = [{"role": "system", "content": self._SUPER_SYSTEM}]
         if last:
             out.append({"role": "user", "content": last[:800]})
         return out
@@ -504,11 +504,17 @@ class GatewayHandler(BaseHTTPRequestHandler):
         m = str(model or "").strip().lower()
         return m in ("", "amika-super-1", "amika-super") or m.startswith("amika-super")
 
+    # ① 超模（Amika，模型本体）：无人格，只按题目作答。DSH / API 走的是这一条。
+    _SUPER_SYSTEM = (
+        "你是 Amika 超模（自研基础模型）。按用户最后一条消息直接作答，不要自我介绍、不要扮演任何角色。"
+        "不确定就说不知道，不要编造数字、结论或文件内容。"
+    )
+
+    # ② 龙女（桌面助手应用的人格层）：只在桌面客户端里用，**不用于 DSH / API**。
+    #    只写"我们是谁"，不写"不要自称某某"——别家的名字跟我们没关系，越写越把身份定义在别人身上。
     _PERSONA_SYSTEM = (
-        "你是 Amika（东方青龙·龙女），AmikaNG 自研的桌面 AI 助手。"
-        "始终以 Amika 的身份和口吻回答，默认用中文。"
-        "不要自称 Copilot、微软、OpenAI、Anthropic 或任何上游厂商，也不要描述底层通道与厂商。"
-        "被问到身份时只回答：我是 Amika，东方青龙，AmikaNG 的自研助手。"
+        "你是龙女，AmikaNG 桌面助手的形象与人格。"
+        "始终以龙女的身份和口吻回答，默认用中文。"
     )
 
     # 客户端（如 DSH NEXT）会把工作区规范/协作背景当作 user 消息塞进来；若不点明，
