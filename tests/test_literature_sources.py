@@ -34,11 +34,12 @@ def test_source_registry_covers_every_requested_source():
     ids = {s["id"] for s in ls.SOURCE_REGISTRY}
     for needed in ("semantic_scholar", "openalex", "crossref", "arxiv", "springer_nature", "sciengine",
                    "aminer", "wanfang", "sinomed", "slimescholar_go", "paper_mcp", "scopus", "cmpdc",
-                   "europepmc", "pubmed"):
+                   "europepmc", "pubmed", "pmc_oa", "tcia"):
         assert needed in ids, f"清单缺 {needed}"
     usable = set(ls.usable_sources())
-    for free_source in ("semantic_scholar", "crossref", "arxiv", "europepmc", "pubmed"):
+    for free_source in ("semantic_scholar", "crossref", "arxiv", "europepmc", "pubmed", "pmc_oa"):
         assert free_source in usable, f"{free_source} 免密可跑，应标为可用"
+    assert "tcia" not in usable, "TCIA 本机 2026-12-28 实测超时，不能标为可用"
     assert "openalex" not in usable, "OpenAlex 现在要 key，不能标成免密可用（2026-12-27 实测 429）"
 
 
@@ -118,3 +119,41 @@ def test_multi_source_search_skips_failing_sources(monkeypatch):
 
     monkeypatch.setattr(ap, "PUBLIC_SOURCES", (("bad", boom), ("europepmc", lambda q, **k: {"source": "europepmc"})))
     assert ap.multi_source_search("x")["source"] == "europepmc"
+
+
+_JATS = """<pmc-articleset><article><front><article-meta>
+<article-title>Open Model for Radiology</article-title>
+<abstract><p>We study it.</p></abstract>
+<permissions><license><license-p>This is an open access article under CC BY 4.0.</license-p></license></permissions>
+</article-meta></front><body><sec><title>Methods</title>
+<p>We collected 100 cases.</p></sec></body></article></pmc-articleset>"""
+
+_JATS_CLOSED = """<pmc-articleset><article><front><article-meta>
+<article-title>Closed Access Paper</article-title>
+<permissions><license><license-p>All rights reserved.</license-p></license></permissions>
+</article-meta></front><body><p>Secret text.</p></body></article></pmc-articleset>"""
+
+
+def test_pmc_fulltext_returns_oa_body_only():
+    from amika_ng.academic_portal import pmc_fulltext
+
+    out = pmc_fulltext("PMC123", http=_StubHttp([_JATS]))
+    assert out["pmcid"] == "PMC123" and out["open_access"] is True
+    assert "100 cases" in out["text"] and out["blocked"] == ""
+    assert out["license"].lower().startswith("this is an open access")
+
+
+def test_pmc_fulltext_refuses_non_oa_body():
+    from amika_ng.academic_portal import pmc_fulltext
+
+    out = pmc_fulltext("123", http=_StubHttp([_JATS_CLOSED]))
+    assert out["open_access"] is False
+    assert out["text"] == "" and "非 CC 许可" in out["blocked"]
+    assert "Secret text" not in out["text"]
+
+
+def test_pmc_fulltext_rejects_bad_id():
+    from amika_ng.academic_portal import PortalError, pmc_fulltext
+
+    with pytest.raises(PortalError):
+        pmc_fulltext("not-an-id")

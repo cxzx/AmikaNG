@@ -445,6 +445,8 @@ def semantic_scholar_search(query: str, page: int = 1, size: int = 20, http: Htt
 
 
 EUROPEPMC_API = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
+PMC_EFETCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
+OA_LICENSES = ("cc by", "cc-by", "cc0", "creative commons attribution", "open access")
 PUBMED_ESEARCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
 PUBMED_EFETCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
 
@@ -495,16 +497,34 @@ def europepmc_search(query: str, page: int = 1, size: int = 20, http: HttpSessio
             "results": results, "source": "europepmc"}
 
 
+def ncbi_identity() -> dict:
+    """NCBI 调用身份：email + tool 必填，api_key 可选（免费申请，3 次/秒 → 10 次/秒）。
+
+    参考 cnblogs 那篇 PubMed 实战的结论：不写 email 会被拒；有 key 才谈得上批量。
+    这里不引 biopython，只用标准库，限流由调用方按 key 有无决定（见 ncbi_batch_size）。
+    """
+    return {"tool": os.environ.get("AMIKA_PUBMED_TOOL", "AmikaNG"),
+            "email": os.environ.get("AMIKA_PUBMED_EMAIL", "amikang@example.com"),
+            **({"api_key": os.environ["AMIKA_NCBI_API_KEY"]} if os.environ.get("AMIKA_NCBI_API_KEY") else {})}
+
+
+def ncbi_rate() -> tuple[int, float]:
+    """返回 (单批上限, 请求间隔秒)：有 key 10 次/秒、单批 200；无 key 3 次/秒、单批 100。"""
+    if os.environ.get("AMIKA_NCBI_API_KEY"):
+        return 200, 0.11
+    return 100, 0.34
+
+
 def pubmed_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
     """PubMed E-utilities 免密检索（esearch + efetch，XML 轻量解析）。"""
     query = (query or "").strip()
     if not query:
         raise PortalError("检索词为空")
     http = http or HttpSession(timeout=25.0)
-    page, size = max(1, int(page)), max(1, min(100, int(size)))
-    mail = os.environ.get("AMIKA_PUBMED_EMAIL", "amikang@example.com")
-    tool = os.environ.get("AMIKA_PUBMED_TOOL", "AmikaNG")
-    common = {"db": "pubmed", "term": query, "tool": tool, "email": mail,
+    batch, _gap = ncbi_rate()
+    page, size = max(1, int(page)), max(1, min(batch, int(size)))
+    ident = ncbi_identity()
+    common = {"db": "pubmed", "term": query, **ident,
               "retstart": str((page - 1) * size), "retmax": str(size)}
     r = http.request(PUBMED_ESEARCH + "?" + urllib.parse.urlencode({**common, "retmode": "json"}),
                      headers={"Accept": "application/json"})
@@ -520,7 +540,7 @@ def pubmed_search(query: str, page: int = 1, size: int = 20, http: HttpSession |
     if not ids:
         return {"query": query, "page": page, "size": size, "total": total, "results": [], "source": "pubmed"}
     r2 = http.request(PUBMED_EFETCH + "?" + urllib.parse.urlencode(
-        {"db": "pubmed", "id": ",".join(ids), "retmode": "xml", "tool": tool, "email": mail}),
+        {"db": "pubmed", "id": ",".join(ids), "retmode": "xml", **ident}),
         headers={"Accept": "application/xml"})
     if r2["status"] != 200:
         raise PortalError(f"PubMed efetch 失败（status={r2['status']}）")
@@ -549,6 +569,55 @@ def pubmed_search(query: str, page: int = 1, size: int = 20, http: HttpSession |
         })
     return {"query": query, "page": page, "size": size, "total": total,
             "results": results, "source": "pubmed"}
+
+
+def pmc_fulltext(pmcid: str, *, allow_non_oa: bool = False, http: HttpSession | None = None) -> dict:
+    """PMC 开放获取全文（JATS XML）：只对许可为 CC/开放获取的文章返回正文。
+
+    - `pmcid` 可写 `PMC13885103` 或纯数字。
+    - 非 OA（没有 CC 系许可）默认**只返回元数据**，`text` 留空并给出 `blocked` 原因；
+      不绕过订阅墙、不把"能抓到"当成"有权用"。
+    - 只取正文段落，不取参考文献表；单篇截断到 60,000 字符，避免把整本期刊拖进语料。
+    """
+    import xml.etree.ElementTree as ET
+
+    pid = re.sub(r"(?i)^pmc", "", str(pmcid or "").strip())
+    if not pid.isdigit():
+        raise PortalError(f"PMCID 格式不对：{pmcid}")
+    http = http or HttpSession(timeout=40.0)
+    params = {"db": "pmc", "id": pid, "retmode": "xml", **ncbi_identity()}
+    r = http.request(PMC_EFETCH + "?" + urllib.parse.urlencode(params), headers={"Accept": "application/xml"})
+    if r["status"] != 200:
+        raise PortalError(f"PMC efetch 失败（status={r['status']}）")
+    try:
+        root = ET.fromstring(r["body"])
+    except ET.ParseError as e:
+        raise PortalError(f"PMC 返回非 XML：{e}") from e
+
+    def all_text(el) -> str:
+        return re.sub(r"\s+", " ", "".join(el.itertext())).strip() if el is not None else ""
+
+    art = root.find(".//article") or root
+    title = all_text(art.find(".//article-title"))
+    license_txt = " ".join(all_text(e) for e in art.findall(".//license")).lower()
+    is_oa = any(k in license_txt for k in OA_LICENSES)
+    abstract = " ".join(all_text(e) for e in art.findall(".//abstract"))
+    body_parts = []
+    body = art.find(".//body")
+    if body is not None:
+        for sec in body.iter():
+            if sec.tag in ("p", "title"):
+                t = all_text(sec)
+                if t:
+                    body_parts.append(t)
+    body_text = "\n".join(body_parts)[:60000]
+    if not is_oa and not allow_non_oa:
+        body_text = ""
+    return {"pmcid": f"PMC{pid}", "title": title, "abstract": abstract, "text": body_text,
+            "license": license_txt[:120] or "unknown", "open_access": is_oa,
+            "chars": len(body_text),
+            "blocked": "" if (is_oa or allow_non_oa) else "非 CC 许可：只留元数据，不取正文",
+            "url": f"https://pmc.ncbi.nlm.nih.gov/articles/PMC{pid}/"}
 
 
 PUBLIC_SOURCES = (("semantic_scholar", semantic_scholar_search), ("openalex", openalex_search),

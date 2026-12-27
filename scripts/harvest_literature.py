@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from amika_ng.academic_portal import (arxiv_search, crossref_search,  # noqa: E402
-                                      europepmc_search, pubmed_search)
+                                      europepmc_search, pmc_fulltext, pubmed_search)
 
 # 默认主题：覆盖《从零开始写大模型》与《多模态大模型》两本书的落点 + 医学/Agent
 DEFAULT_TOPICS = [
@@ -96,6 +96,7 @@ def harvest(topics: list[str], per_topic: int, out: Path, *, sleep_s: float = CA
     seen = existing_keys(out)
     added = kept = skipped = 0
     per_source: dict[str, int] = {}
+    written: list[dict] = []
     with out.open("a", encoding="utf-8") as fh:
         for topic in topics:
             got = 0
@@ -119,7 +120,7 @@ def harvest(topics: list[str], per_topic: int, out: Path, *, sleep_s: float = CA
                     if key in seen:
                         continue
                     seen.add(key)
-                    fh.write(json.dumps({
+                    rec = {
                         "key": key,
                         "text": text,
                         "title": row.get("title") or "",
@@ -130,7 +131,9 @@ def harvest(topics: list[str], per_topic: int, out: Path, *, sleep_s: float = CA
                         "query": topic,
                         "license": ("open-access" if row.get("open_access") else "metadata-only"),
                         "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    }, ensure_ascii=False) + "\n")
+                    }
+                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                    written.append(rec)
                     added += 1
                     kept += 1
                     got += 1
@@ -139,7 +142,56 @@ def harvest(topics: list[str], per_topic: int, out: Path, *, sleep_s: float = CA
                 time.sleep(sleep_s)
             print(f"[lit] 「{topic}」新增 {got} 条", flush=True)
     return {"topics": len(topics), "added": added, "skipped_short": skipped,
-            "per_source": per_source, "out": str(out), "total_lines": len(seen)}
+            "per_source": per_source, "out": str(out), "total_lines": len(seen),
+            "records": written}
+
+
+def harvest_fulltext(rows: list[dict], out: Path, cap: int, *, sleep_s: float = 0.4) -> dict:
+    """把已入库、带 PMC 链接的条目补成开放获取全文（只收 CC 许可）。"""
+    if cap <= 0:
+        return {"requested": 0, "saved": 0, "blocked": 0}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    done = existing_keys(out)
+    saved = blocked = 0
+    for row in rows:
+        if saved >= cap:
+            break
+        m = re.search(r"PMC(\d+)", row.get("url") or "")
+        if not m:
+            continue
+        pmcid = "PMC" + m.group(1)
+        if pmcid in done:
+            continue
+        try:
+            art = pmc_fulltext(pmcid)
+        except Exception as e:  # 单篇失败不影响整批
+            print(f"[lit] 全文 {pmcid} 失败：{type(e).__name__}: {str(e)[:70]}", flush=True)
+            time.sleep(sleep_s)
+            continue
+        if not art.get("text"):
+            blocked += 1
+            done.add(pmcid)
+            time.sleep(sleep_s)
+            continue
+        with out.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({
+                "key": pmcid,
+                "text": art["title"] + "。" + art["text"],
+                "title": art["title"],
+                "db": "PMC",
+                "source": "pmc_oa",
+                "url": art["url"],
+                "date": row.get("date") or "",
+                "query": row.get("query") or "",
+                "license": art["license"],
+                "open_access": True,
+                "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            }, ensure_ascii=False) + "\n")
+        done.add(pmcid)
+        saved += 1
+        print(f"[lit] 全文 {pmcid} {art['chars']} 字符", flush=True)
+        time.sleep(sleep_s)
+    return {"requested": cap, "saved": saved, "blocked": blocked, "out": str(out)}
 
 
 def main() -> int:
@@ -149,6 +201,9 @@ def main() -> int:
     ap.add_argument("--per-topic", type=int, default=25)
     ap.add_argument("--out", default="data/corpus_lit/abstracts.jsonl")
     ap.add_argument("--report", default="eval/reports/literature_harvest.json")
+    ap.add_argument("--fulltext", type=int, default=0,
+                    help="再补多少篇 PMC 开放获取全文（只收 CC 许可，0 表示不取）")
+    ap.add_argument("--fulltext-out", default="data/corpus_lit/fulltext.jsonl")
     a = ap.parse_args()
 
     if a.topics:
@@ -163,6 +218,11 @@ def main() -> int:
     t0 = time.time()
     stats = harvest(topics, a.per_topic, out)
     stats["sec"] = round(time.time() - t0, 1)
+    if a.fulltext > 0:
+        ft_out = Path(a.fulltext_out) if Path(a.fulltext_out).is_absolute() else ROOT / a.fulltext_out
+        stats["fulltext"] = harvest_fulltext(stats.pop("records", []), ft_out, a.fulltext)
+    else:
+        stats.pop("records", None)
     rep = Path(a.report) if Path(a.report).is_absolute() else ROOT / a.report
     rep.parent.mkdir(parents=True, exist_ok=True)
     rep.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")

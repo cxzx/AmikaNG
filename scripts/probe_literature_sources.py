@@ -46,6 +46,10 @@ CASES = [
     ("elsevier_data_page", "GET", "https://www.elsevier.cn/products/scopus/data/", None, {}),
     ("cmpdc_home", "GET", "https://cmpdc.iphy.ac.cn/", None, {}),
     ("cmpdc_news_413", "GET", "https://cmpdc.iphy.ac.cn/news/detail/413", None, {}),
+    ("pmc_oa_efetch", "GET",
+     "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id=13885103&retmode=xml", None, {}),
+    ("tcia_v4", "GET",
+     "https://services.cancerimagingarchive.net/services/v4/TCIA/query/getCollectionValues", None, {}),
 ]
 
 
@@ -60,6 +64,17 @@ def build(url: str):
 
 
 def run(name: str, method: str, url: str, payload, headers: dict) -> dict:
+    """单次探针；网络类异常重试一次再记失败（Clash 出口偶发 SSL EOF，不是源挂了）。"""
+    first = _run_once(name, method, url, payload, headers)
+    if not first["ok"] and first.get("status") is None:
+        time.sleep(1.0)
+        second = _run_once(name, method, url, payload, headers)
+        second["retried"] = True
+        return second
+    return first
+
+
+def _run_once(name: str, method: str, url: str, payload, headers: dict) -> dict:
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
     hdrs = {"User-Agent": "AmikaNG-literature-probe/1.0", "Accept": "application/json"}
     if body is not None:
