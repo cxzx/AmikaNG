@@ -1,0 +1,165 @@
+{
+  "_note": "五条线不止五条：老板 2026-12-26 明确「等等……都需要每天开会讨论」，所以这里用注册表驱动，加线只改这个文件、不改代码。每线每天一次，时间错开 45 分钟，避免同时开会打满通道。",
+  "budget_cap_ratio": 0.6,
+  "lines": [
+    {
+      "key": "学习",
+      "hour": 10,
+      "minute": 0,
+      "material": "study",
+      "panel": [
+        "mingshu",
+        "xuanpu",
+        "guanlan",
+        "yanwei"
+      ],
+      "purpose": "今天在 Kaggle 社区学到什么、据此改哪个文件"
+    },
+    {
+      "key": "学术",
+      "hour": 10,
+      "minute": 45,
+      "material": "arxiv",
+      "panel": [
+        "mingshu",
+        "guanlan",
+        "xuanpu",
+        "m24",
+        "suwen",
+        "lizhun"
+      ],
+      "purpose": "学术结论能不能用、证据够不够、下一步怎么验"
+    },
+    {
+      "key": "科研",
+      "hour": 11,
+      "minute": 30,
+      "material": "ideas",
+      "panel": [
+        "mingshu",
+        "xuanpu",
+        "yanwei",
+        "yanzhou",
+        "lizhun"
+      ],
+      "purpose": "今天复现哪一条、单变量怎么控、验收看什么数"
+    },
+    {
+      "key": "技术",
+      "hour": 12,
+      "minute": 15,
+      "material": "board",
+      "panel": [
+        "mingshu",
+        "moyan",
+        "changeng",
+        "tingyun",
+        "bailu"
+      ],
+      "purpose": "今天先修哪个技术问题、谁修、怎么验"
+    },
+    {
+      "key": "设计",
+      "hour": 13,
+      "minute": 0,
+      "material": "board",
+      "panel": [
+        "mingshu",
+        "qinglan",
+        "tingyun",
+        "songjian"
+      ],
+      "purpose": "今天出哪一版设计（立绘/2.5D/Live2D/UI 其一）、交付物在哪"
+    },
+    {
+      "key": "产品",
+      "hour": 13,
+      "minute": 45,
+      "material": "board",
+      "panel": [
+        "mingshu",
+        "moyan",
+        "yunchi",
+        "qinglan"
+      ],
+      "purpose": "产品本周砍什么、加什么，用户可见的变化是哪一条"
+    },
+    {
+      "key": "经营",
+      "hour": 14,
+      "minute": 30,
+      "material": "wallet",
+      "panel": [
+        "mingshu",
+        "jiran",
+        "yunchi",
+        "moyan"
+      ],
+      "purpose": "钱够不够撑到月底、今天接单/降本各做什么"
+    },
+    {
+      "key": "评测",
+      "hour": 15,
+      "minute": 15,
+      "material": "board",
+      "panel": [
+        "mingshu",
+        "m24",
+        "bailu",
+        "xuanpu"
+      ],
+      "purpose": "评测集与准出门槛今天推进哪一项、样本从哪来"
+    },
+    {
+      "key": "语音",
+      "hour": 16,
+      "minute": 0,
+      "material": "board",
+      "panel": [
+        "mingshu",
+        "m27",
+        "ninghui",
+        "tingyun"
+      ],
+      "purpose": "语音链路（TTS/ASR/情绪）今天修哪一段、怎么验"
+    },
+    {
+      "key": "人力",
+      "hour": 16,
+      "minute": 45,
+      "material": "board",
+      "panel": [
+        "mingshu",
+        "zhiwei",
+        "caiwei",
+        "shouzhuo"
+      ],
+      "purpose": "谁闲谁忙、要不要招人/调岗，今天定一个人事动作"
+    },
+    {
+      "key": "法务",
+      "hour": 17,
+      "minute": 30,
+      "material": "board",
+      "panel": [
+        "mingshu",
+        "zhiheng",
+        "jiran"
+      ],
+      "purpose": "合规红线有没有踩、素材/模型授权与标注是否齐"
+    },
+    {
+      "key": "文档",
+      "hour": 18,
+      "minute": 15,
+      "material": "board",
+      "panel": [
+        "mingshu",
+        "songjian",
+        "shiqu",
+        "guanlan"
+      ],
+      "purpose": "今天补哪份文档/交付说明，谁写、什么时候交"
+    }
+  ]
+}

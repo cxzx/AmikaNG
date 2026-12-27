@@ -1,0 +1,35 @@
+{
+ "official_in_per_m": 2.0,
+ "official_out_per_m": 8.0,
+ "discount": 0.1,
+ "daily_alert_yuan": 30.0,
+ "hard_stop_yuan": 2.9,
+ "auto_managed": true,
+ "glm": {
+  "in_per_m": 4.0,
+  "out_per_m": 16.0,
+  "discount": 0.025
+ },
+ "free_first": true,
+ "note_free_first": "2026-12-25 老板定调：付费 API 只作兜底；超告警线只告警不停止干活",
+ "web_account_channels": "blocked",
+ "note_web_account": "2026-12-25 老板定调：内部数据必须留在本地。网页账号通道（DeepSeek 网页版等）默认清洗后放行——剥本机路径/邮箱/令牌/内部任务号，调用后删临时会话，每10分钟清扫残留；如需彻底禁用改成 blocked",
+ "paid_fallback_cap_yuan": 3.0,
+ "paid_fallback_note": "付费 API 仅作兜底：超时先原通道加时重试(timeout_rebounce)，免费全挂才落最便宜付费(deepseek-v4.1-flash)，当日付费超此额度后只允许每任务 1 次 last_resort",
+ "copilot_max_per_hour": 40,
+ "copilot_note": "2026-12-25 修复：Copilot 每调用一次就在老板账号里新建/续写会话，微软按账号限流（他本人打开 Copilot 也提示请求过多）。给硬配额 12 次/小时，超了团队自动走 GLM/Kimi/DeepSeek 网页；同时 copilot 已移出每 2 分钟的主动探活，只靠真实调用回灌状态。",
+ "paid_wallet_yuan": 106.5872,
+ "paid_wallet_until": "2027-01-31",
+ "paid_share_interval": 4,
+ "paid_budget_note": "2026-12-25 老板定：muchenyun 余额 ¥110.28 要撑到 2027-01-31（38 天→约 ¥2.90/天）。付费不再「能省就省」也不「可劲用」：每日额度=余额/剩余天数（自动随日期收缩），并按每 4 单 1 单主动走最便宜的付费档（deepseek-v4.1-flash），其余免费优先，超当日额度即停付费。",
+ "wallet_models_note": "2026-12-25 账单核对：muchenyun 上 deepseek-v4*、glm-5.3*、kimi-k3.2-flash 全部从同一份余额扣（单价元/次：glm-5.3-flash 0.0013 / glm-5.3 0.0015 / kimi 0.0023 / ds-v4.1-flash 0.0036 / ds-v4-pro 0.0150）。之前把 glm/kimi 当「免费」是错的，已并入计费口径。",
+ "paid_wallet_synced_at": "2026-12-26T12:56:16",
+ "paid_daily_budget_synced": 2.881,
+ "paid_wallet_source": "muchenyun api (/api/v1/user/profile)",
+ "paid_single_call_cap_yuan": 0.05,
+ "paid_model_whitelist": [
+  "deepseek-v4-pro"
+ ],
+ "paid_whitelist_scope": "仅 priority=1（P0 攻坚/评审/对外交付）任务可落到贵价按量模型；其余任务被调度器剔除",
+ "budget_meeting_note": "2026-12-26 预算会议（明枢/墨岩/计然/长庚/云迟）决议：日额度 2.90 硬闸、超线只走免费通道、deepseek-v4-pro 从全局兜底链摘除只留 P0 白名单、每日成本日报（云迟）+ 台账（计然）。"
+}
