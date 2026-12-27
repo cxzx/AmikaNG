@@ -64,13 +64,17 @@ def classify(text: str) -> str:
     return best
 
 
-def one(mid: str) -> tuple[str, str, str]:
+def one(args: tuple[str, str]) -> tuple[str, str, str]:
+    mid, model = args
     m = O.MEMBERS[mid]
     out = OUT / f"{mid}.md"
     q = PROMPT.format(notes=NOTES, out=out, name=m["name"], post=m["post"])
     t0 = time.time()
     try:
-        O.dispatch(mid, q, tag="ideas", max_tokens=900)
+        # 会员主模型常是 claude-opus 走 Copilot，单次可能拖到分钟级；
+        # 收想法是短活，统一压到最快通道 + 只重试一次，否则 29 份要跑一下午。
+        O.dispatch(mid, q, tag="ideas", max_tokens=900, model=model,
+                   retries=1, timeout=100)
     except Exception as exc:  # noqa: BLE001
         return mid, "fail", f"{type(exc).__name__}: {exc}"[:160]
     if not out.exists():
@@ -117,12 +121,13 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--model", default="copilot")
     a = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
     ids = [x.strip() for x in a.only.split(",") if x.strip()] or list(O.MEMBERS)
     done, fail = [], []
     with ThreadPoolExecutor(max_workers=max(1, a.workers)) as ex:
-        futs = {ex.submit(one, mid): mid for mid in ids}
+        futs = {ex.submit(one, (mid, a.model)): mid for mid in ids}
         for f in as_completed(futs):
             mid, state, note = f.result()
             (done if state == "ok" else fail).append((mid, note))
