@@ -158,84 +158,32 @@ class AmikaBrain:
             self.stats["calls"] += 1
         text = last_user_text(messages)
         mode = self.mode
-        # 自研只做测评与训练：strict 模式下**不许**用本地大模型或云端模型替它作答。
-        # 以前 complement/own 遇到"低置信度"会 escalated 到 router，然后把第三方文本当自研输出返回——
-        # 这是"遮丑"，也是老板在 DSH 上看着像能回、实际不是自研的原因。默认 strict。
-        strict = self.sc.get("self_strict", True) is not False
-        if (not self.enabled) or (mode == "remote" and not strict):
+        # 自研只做测评与训练：**没有**"自研答不好就换第三方顶上"的分支。
+        # 这里以前有 escalated 到 router 再把第三方文本当自研结果返回的路径（遮丑），已删除。
+        if (not self.enabled) or mode == "remote":
             return self._router_chat(messages, max_tokens=max_tokens, temperature=temperature, **kw)
         if not self.self_ready():
             with self._lock:
                 self.stats["self_fallback"] += 1
-            if strict:
-                raise BackendUnavailable(
-                    "自研模型未就绪（权重没加载/文件缺失）。自研仅做测评与训练，不会用第三方模型代替它作答。")
-            return self._router_chat(messages, max_tokens=max_tokens, temperature=temperature, **kw)
+            raise BackendUnavailable(
+                "自研模型未就绪（权重没加载/文件缺失）。自研仅做测评与训练，不会用第三方模型代替它作答。")
 
-        if strict:
-            # 严格模式：只跑自研核，输出好坏都原样返回，并标 degraded 供评测/汇报区分。
-            out = self._gen_self(text, max_tokens=max_tokens, temperature=temperature)
-            ok = self._acceptable(out)
-            with self._lock:
-                self.stats["self"] += 1
-                if not ok:
-                    self.stats["self_degraded"] = self.stats.get("self_degraded", 0) + 1
-            if not out.get("text"):
-                raise BackendUnavailable("自研模型本次没有产出文本（真实能力缺口，未用第三方顶替）")
-            res = self._to_result(out)
-            try:
-                res.raw["degraded"] = not ok
-                res.raw["strict"] = True
-            except Exception:
-                pass
+        out = self._gen_self(text, max_tokens=max_tokens, temperature=temperature)
+        ok = self._acceptable(out)
+        with self._lock:
+            self.stats["self"] += 1
             if not ok:
-                self._log_escalation(text, out, "degraded_strict_no_fallback")
-            return res
-
-        if mode == "own" or should_try_self(text):
-            out = self._gen_self(text, max_tokens=max_tokens, temperature=temperature)
-            if self._acceptable(out):
-                with self._lock:
-                    self.stats["self"] += 1
-                return self._to_result(out)
-            self._log_escalation(text, out, "low_confidence")
-            if self.router is None:
-                if out.get("text"):
-                    with self._lock:
-                        self.stats["self"] += 1
-                    return self._to_result(out)
-                raise BackendUnavailable("自研模型回答未通过质量校验，且未配置本地大模型")
-            try:
-                res = self._router_chat(messages, max_tokens=max_tokens, temperature=temperature, **kw)
-                with self._lock:
-                    self.stats["escalated"] += 1
-                return res
-            except Exception:
-                with self._lock:
-                    self.stats["router_fail"] += 1
-                if out.get("text"):
-                    with self._lock:
-                        self.stats["self"] += 1
-                    return self._to_result(out)
-                raise
-
-        # complement 模式下复杂请求 → 大模型优先，大模型挂了用自研兜底
+                self.stats["self_degraded"] = self.stats.get("self_degraded", 0) + 1
+        if not out.get("text"):
+            raise BackendUnavailable("自研模型本次没有产出文本（真实能力缺口，未用第三方顶替）")
+        res = self._to_result(out)
         try:
-            res = self._router_chat(messages, max_tokens=max_tokens, temperature=temperature, **kw)
-            with self._lock:
-                self.stats["remote"] += 1
-            return res
+            res.raw["degraded"] = not ok
         except Exception:
-            with self._lock:
-                self.stats["router_fail"] += 1
-            if self.router is None:
-                raise BackendUnavailable("复杂请求需要本地大模型，但当前未配置可用的推理后端")
-            out = self._gen_self(text, max_tokens=max_tokens, temperature=temperature)
-            if out.get("text"):
-                with self._lock:
-                    self.stats["self_fallback"] += 1
-                return self._to_result(out)
-            raise
+            pass
+        if not ok:
+            self._log_escalation(text, out, "degraded_no_fallback")
+        return res
 
     def _gen_self(self, text: str, *, max_tokens=None, temperature=None) -> dict:
         sc = self.sc

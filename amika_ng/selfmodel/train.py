@@ -270,6 +270,98 @@ def _restore_opt_state(opt: AdamW, dir_path: Path, prev: dict) -> tuple[int, boo
     return int(opt.t), True
 
 
+class DistillRequiredError(RuntimeError):
+    """训练必须包含蒸馏阶段，但没找到任何蒸馏语料。"""
+
+
+def distill_stage_pairs(cfg=None, paths=None, *, min_pairs: int = 40,
+                        required: bool = True, log=None) -> tuple:
+    """**训练必经阶段：教师蒸馏。**
+
+    教师（云端 key / Copilot 直连 / 本地大模型）只服务研发与训练，蒸馏产物落盘成语料，
+    再并进自研超模的训练集；推理链路里永远不调用教师。
+
+    蒸馏语料来源（合并去重）：
+      1. `conversations.jsonl` 里 `source` 以 `distill` 开头的样本（distill_data 的产物）；
+      2. `<store>/distill/*.jsonl`（外部导出的教师对话，逐行 {user,assistant} 或 {instruction,output}）；
+      3. `supertrain.TEACHER_PAIRS`（教师示范语料，覆盖身份/多模态/记忆/语音/工具调用）。
+
+    返回 (pairs, meta)。`required=True` 且一条蒸馏语料都没有时抛 DistillRequiredError，
+    不做"没蒸馏也当训练过"的含糊处理。
+    """
+    pairs: list = []
+    seen = set()
+    counts = {"conversations": 0, "files": 0, "teacher_pairs": 0}
+
+    def _add(u, a, bucket):
+        u = str(u or "").strip()
+        a = str(a or "").strip()
+        if len(u) < 2 or len(a) < 2:
+            return
+        key = (u, a)
+        if key in seen:
+            return
+        seen.add(key)
+        pairs.append((u, a))
+        counts[bucket] += 1
+
+    paths = paths if isinstance(paths, dict) else model_paths(cfg)
+    conv = paths.get("conversations")
+    try:
+        if conv is not None and Path(conv).is_file():
+            for line in Path(conv).read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except Exception:
+                    continue
+                if not isinstance(row, dict):
+                    continue
+                if not str(row.get("source") or "").startswith("distill"):
+                    continue
+                _add(row.get("user"), row.get("assistant"), "conversations")
+    except Exception:
+        pass
+
+    try:
+        ddir = Path(paths.get("dir") or ".")
+        for f in sorted((ddir / "distill").glob("*.jsonl")) if (ddir / "distill").is_dir() else []:
+            for line in f.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except Exception:
+                    continue
+                if not isinstance(row, dict):
+                    continue
+                _add(row.get("user") or row.get("instruction") or row.get("prompt"),
+                     row.get("assistant") or row.get("output") or row.get("response"), "files")
+    except Exception:
+        pass
+
+    try:
+        from ..supertrain import TEACHER_PAIRS  # 延迟导入，避免循环依赖
+        for u, a in TEACHER_PAIRS:
+            _add(u, a, "teacher_pairs")
+    except Exception:
+        pass
+
+    meta = {"stage": "distill", "required": bool(required), "pairs": len(pairs),
+            "sources": counts, "min_pairs": int(min_pairs)}
+    if log:
+        log(f"蒸馏阶段：并入教师示范语料 {len(pairs)} 条 {counts}")
+    if required and len(pairs) < int(min_pairs):
+        raise DistillRequiredError(
+            f"训练必须包含蒸馏阶段，但只找到 {len(pairs)} 条蒸馏语料（门槛 {min_pairs}）。"
+            "请先跑 `amika-ng selfmodel distill`（教师可用云端 key / Copilot 直连 / 本地模型，"
+            "仅研发训练用），或把合法导出的教师对话放进 store/distill/*.jsonl。")
+    return pairs, meta
+
+
 def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: Optional[float] = None,
                       batch: Optional[int] = None, conversations: Optional[list] = None,
                       store_dir=None, fresh: bool = False, seed: Optional[int] = None,
@@ -303,10 +395,16 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
     B = int(batch if batch is not None else tr["batch"])
     rng = np.random.default_rng(int(seed if seed is not None else tr["seed"]))
 
-    # 1) 语料：种子语料 + 0.22.0 扩展多语言/多模态/领域语料 + 已收集的真实对话 + 论文问答 + 额外传入
+    # 1) 语料：**先过蒸馏阶段**（教师示范语料必须并进来），再叠种子语料 + 扩展语料 + 真实对话
+    dcfg = tr.get("distill") if isinstance(tr.get("distill"), dict) else {}
+    distill_required = dcfg.get("required", True) is not False
+    distill_pairs, distill_meta = distill_stage_pairs(
+        cfg, paths, min_pairs=int(dcfg.get("min_pairs", 40)),
+        required=distill_required, log=log)
+    merged_extra = list(extra_pairs or []) + list(distill_pairs)
     use_extended = bool(tr.get("use_extended_corpus", True))
     pairs, n_conv, n_paper, n_fulltext, n_ext = collect_train_pairs(paths, conversations=conversations,
-                                                                    extra_pairs=extra_pairs, use_extended=use_extended)
+                                                                    extra_pairs=merged_extra, use_extended=use_extended)
     ext_pairs = [None] * n_ext  # 仅用于日志/元数据里的计数（保持既有字段名）
 
     # 2) 分词器：续训且已有分词器时直接复用；全新训练则在当前语料上学习 BPE 合并
@@ -478,6 +576,7 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
         "multimodal": use_extended,
         "modalities": ["text", "image_condition"] if use_extended else ["text"],
         "corpus_stats": corpus_ext_mod.corpus_stats() if use_extended else {},
+        "distill": distill_meta,
         "vocab_size": tok.vocab_size,
         "arch": "amika-latent-moe-v1" if lm_arch else "amika-self-transformer-v1",
         "origin": "original numpy implementation",
@@ -505,6 +604,7 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
         "extended_pairs": len(ext_pairs), "multimodal": use_extended,
         "modalities": ["text", "image_condition"] if use_extended else ["text"],
         "corpus_stats": corpus_ext_mod.corpus_stats() if use_extended else {},
+        "distill": distill_meta,
         "elapsed_s": round(time.time() - t0, 1), "config": {**mc, "vocab_size": tok.vocab_size},
         "curriculum": {"stages": stages, "replay_ratio": replay_ratio,
                        "replay_batches": replay_used, "snapshot_steps": sorted(snap_steps)},

@@ -29,7 +29,7 @@ from typing import Iterable
 
 SELF_PROVIDER_TYPES = {"amika_super", "amika_self", "amika_p1"}
 SELF_MODEL_PREFIXES = ("amika-", "amika_", "qinglong-", "qinglong_")
-SELF_MODEL_NAMES = {"amika", "amikasuper", "amika-super", "qinglong", "longnv"}
+SELF_MODEL_NAMES = {"amika", "amikasuper", "amika-super", "qinglong"}
 
 # 云端 API 家族
 CLOUD_HINTS = (
@@ -45,6 +45,15 @@ LOCAL_MARKERS = ("local", "ollama", "127.0.0.1", "localhost", ":8091", ":8092", 
 
 # 明确不是产品的用途，避免有人把"团队算力"当成"产品能力"写进汇报。
 PURPOSES = ("self_product", "assistant_product", "team_capacity")
+
+# 第三方通道（Copilot 直连 / 云端 key / 本地开源权重）的唯一合法用途：**研发与开发**。
+# 它们给团队写代码、跑评测、当蒸馏教师；不进 Amika 超模的推理链路，也不伪装成超模的回答。
+CHANNEL_SCOPE = "research_dev_only"
+
+
+def channel_scope() -> str:
+    """第三方通道的用途口径（唯一合法值）：只服务研发/开发。"""
+    return CHANNEL_SCOPE
 
 
 class ProductPolicyError(ValueError):

@@ -105,16 +105,15 @@ def test_self_is_eval_training_purpose():
     assert check_serving_chain(["amika_super"]) == ["amika_super"]
 
 
-# ── 网关不许用第三方给自研"遮丑" ───────────────────────────────
-def test_gateway_disables_fallback_for_self_by_default():
-    from amika_ng.gateway import GatewayHandler
+# ── 网关不许用第三方给自研"遮丑"（相关代码已删除，只能验证"不存在"）──────
+def test_gateway_has_no_self_fallback_code():
+    from amika_ng import gateway as G
 
-    h = object.__new__(GatewayHandler)
-    h._supermode_cfg = lambda: {"mode": "augment",
-                                "fallback_chain": ["kimi-k3.2-flash", "glm-5.3-flash"]}
-    assert h._self_no_fallback() is True, "默认必须禁止第三方顶替自研"
-    h._supermode_cfg = lambda: {"mode": "augment", "self_fallback": True}
-    assert h._self_no_fallback() is False, "显式开启才允许旧行为"
+    for gone in ("_self_no_fallback", "_gate_super_reply", "_supermode_mode",
+                 "_kick_self_core", "_scrub_identity", "_super_fallback_model"):
+        assert not hasattr(G.GatewayHandler, gone), f"{gone} 应已删除（自研不许被第三方顶替）"
+        assert not hasattr(G, gone), f"模块级 {gone} 应已删除"
+    assert hasattr(G.GatewayHandler, "_assistant_fallback_chain"), "助手线的通道换路要保留"
 
 
 def test_super_model_gets_no_wrapper_layers():
@@ -141,8 +140,8 @@ def test_super_model_messages_are_truncated_not_rewritten():
     assert len(out) == 1 and out[0]["content"] == long_text[:800]
 
 
-def test_brain_strict_never_calls_router(monkeypatch):
-    """自研 strict：答得差也原样返回，绝不能悄悄交给本地/云端模型。"""
+def test_brain_never_calls_router_when_self_answers(monkeypatch):
+    """自研大脑：答得差也原样返回，不能悄悄交给本地/云端模型（升云分支已删除）。"""
     from amika_ng.selfmodel import brain as B
 
     class FakeBackend:
@@ -155,15 +154,15 @@ def test_brain_strict_never_calls_router(monkeypatch):
 
     class BoomRouter:
         def chat(self, *a, **k):
-            raise AssertionError("strict 模式不许调用 router（本地/云端模型）")
+            raise AssertionError("自研回答路径不许调用 router（本地/云端模型）")
 
-    br = B.AmikaBrain({"selfmodel": {"mode": "own", "self_strict": True}},
+    br = B.AmikaBrain({"selfmodel": {"mode": "own"}},
                       router=BoomRouter(), backend=FakeBackend())
     monkeypatch.setattr(br, "_acceptable", lambda out: False)
     monkeypatch.setattr(br, "_log_escalation", lambda *a, **k: None)
     res = br.chat([{"role": "user", "content": "你好"}])
     assert res.content == "乱码答案"
-    assert res.raw.get("degraded") is True and res.raw.get("strict") is True
+    assert res.raw.get("degraded") is True
 
 
 def test_amika_only_service_rejects_third_party_models():
@@ -182,3 +181,15 @@ def test_amika_only_service_rejects_third_party_models():
     for mid in ("glm-5.3-flash", "kimi-k3.2-flash", "copilot", "gpt-6.2-sol",
                 "deepseek-local-1"):
         assert classify(mid) != "self"
+
+
+def test_channels_are_research_dev_only_and_longnv_is_assistant():
+    """通道（Copilot 直连/云端 key/本地权重）只服务研发；龙女是助手，不是自研权重名。"""
+    from amika_ng import product_policy as P
+
+    assert P.channel_scope() == "research_dev_only"
+    assert P.classify("longnv") != "self", "龙女是助手产品，不能算自研超模权重"
+    for ch in ("copilot", "glm-5.3-flash", "kimi-k3.2-flash", "gpt-6.2-sol",
+               "deepseek-local-1", "qwen2.5-3b"):
+        assert P.classify(ch) != "self"
+        assert P.is_third_party(ch) is True
