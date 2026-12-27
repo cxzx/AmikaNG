@@ -1,0 +1,118 @@
+{
+  "probe_at": "2026-12-28T00:17:49",
+  "proxy_for_foreign": "http://127.0.0.1:7897",
+  "rows": [
+    {
+      "source": "semantic_scholar",
+      "ok": false,
+      "status": 429,
+      "ms": 1456,
+      "snippet": "{\"message\": \"Too Many Requests. Please wait and try again or apply for a key for higher rate limits. https://www.semanticscholar.org/product/api#api-key-form\", \"code\": \"429\"}"
+    },
+    {
+      "source": "openalex",
+      "ok": false,
+      "status": 429,
+      "ms": 1091,
+      "snippet": "{\"error\":\"Rate limit exceeded\",\"message\":\"Insufficient budget. This request has no API key, so it counts against the free daily budget shared by everyone on your network's IP address, and that budget is used up ($0 remaining; resets at 21:47 UTC). Use your own key instead: add ?api_key=YOUR_KEY to the URL, or send it as an \\\"Authorization: Bearer YOUR_KEY\\\" header. Keys are free and have their own"
+    },
+    {
+      "source": "crossref",
+      "ok": true,
+      "status": 200,
+      "ms": 3818,
+      "snippet": "{\"status\":\"ok\",\"message-type\":\"work-list\",\"message-version\":\"1.0.0\",\"message\":{\"facets\":{},\"total-results\":150840,\"items\":[{\"indexed\":{\"date-parts\":[[2026,11,14]],\"date-time\":\"2026-11-14T11:46:28Z\",\"timestamp\":1794656788056,\"version\":\"4.9.1\"},\"edition-number\":\"0\",\"reference-count\":1,\"publisher\":\"Routledge\",\"isbn-type\":[{\"value\":\"9780203104286\",\"type\":\"electronic\"}],\"content-domain\":{\"domain\":[],\"c"
+    },
+    {
+      "source": "europepmc",
+      "ok": true,
+      "status": 200,
+      "ms": 2236,
+      "snippet": "{\"version\":\"6.9\",\"hitCount\":360263,\"nextCursorMark\":\"AoIIQBfgvyg1NzA1MTEyNA==\",\"nextPageUrl\":\"https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=multimodal&cursorMark=AoIIQBfgvyg1NzA1MTEyNA%3D%3D&resultType=lite&pageSize=2&format=json\",\"request\":{\"queryString\":\"multimodal\",\"resultType\":\"lite\",\"cursorMark\":\"*\",\"pageSize\":2,\"sort\":\"\",\"synonym\":false},\"resultList\":{\"result\":[{\"id\":\"4309573"
+    },
+    {
+      "source": "pubmed_esearch",
+      "ok": false,
+      "status": null,
+      "ms": 5076,
+      "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)>"
+    },
+    {
+      "source": "springer_nature_meta",
+      "ok": false,
+      "status": 502,
+      "ms": 1315,
+      "snippet": "\n<html><head>\n<meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\">\n<title>502 Server Error</title>\n</head>\n<body text=#000000 bgcolor=#ffffff>\n<h1>Error: Server Error</h1>\n<h2>The server encountered a temporary error and could not complete your request.<p>Please try again in 30 seconds.</h2>\n<h2></h2>\n</body></html>\n"
+    },
+    {
+      "source": "aminer_open",
+      "ok": true,
+      "status": 200,
+      "ms": 645,
+      "snippet": "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0\">\n<meta http-equiv=\"X-UA-Compatible\" content=\"ie=edge\">\n<meta name=\"author\" content=\"北京智谱华章科技有限公司\">\n<meta name=\"copyright\" content=\"AMiner\">\n<meta name=\"keywords\" content=\"AMiner,AMiner数据平台,AMiner开放平台,开放平台AMiner,AMiner数据平台"
+    },
+    {
+      "source": "sciengine_move_cn",
+      "ok": false,
+      "status": null,
+      "ms": 436,
+      "error": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1006)>"
+    },
+    {
+      "source": "wanfang_api_portal",
+      "ok": true,
+      "status": 200,
+      "ms": 1250,
+      "snippet": "<!DOCTYPE html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\"><meta http-equiv=\"Content-type\" content=\"text/html; charset=utf-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\"><meta http-equiv=\"pragma\" content=\"no-cache\"><meta http-equiv=\"Cache-Control\" content=\"no-cache,must-revalidate\"><meta http-equiv=\"expires\" conten"
+    },
+    {
+      "source": "sinomed_dataservice",
+      "ok": true,
+      "status": 200,
+      "ms": 1352,
+      "snippet": "\r\n\r\n\r\n\r\n\r\n\r\n<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\">\r\n<html>\r\n  <head>\r\n    <base href=\"//www.sinomed.ac.cn:/\">\r\n    \r\n    <title>中国生物医学文献服务系统</title>\r\n    \r\n\t<meta http-equiv=\"pragma\" content=\"no-cache\">\r\n\t<meta http-equiv=\"cache-control\" content=\"no-cache\">\r\n\t<meta http-equiv=\"expires\" content=\"0\">    \r\n\t<meta http-equiv=\"keywords\" content=\"keyword1,keyword2,keyword3\">\r\n\t<"
+    },
+    {
+      "source": "slimescholar_go",
+      "ok": true,
+      "status": 200,
+      "ms": 1148,
+      "snippet": "{\"meta\":{\"title\":\"GitHub - BFlameSwift/SlimeScholar-Go: 学术共享平台后端仓库\"},\"payload\":{\"codeViewRepoRoute\":{\"path\":\"/\",\"refInfo\":{\"name\":\"master\",\"listCacheKey\":\"v0:1640509764.9716759\",\"canEdit\":false,\"refType\":\"branch\",\"currentOid\":\"a62a727a570ec8637f5492e549b6043b7e9ed738\"},\"tree\":{\"items\":[{\"name\":\"api/v1\",\"path\":\"api/v1\",\"contentType\":\"directory\",\"hasSimplifiedPath\":true},{\"name\":\"docs\",\"path\":\"docs\""
+    },
+    {
+      "source": "paper_mcp_doc",
+      "ok": false,
+      "status": 500,
+      "ms": 1163,
+      "snippet": "{\"error\":\"Only HTML requests are supported here\"}"
+    },
+    {
+      "source": "scopus_api",
+      "ok": false,
+      "status": null,
+      "ms": 5067,
+      "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)>"
+    },
+    {
+      "source": "elsevier_data_page",
+      "ok": true,
+      "status": 200,
+      "ms": 900,
+      "snippet": "<!DOCTYPE html><html class=\"no-js\"><head><meta charSet=\"utf-8\" data-next-head=\"\"/><meta name=\"viewport\" content=\"width=device-width\" data-next-head=\"\"/><link rel=\"preconnect\" href=\"https://analytics.notify.elsevier.com\" data-next-head=\"\"/><link rel=\"preconnect\" href=\"https://sp.notify.elsevier.com\" data-next-head=\"\"/><link rel=\"preconnect\" href=\"https://cdn.cookielaw.org\" data-next-head=\"\"/><link "
+    },
+    {
+      "source": "cmpdc_home",
+      "ok": true,
+      "status": 200,
+      "ms": 640,
+      "snippet": "<!doctype html><html lang=\"zh\"><head><meta charset=\"utf-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\"><meta name=\"renderer\" content=\"webkit\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"icon\" type=\"image/png\" href=\"/favicon-96x96.png\" sizes=\"96x96\"/><link rel=\"icon\" type=\"image/svg+xml\" href=\"/favicon.svg\"/><link rel=\"shortcut icon\" href=\"/favico"
+    },
+    {
+      "source": "cmpdc_news_413",
+      "ok": true,
+      "status": 200,
+      "ms": 635,
+      "snippet": "<!doctype html><html lang=\"zh\"><head><meta charset=\"utf-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\"><meta name=\"renderer\" content=\"webkit\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"icon\" type=\"image/png\" href=\"/favicon-96x96.png\" sizes=\"96x96\"/><link rel=\"icon\" type=\"image/svg+xml\" href=\"/favicon.svg\"/><link rel=\"shortcut icon\" href=\"/favico"
+    }
+  ]
+}

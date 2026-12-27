@@ -19,7 +19,7 @@ PROXY = os.environ.get("AMIKA_PROXY") or "http://127.0.0.1:7897"
 
 FOREIGN = ("api.semanticscholar.org", "api.openalex.org", "api.crossref.org",
            "api.springernature.com", "open.aminer.cn", "api.aminer.org",
-           "export.arxiv.org", "github.com")
+           "export.arxiv.org", "github.com", "eutils.ncbi.nlm.nih.gov", "www.ebi.ac.uk")
 
 CASES = [
     ("semantic_scholar", "GET",
@@ -28,6 +28,11 @@ CASES = [
     ("openalex", "GET",
      "https://api.openalex.org/works?search=multimodal&per-page=2&mailto=amikang@example.com", None, {}),
     ("crossref", "GET", "https://api.crossref.org/works?query=multimodal&rows=2", None, {}),
+    ("europepmc", "GET",
+     "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=multimodal&format=json&pageSize=2", None, {}),
+    ("pubmed_esearch", "GET",
+     "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=multimodal&retmode=json&retmax=2",
+     None, {}),
     ("springer_nature_meta", "GET",
      "https://api.springernature.com/meta/v2/json?q=multimodal&p=2", None, {}),
     ("aminer_open", "GET", "https://open.aminer.cn/open/api", None, {}),

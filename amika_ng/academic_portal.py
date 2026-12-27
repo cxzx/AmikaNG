@@ -122,6 +122,17 @@ class HttpSession:
         if not use_system_proxy:
             handlers.append(urllib.request.ProxyHandler({}))
         self._op = urllib.request.build_opener(*handlers)
+        # 直连失败（境外源常见 SSL: UNEXPECTED_EOF）时改走系统代理重试一次，仍然失败才抛
+        sys_handlers = [urllib.request.HTTPCookieProcessor(self.cookies)]
+        self._op_proxy = urllib.request.build_opener(*sys_handlers)
+
+    def _open(self, req, timeout: float):
+        try:
+            return self._op.open(req, timeout=timeout)
+        except urllib.error.HTTPError:
+            raise
+        except Exception:
+            return self._op_proxy.open(req, timeout=timeout)
 
     def request(self, url: str, data: bytes | None = None, headers: dict | None = None) -> dict:
         h = {"User-Agent": UA}
@@ -129,9 +140,16 @@ class HttpSession:
             h.update(headers)
         req = urllib.request.Request(url, data=data, headers=h)
         try:
-            with self._op.open(req, timeout=self.timeout) as r:
+            with self._open(req, self.timeout) as r:
                 return {"status": getattr(r, "status", 200), "url": r.geturl(),
                         "headers": dict(r.headers), "body": r.read()}
+        except urllib.error.HTTPError as e:
+            body = b""
+            try:
+                body = e.read()
+            except Exception:
+                pass
+            return {"status": e.code, "url": getattr(e, "url", url), "headers": dict(e.headers or {}), "body": body}
         except urllib.error.HTTPError as e:
             body = b""
             try:
@@ -204,15 +222,61 @@ def build_query_json(query: str) -> str:
 
 
 # ---------------------------------------------------------------- 公共开放源兜底
-def openalex_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
-    """OpenAlex 免卡密检索（门户失效时的兜底源），返回与门户同结构的结果。"""
+def openalex_abstract(inv_index) -> str:
+    """把 OpenAlex 的 `abstract_inverted_index`（词→位置列表）还原成正常摘要文本。
+
+    OpenAlex 不直接给摘要字符串，只给倒排索引；按位置回填即可，纯本地算法，不依赖任何库。
+    """
+    if not isinstance(inv_index, dict) or not inv_index:
+        return ""
+    slots: dict[int, str] = {}
+    for word, positions in inv_index.items():
+        for pos in positions or []:
+            try:
+                slots[int(pos)] = str(word)
+            except (TypeError, ValueError):
+                continue
+    if not slots:
+        return ""
+    return " ".join(slots[i] for i in sorted(slots))
+
+
+def openalex_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None,
+                    *, year: int | None = None, country: str = "", open_access: bool = False,
+                    sort_by: str = "") -> dict:
+    """OpenAlex 检索（门户失效时的兜底源），返回与门户同结构的结果。
+
+    2026-12-27 实测：**无 key 的请求已被 OpenAlex 拒**（429「Insufficient budget. This request has no
+    API key」），所以这里必须支持 `AMIKA_OPENALEX_KEY`；没配 key 时如实报错，让上层落到 Crossref/S2。
+
+    参数照 PaperMCP 那套用法对齐：年份、国家、只看开放获取、按引用量/日期排序，
+    摘要走 `abstract_inverted_index` 还原（PaperMCP 也是这么做的，思路一致，代码自写）。
+    """
     query = (query or "").strip()
     if not query:
         raise PortalError("检索词为空")
     http = http or HttpSession(timeout=25.0)
     params = {"search": query, "page": str(max(1, int(page))), "per-page": str(max(1, min(50, int(size)))),
               "mailto": os.environ.get("AMIKA_OPENALEX_MAILTO", "amikang@example.com")}
-    r = http.request(OPENALEX_API + "?" + urllib.parse.urlencode(params), headers={"Accept": "application/json"})
+    filters = []
+    if year:
+        filters.append(f"publication_year:{int(year)}")
+    if country:
+        filters.append(f"authorships.institutions.country_code:{str(country).upper()}")
+    if open_access:
+        filters.append("is_oa:true")
+    if filters:
+        params["filter"] = ",".join(filters)
+    if sort_by in ("cited_by_count", "publication_date"):
+        params["sort"] = f"{sort_by}:desc"
+    headers = {"Accept": "application/json"}
+    key = (os.environ.get("AMIKA_OPENALEX_KEY") or "").strip()
+    if key:
+        params["api_key"] = key
+        headers["Authorization"] = f"Bearer {key}"
+    r = http.request(OPENALEX_API + "?" + urllib.parse.urlencode(params), headers=headers)
+    if r["status"] == 429:
+        raise PortalError("OpenAlex 限流/需要 key（429）：配 AMIKA_OPENALEX_KEY（免费申请）后再用")
     if r["status"] != 200:
         raise PortalError(f"OpenAlex 备用源检索失败（status={r['status']}）")
     try:
@@ -234,6 +298,8 @@ def openalex_search(query: str, page: int = 1, size: int = 20, http: HttpSession
             "cited": str(w.get("cited_by_count") or 0),
             "downloads": "",
             "link": w.get("doi") or loc.get("landing_page_url") or w.get("id") or "",
+            "abstract": openalex_abstract(w.get("abstract_inverted_index")),
+            "is_oa": (w.get("open_access") or {}).get("is_oa"),
             "wrapped": False,
         })
     return {"query": query, "page": int(page), "size": int(size), "total": int(js.get("meta", {}).get("count") or 0),
@@ -242,6 +308,9 @@ def openalex_search(query: str, page: int = 1, size: int = 20, http: HttpSession
 
 # ---------------------------------------------------------------- 更多公共开放源兜底（Crossref / arXiv）
 CROSSREF_API = "https://api.crossref.org/works"
+# Semantic Scholar Graph API：免密可用（共享池限流很紧），配 AMIKA_S2_API_KEY 后走个人额度。
+# 实测 2026-12-27：keyless 一次 search 返回 200、命中 325,218 条，摘要字段 abstract 可拿。
+SEMANTIC_SCHOLAR_API = "https://api.semanticscholar.org/graph/v1/paper/search"
 ARXIV_API = "http://export.arxiv.org/api/query"
 
 
@@ -325,12 +394,176 @@ def arxiv_search(query: str, page: int = 1, size: int = 20, http: HttpSession | 
     return {"query": query, "page": page, "size": size, "total": total, "results": results, "source": "arxiv"}
 
 
-PUBLIC_SOURCES = (("openalex", openalex_search), ("crossref", crossref_search), ("arxiv", arxiv_search))
+def semantic_scholar_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
+    """Semantic Scholar Graph API 检索（免密可跑，限流很紧；配 AMIKA_S2_API_KEY 走个人额度）。
+
+    返回与门户同结构。摘要放 `abstract` 字段：它是英文文献，**不进 860 中文词表的训练语料**，
+    只用于检索/元数据/引文补全，别拿它当"中文语料有了"。
+    """
+    query = (query or "").strip()
+    if not query:
+        raise PortalError("检索词为空")
+    http = http or HttpSession(timeout=25.0)
+    size = max(1, min(100, int(size)))
+    offset = (max(1, int(page)) - 1) * size
+    params = {"query": query, "limit": str(size), "offset": str(offset),
+              "fields": "title,abstract,year,venue,authors,citationCount,externalIds,openAccessPdf"}
+    headers = {"Accept": "application/json"}
+    key = os.environ.get("AMIKA_S2_API_KEY", "").strip()
+    if key:
+        headers["x-api-key"] = key
+    r = http.request(SEMANTIC_SCHOLAR_API + "?" + urllib.parse.urlencode(params), headers=headers)
+    if r["status"] == 429:
+        raise PortalError("Semantic Scholar 限流（429）：免密共享池额度用尽，配 AMIKA_S2_API_KEY 或稍后再试")
+    if r["status"] != 200:
+        raise PortalError(f"Semantic Scholar 检索失败（status={r['status']}）")
+    try:
+        js = json.loads(r["body"].decode("utf-8", "replace"))
+    except ValueError as e:
+        raise PortalError(f"Semantic Scholar 返回非 JSON：{e}") from e
+    results = []
+    for i, p in enumerate(js.get("data") or []):
+        ids = p.get("externalIds") or {}
+        pdf = (p.get("openAccessPdf") or {}).get("url") or ""
+        link = pdf or (f"https://doi.org/{ids['DOI']}" if ids.get("DOI")
+                       else f"https://www.semanticscholar.org/paper/{p.get('paperId', '')}")
+        results.append({
+            "rank": str(i + 1 + offset),
+            "title": p.get("title") or "",
+            "authors": [a.get("name") or "" for a in (p.get("authors") or []) if a.get("name")],
+            "source": p.get("venue") or "",
+            "date": str(p.get("year") or ""),
+            "db": "Semantic Scholar",
+            "cited": str(p.get("citationCount") or 0),
+            "downloads": "",
+            "link": link,
+            "abstract": p.get("abstract") or "",
+            "wrapped": False,
+        })
+    return {"query": query, "page": int(page), "size": size,
+            "total": int(js.get("total") or len(results)), "results": results, "source": "semantic_scholar"}
+
+
+EUROPEPMC_API = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
+PUBMED_ESEARCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
+PUBMED_EFETCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
+
+
+def europepmc_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
+    """Europe PMC 免密检索（生物医学，含 PMC 开放获取全文链接）。
+
+    2026-12-28 实测本机直连 200、无需 key、无共享额度限制，是医学语料的稳定题录入口。
+    """
+    query = (query or "").strip()
+    if not query:
+        raise PortalError("检索词为空")
+    http = http or HttpSession(timeout=25.0)
+    page, size = max(1, int(page)), max(1, min(100, int(size)))
+    params = {"query": query, "format": "json", "pageSize": str(size),
+              "page": str(page), "resultType": "core", "synonym": "true"}
+    r = http.request(EUROPEPMC_API + "?" + urllib.parse.urlencode(params), headers={"Accept": "application/json"})
+    if r["status"] != 200:
+        raise PortalError(f"Europe PMC 检索失败（status={r['status']}）")
+    try:
+        js = json.loads(r["body"].decode("utf-8", "replace"))
+    except ValueError as e:
+        raise PortalError(f"Europe PMC 返回非 JSON：{e}") from e
+    results = []
+    for i, it in enumerate(((js.get("resultList") or {}).get("result") or [])):
+        pmid = it.get("pmid") or it.get("id") or ""
+        doi = it.get("doi") or ""
+        pmcid = it.get("pmcid") or ""
+        link = (f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/" if pmcid
+                else f"https://doi.org/{doi}" if doi
+                else f"https://europepmc.org/article/{it.get('source', 'MED')}/{pmid}")
+        results.append({
+            "rank": str(i + 1 + (page - 1) * size),
+            "title": re.sub(r"<[^>]+>", "", unescape(it.get("title") or "")).strip(),
+            "authors": [a.strip() for a in (it.get("authorString") or "").rstrip(".").split(",") if a.strip()],
+            "source": it.get("journalTitle") or it.get("bookOrReportDetails", {}).get("publisher") or "Europe PMC",
+            "date": str(it.get("pubYear") or ""),
+            "db": "Europe PMC",
+            "cited": str(it.get("citedByCount") or 0),
+            "downloads": "",
+            "link": link,
+            "abstract": re.sub(r"<[^>]+>", "", unescape(it.get("abstractText") or "")).strip(),
+            "open_access": bool(it.get("isOpenAccess") == "Y" or pmcid),
+            "wrapped": False,
+        })
+    total = int(js.get("hitCount") or len(results))
+    return {"query": query, "page": page, "size": size, "total": total,
+            "results": results, "source": "europepmc"}
+
+
+def pubmed_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
+    """PubMed E-utilities 免密检索（esearch + efetch，XML 轻量解析）。"""
+    query = (query or "").strip()
+    if not query:
+        raise PortalError("检索词为空")
+    http = http or HttpSession(timeout=25.0)
+    page, size = max(1, int(page)), max(1, min(100, int(size)))
+    mail = os.environ.get("AMIKA_PUBMED_EMAIL", "amikang@example.com")
+    tool = os.environ.get("AMIKA_PUBMED_TOOL", "AmikaNG")
+    common = {"db": "pubmed", "term": query, "tool": tool, "email": mail,
+              "retstart": str((page - 1) * size), "retmax": str(size)}
+    r = http.request(PUBMED_ESEARCH + "?" + urllib.parse.urlencode({**common, "retmode": "json"}),
+                     headers={"Accept": "application/json"})
+    if r["status"] != 200:
+        raise PortalError(f"PubMed esearch 失败（status={r['status']}）")
+    try:
+        js = json.loads(r["body"].decode("utf-8", "replace"))
+    except ValueError as e:
+        raise PortalError(f"PubMed 返回非 JSON：{e}") from e
+    es = js.get("esearchresult") or {}
+    ids = [i for i in (es.get("idlist") or []) if i]
+    total = int(es.get("count") or 0)
+    if not ids:
+        return {"query": query, "page": page, "size": size, "total": total, "results": [], "source": "pubmed"}
+    r2 = http.request(PUBMED_EFETCH + "?" + urllib.parse.urlencode(
+        {"db": "pubmed", "id": ",".join(ids), "retmode": "xml", "tool": tool, "email": mail}),
+        headers={"Accept": "application/xml"})
+    if r2["status"] != 200:
+        raise PortalError(f"PubMed efetch 失败（status={r2['status']}）")
+    xml = r2["body"].decode("utf-8", "replace")
+    results = []
+    for i, art in enumerate(re.findall(r"<PubmedArticle>.*?</PubmedArticle>", xml, flags=re.S)):
+        def pick(pattern: str) -> str:
+            m = re.search(pattern, art, flags=re.S)
+            return re.sub(r"<[^>]+>", "", unescape(m.group(1))).strip() if m else ""
+        pmid = pick(r"<PMID[^>]*>(\d+)</PMID>")
+        doi = pick(r'<ArticleId IdType="doi">([^<]+)</ArticleId>')
+        abstract = " ".join(re.sub(r"<[^>]+>", "", unescape(s)).strip()
+                            for s in re.findall(r"<AbstractText[^>]*>(.*?)</AbstractText>", art, flags=re.S)).strip()
+        results.append({
+            "rank": str(i + 1 + (page - 1) * size),
+            "title": pick(r"<ArticleTitle>(.*?)</ArticleTitle>"),
+            "authors": [unescape(a).strip() for a in re.findall(r"<LastName>([^<]+)</LastName>", art)],
+            "source": pick(r"<Title>(.*?)</Title>") or pick(r"<ISOAbbreviation>(.*?)</ISOAbbreviation>"),
+            "date": pick(r"<PubDate>.*?<Year>(\d{4})</Year>"),
+            "db": "PubMed",
+            "cited": "",
+            "downloads": "",
+            "link": f"https://doi.org/{doi}" if doi else f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/",
+            "abstract": abstract,
+            "wrapped": False,
+        })
+    return {"query": query, "page": page, "size": size, "total": total,
+            "results": results, "source": "pubmed"}
+
+
+PUBLIC_SOURCES = (("semantic_scholar", semantic_scholar_search), ("openalex", openalex_search),
+                  ("europepmc", europepmc_search), ("pubmed", pubmed_search),
+                  ("crossref", crossref_search), ("arxiv", arxiv_search))
 
 
 def multi_source_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None,
                         sources=None) -> dict:
-    """公共开放源链式兜底：按顺序尝试 openalex → crossref → arxiv，任一成功即返回。"""
+    """公共开放源链式兜底：按顺序尝试 S2 → OpenAlex → Europe PMC → PubMed → Crossref → arXiv，任一成功即返回。
+
+    2026-12-27 实测：OpenAlex 对无 key 请求返回 429「Insufficient budget」，
+    故排在 S2 之后；2026-12-28 实测 Europe PMC / PubMed 免密直连 200，
+    把生物医学两源放在 Crossref 之前，让医学检索先拿到带摘要的题录。
+    """
     wanted = list(sources or [n for n, _ in PUBLIC_SOURCES])
     table = dict(PUBLIC_SOURCES)
     errs = []
