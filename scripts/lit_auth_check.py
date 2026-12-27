@@ -45,7 +45,21 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--live", action="store_true", help="真打一次检索（默认只读凭据状态）")
     ap.add_argument("--query", default="多模态大模型 医学影像")
+    ap.add_argument("--set", dest="set_pairs", action="append", default=[],
+                    metavar="SOURCE=FIELD:VALUE",
+                    help="写本地凭据，例如 --set semantic_scholar=api_key:xxxx 或 --set openalex=api_key:yyyy")
     args = ap.parse_args()
+
+    if args.set_pairs:
+        creds = la.load_creds()
+        for pair in args.set_pairs:
+            src, _, rest = pair.partition("=")
+            field, _, value = rest.partition(":")
+            if not src or not field or not value:
+                raise SystemExit(f"格式应为 SOURCE=FIELD:VALUE，收到 {pair!r}")
+            creds.setdefault(src.strip(), {})[field.strip()] = value.strip()
+        path = la.save_creds(creds)
+        print(f"[lit-auth] 已写入 {path}（只存本地，不进仓库）")
 
     status = la.auth_status()
     for s in status:

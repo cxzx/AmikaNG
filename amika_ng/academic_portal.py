@@ -409,8 +409,24 @@ def arxiv_search(query: str, page: int = 1, size: int = 20, http: HttpSession | 
     return {"query": query, "page": page, "size": size, "total": total, "results": results, "source": "arxiv"}
 
 
+def s2_key() -> str:
+    """Semantic Scholar key：环境变量 > 本机凭据文件（semantic_scholar.api_key）。
+
+    官方口径（2026-12-28 页面原文）：免密是"全员共享 1000 次/秒"，高峰期会被额外限流，所以会吃 429；
+    申请到 key 后入门额度 1 次/秒、独占。key 由邮件下发，因此只从本地读，不进仓库。
+    """
+    key = (os.environ.get("AMIKA_S2_API_KEY") or "").strip()
+    if key:
+        return key
+    try:
+        from .literature_auth import load_creds
+        return str(((load_creds().get("semantic_scholar") or {}).get("api_key") or "")).strip()
+    except Exception:
+        return ""
+
+
 def semantic_scholar_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
-    """Semantic Scholar Graph API 检索（免密可跑，限流很紧；配 AMIKA_S2_API_KEY 走个人额度）。
+    """Semantic Scholar Graph API 检索（免密共享池极易 429；配 key 后 1 次/秒独占）。
 
     返回与门户同结构。摘要放 `abstract` 字段：它是英文文献，**不进 860 中文词表的训练语料**，
     只用于检索/元数据/引文补全，别拿它当"中文语料有了"。
@@ -424,12 +440,13 @@ def semantic_scholar_search(query: str, page: int = 1, size: int = 20, http: Htt
     params = {"query": query, "limit": str(size), "offset": str(offset),
               "fields": "title,abstract,year,venue,authors,citationCount,externalIds,openAccessPdf"}
     headers = {"Accept": "application/json"}
-    key = os.environ.get("AMIKA_S2_API_KEY", "").strip()
+    key = s2_key()
     if key:
         headers["x-api-key"] = key
     r = http.request(SEMANTIC_SCHOLAR_API + "?" + urllib.parse.urlencode(params), headers=headers)
     if r["status"] == 429:
-        raise PortalError("Semantic Scholar 限流（429）：免密共享池额度用尽，配 AMIKA_S2_API_KEY 或稍后再试")
+        why = "key 额度用尽/被限速（入门 1 次/秒）" if key else "免密共享池额度用尽"
+        raise PortalError(f"Semantic Scholar 限流（429）：{why}；配 AMIKA_S2_API_KEY 或稍后再试")
     if r["status"] != 200:
         raise PortalError(f"Semantic Scholar 检索失败（status={r['status']}）")
     try:

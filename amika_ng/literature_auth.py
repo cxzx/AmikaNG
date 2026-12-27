@@ -224,6 +224,14 @@ def sinomed_search(query: str, size: int = 20, *, creds: dict | None = None, tim
 def auth_status(creds: dict | None = None) -> list[dict]:
     c = creds if creds is not None else load_creds()
     out = []
+    s2 = c.get("semantic_scholar") or {}
+    out.append({"source": "semantic_scholar", "configured": bool(s2.get("api_key")),
+                "cred": f"api_key={masked(s2.get('api_key', ''))}" if s2.get("api_key") else "",
+                "note": "免费申请后邮件下发；入门额度 1 次/秒（免密是全员共享 1000 次/秒，极易 429）"})
+    oa = c.get("openalex") or {}
+    out.append({"source": "openalex", "configured": bool(oa.get("api_key")),
+                "cred": f"api_key={masked(oa.get('api_key', ''))}" if oa.get("api_key") else "",
+                "note": "已配即可用年份/OA/引用排序过滤，摘要可还原"})
     w = c.get("wanfang") or {}
     out.append({"source": "wanfang", "configured": bool(w.get("app_key") and w.get("app_secret")),
                 "cred": f"app_key={masked(w.get('app_key', ''))}" if w.get("app_key") else "",

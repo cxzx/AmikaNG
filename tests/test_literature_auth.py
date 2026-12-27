@@ -83,3 +83,24 @@ def test_sinomed_rejects_non_json_landing_page(monkeypatch):
     monkeypatch.setattr(la.urllib.request, "urlopen", lambda *a, **k: _Resp())
     with pytest.raises(la.AuthRejected):
         la.sinomed_search("糖尿病")
+
+def test_s2_key_reads_local_creds_then_env(tmp_path, monkeypatch):
+    """S2 key：先看环境变量，再看本机凭据 semantic_scholar.api_key（key 由邮件下发，只能本地存）。"""
+    from amika_ng import academic_portal as ap
+
+    creds = tmp_path / "creds.json"
+    creds.write_text('{"semantic_scholar": {"api_key": "s2-from-file"}}', encoding="utf-8")
+    monkeypatch.setenv("AMIKA_LIT_CREDS", str(creds))
+    monkeypatch.delenv("AMIKA_S2_API_KEY", raising=False)
+    assert ap.s2_key() == "s2-from-file"
+
+    monkeypatch.setenv("AMIKA_S2_API_KEY", "s2-from-env")
+    assert ap.s2_key() == "s2-from-env"
+
+
+def test_s2_key_absent_returns_empty(tmp_path, monkeypatch):
+    from amika_ng import academic_portal as ap
+
+    monkeypatch.setenv("AMIKA_LIT_CREDS", str(tmp_path / "none.json"))
+    monkeypatch.delenv("AMIKA_S2_API_KEY", raising=False)
+    assert ap.s2_key() == ""
