@@ -403,14 +403,12 @@ class GatewayHandler(BaseHTTPRequestHandler):
         """**只给助手/团队线用**：请求的第三方通道挂了，换另一个第三方通道。
 
         自研超模（amika-*）永远不走这里——超模是单一模型，不接第三方、不兜底。
+        键名就叫 `assistant_fallback_chain`，与超模配置彻底分开，避免再被当成"超模兜底开关"。
         """
         cfg = self._supermode_cfg()
-        chain = cfg.get("fallback_chain")
+        chain = cfg.get("assistant_fallback_chain")
         out = [str(c).strip() for c in chain if str(c).strip()] if isinstance(chain, list) else []
-        if out:
-            return out
-        single = str(cfg.get("fallback_model") or "").strip()
-        return [single] if single else []
+        return out
 
     def _self_core_budget_s(self) -> float:
         """自研核的最大等待预算（秒）。超预算就如实报失败，不交给任何第三方。"""

@@ -1,0 +1,274 @@
+{
+  "generated_at": "2026-12-27T20:34:49",
+  "config": {
+    "model": "arch",
+    "steps": 400,
+    "batch": 8,
+    "seq": 64,
+    "d_model": 128,
+    "layers": 2,
+    "heads": 4,
+    "d_ff": 256,
+    "lr": 0.003,
+    "warmup": 15,
+    "limit_chars": 900000,
+    "val_every": 50,
+    "store": "",
+    "seed": 20261227
+  },
+  "data": {
+    "tokens": 1180509,
+    "train_tokens": 1121483,
+    "val_tokens": 59026
+  },
+  "runs": {
+    "arch": {
+      "model": "arch",
+      "params": 405632,
+      "vocab": 860,
+      "steps": 120,
+      "seq": 64,
+      "batch": 8,
+      "arch": "SwiGLU + GQA(1/2) + tied-embedding + label_smoothing + z_loss",
+      "best_val": 4.9655,
+      "sec": 146.9,
+      "sec_per_step": 1.224,
+      "history": [
+        {
+          "step": 1,
+          "train_loss": 6.8294,
+          "val_loss": 6.8204,
+          "sec": 5.5
+        },
+        {
+          "step": 20,
+          "train_loss": 5.7468,
+          "val_loss": 5.8398,
+          "sec": 27.8
+        },
+        {
+          "step": 40,
+          "train_loss": 5.6576,
+          "val_loss": 5.5772,
+          "sec": 55.5
+        },
+        {
+          "step": 60,
+          "train_loss": 5.5185,
+          "val_loss": 5.3703,
+          "sec": 71.6
+        },
+        {
+          "step": 80,
+          "train_loss": 5.2385,
+          "val_loss": 5.1735,
+          "sec": 86.3
+        },
+        {
+          "step": 100,
+          "train_loss": 5.0978,
+          "val_loss": 5.0385,
+          "sec": 110.1
+        },
+        {
+          "step": 120,
+          "train_loss": 5.2448,
+          "val_loss": 4.9655,
+          "sec": 146.9
+        }
+      ]
+    },
+    "legacy": {
+      "model": "legacy",
+      "params": 372864,
+      "vocab": 860,
+      "steps": 120,
+      "seq": 64,
+      "batch": 8,
+      "arch": "GELU-MHA (现役)",
+      "best_val": 4.6253,
+      "sec": 138.5,
+      "sec_per_step": 1.154,
+      "history": [
+        {
+          "step": 1,
+          "train_loss": 6.7504,
+          "val_loss": 6.7604,
+          "sec": 4.0
+        },
+        {
+          "step": 20,
+          "train_loss": 5.4935,
+          "val_loss": 5.781,
+          "sec": 24.8
+        },
+        {
+          "step": 40,
+          "train_loss": 5.5208,
+          "val_loss": 5.3539,
+          "sec": 41.9
+        },
+        {
+          "step": 60,
+          "train_loss": 5.3229,
+          "val_loss": 5.1286,
+          "sec": 67.4
+        },
+        {
+          "step": 80,
+          "train_loss": 4.9445,
+          "val_loss": 4.8824,
+          "sec": 93.3
+        },
+        {
+          "step": 100,
+          "train_loss": 4.8049,
+          "val_loss": 4.7181,
+          "sec": 116.2
+        },
+        {
+          "step": 120,
+          "train_loss": 4.9056,
+          "val_loss": 4.6253,
+          "sec": 138.4
+        }
+      ]
+    },
+    "legacy_400": {
+      "model": "legacy",
+      "params": 372864,
+      "vocab": 860,
+      "steps": 400,
+      "seq": 64,
+      "batch": 8,
+      "arch": "GELU-MHA (现役)",
+      "best_val": 3.7651,
+      "sec": 1695.5,
+      "sec_per_step": 4.239,
+      "history": [
+        {
+          "step": 1,
+          "train_loss": 6.7504,
+          "val_loss": 6.7605,
+          "sec": 46.7
+        },
+        {
+          "step": 50,
+          "train_loss": 5.3708,
+          "val_loss": 5.2829,
+          "sec": 224.2
+        },
+        {
+          "step": 100,
+          "train_loss": 4.739,
+          "val_loss": 4.5963,
+          "sec": 436.3
+        },
+        {
+          "step": 150,
+          "train_loss": 4.2497,
+          "val_loss": 4.225,
+          "sec": 649.0
+        },
+        {
+          "step": 200,
+          "train_loss": 4.1646,
+          "val_loss": 4.0672,
+          "sec": 858.0
+        },
+        {
+          "step": 250,
+          "train_loss": 4.1671,
+          "val_loss": 3.9464,
+          "sec": 1074.9
+        },
+        {
+          "step": 300,
+          "train_loss": 3.5739,
+          "val_loss": 3.8572,
+          "sec": 1283.1
+        },
+        {
+          "step": 350,
+          "train_loss": 4.0037,
+          "val_loss": 3.8245,
+          "sec": 1490.9
+        },
+        {
+          "step": 400,
+          "train_loss": 3.8908,
+          "val_loss": 3.7651,
+          "sec": 1695.5
+        }
+      ]
+    },
+    "arch_400": {
+      "model": "arch",
+      "params": 405632,
+      "vocab": 860,
+      "steps": 400,
+      "seq": 64,
+      "batch": 8,
+      "arch": "SwiGLU + GQA(1/2) + tied-embedding + label_smoothing + z_loss",
+      "best_val": 3.8597,
+      "sec": 1776.5,
+      "sec_per_step": 4.441,
+      "history": [
+        {
+          "step": 1,
+          "train_loss": 6.8294,
+          "val_loss": 6.8169,
+          "sec": 52.4
+        },
+        {
+          "step": 50,
+          "train_loss": 5.5331,
+          "val_loss": 5.4923,
+          "sec": 269.7
+        },
+        {
+          "step": 100,
+          "train_loss": 4.9474,
+          "val_loss": 4.8564,
+          "sec": 520.2
+        },
+        {
+          "step": 150,
+          "train_loss": 4.5006,
+          "val_loss": 4.4449,
+          "sec": 755.0
+        },
+        {
+          "step": 200,
+          "train_loss": 4.3911,
+          "val_loss": 4.2056,
+          "sec": 1001.9
+        },
+        {
+          "step": 250,
+          "train_loss": 4.3414,
+          "val_loss": 4.0574,
+          "sec": 1246.2
+        },
+        {
+          "step": 300,
+          "train_loss": 3.7525,
+          "val_loss": 3.9536,
+          "sec": 1492.5
+        },
+        {
+          "step": 350,
+          "train_loss": 4.1838,
+          "val_loss": 3.9114,
+          "sec": 1713.2
+        },
+        {
+          "step": 400,
+          "train_loss": 4.0618,
+          "val_loss": 3.8597,
+          "sec": 1776.5
+        }
+      ]
+    }
+  }
+}
