@@ -34,6 +34,32 @@ def clean_answer(text: str) -> str:
     return s
 
 
+def resolve_sampling(temperature: Optional[float], top_k: Optional[int],
+                     top_p: Optional[float], repetition_penalty: Optional[float],
+                     config: Optional[dict] = None) -> tuple:
+    """决定本次推理实际用的采样参数 (temperature, top_k, top_p, repetition_penalty)。
+
+    规则：
+    - 调用方显式传 temperature<=0 → 真贪心（temperature=0.0, top_k=1, top_p=1.0），
+      保证评测/回归可复现；重复惩罚仍然生效（它作用在 logits 上，不属于随机性）。
+    - 其余情况把参数钳到适合本模型规模的区间（0.41.3 修复"大脑胡言乱语"的安全区间）。
+    """
+    sc = config or {}
+
+    def _clamp(v, lo, hi):
+        return max(lo, min(hi, v))
+
+    t_req = temperature if temperature is not None else sc.get("temperature", 0.35)
+    rp_eff = _clamp(float(repetition_penalty if repetition_penalty is not None
+                          else sc.get("repetition_penalty", 1.12)), 1.0, 1.3)
+    if float(t_req) <= 1e-6:
+        return 0.0, 1, 1.0, rp_eff
+    t_eff = _clamp(float(t_req), 0.05, 0.45)
+    k_eff = int(_clamp(int(top_k if top_k is not None else sc.get("top_k", 12)), 1, 20))
+    p_eff = _clamp(float(top_p if top_p is not None else sc.get("top_p", 0.85)), 0.5, 0.9)
+    return t_eff, k_eff, p_eff, rp_eff
+
+
 class SelfModelBackend:
     """Amika 自研模型后端（进程内加载，纯 NumPy 推理）。"""
 
@@ -110,12 +136,9 @@ class SelfModelBackend:
             prompt = corpus_mod.format_prompt_ids(tok, str(user_text or "")[:400])
             # 自研小模型（约 25 万参数、字符级）安全采样区间：高温/宽 top-k 会破坏连贯性，
             # 统一把各调用方传入的采样参数钳到适合本模型规模的范围（0.41.3 修复"大脑胡言乱语"）。
-            def _clamp(v, lo, hi):
-                return max(lo, min(hi, v))
-            t_eff = _clamp(float(temperature if temperature is not None else sc.get("temperature", 0.35)), 0.05, 0.45)
-            k_eff = int(_clamp(int(top_k if top_k is not None else sc.get("top_k", 12)), 1, 20))
-            p_eff = _clamp(float(top_p if top_p is not None else sc.get("top_p", 0.85)), 0.5, 0.9)
-            rp_eff = _clamp(float(repetition_penalty if repetition_penalty is not None else sc.get("repetition_penalty", 1.12)), 1.0, 1.3)
+            # 但调用方显式要求 temperature=0（评测/回归）时必须走真贪心，否则同一题两次跑数不一样、
+            # 评测集不可复现（2026-12-27 实测：同题同参连跑三次判对 9/11/11 条，属采样噪声）。
+            t_eff, k_eff, p_eff, rp_eff = resolve_sampling(temperature, top_k, top_p, repetition_penalty, sc)
             try:
                 res = model.generate(
                     prompt,

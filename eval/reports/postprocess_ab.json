@@ -1,0 +1,122 @@
+{
+  "model": "amika-super-1",
+  "suite": "super_eval_v1.jsonl",
+  "cases": 160,
+  "pass_raw": 10,
+  "pass_post": 10,
+  "pass_rate_raw": 0.0625,
+  "pass_rate_post": 0.0625,
+  "degraded_cases": 5,
+  "degraded_ids": [
+    "instruct_005",
+    "instruct_013",
+    "instruct_021",
+    "instruct_029",
+    "instruct_037"
+  ],
+  "changed_cases": 42,
+  "verdict_flip": [],
+  "by_tag": {
+    "arith": {
+      "total": 40,
+      "pass_raw": 0,
+      "pass_post": 0
+    },
+    "fact": {
+      "total": 40,
+      "pass_raw": 0,
+      "pass_post": 0
+    },
+    "identity": {
+      "total": 40,
+      "pass_raw": 10,
+      "pass_post": 10
+    },
+    "instruct": {
+      "total": 40,
+      "pass_raw": 0,
+      "pass_post": 0
+    }
+  },
+  "bucket_raw": {
+    "identity_missing": 30,
+    "ok": 10,
+    "wrong_value": 40,
+    "wrong_word": 80
+  },
+  "bucket_post": {
+    "identity_missing": 30,
+    "ok": 10,
+    "wrong_value": 40,
+    "wrong_word": 80
+  },
+  "raw_stats": {
+    "empty_rate": 0.0,
+    "repetition_rate": 0.2062,
+    "gibberish_rate": 0.0312,
+    "avg_chars": 23.7,
+    "mean_gibberish": 0.0371,
+    "corpus_bleu4": 0.0,
+    "mean_token_f1": 0.0896,
+    "ref_cases": 120
+  },
+  "post_stats": {
+    "empty_rate": 0.0312,
+    "repetition_rate": 0.0,
+    "gibberish_rate": 0.0,
+    "avg_chars": 21.9,
+    "mean_gibberish": 0.0232,
+    "corpus_bleu4": 0.0,
+    "mean_token_f1": 0.0896,
+    "ref_cases": 120
+  },
+  "actions": {
+    "collapse_repeat:1": 28,
+    "collapse_repeat:2": 5,
+    "drop_gibberish": 5,
+    "normalize": 4
+  },
+  "latency_ms": {
+    "p50": 64.3,
+    "max": 1057.2
+  },
+  "samples": [
+    {
+      "input": "25×3等于多少？",
+      "raw": "19 × 1 = 48",
+      "post": "19 × 1 = 48",
+      "actions": []
+    },
+    {
+      "input": "84+57等于多少？",
+      "raw": "15 × 26 = 48",
+      "post": "15 × 26 = 48",
+      "actions": []
+    },
+    {
+      "input": "25×5等于多少？",
+      "raw": "15 × 1 = 48",
+      "post": "15 × 1 = 48",
+      "actions": []
+    },
+    {
+      "input": "45+62等于多少？",
+      "raw": "35 × 19 = 48",
+      "post": "35 × 19 = 48",
+      "actions": []
+    },
+    {
+      "input": "42×3等于多少？",
+      "raw": "19 × 3 = 10",
+      "post": "19 × 3 = 10",
+      "actions": []
+    },
+    {
+      "input": "94+40等于多少？",
+      "raw": "15 × 2 = 6",
+      "post": "15 × 2 = 6",
+      "actions": []
+    }
+  ],
+  "ts": "2026-12-27T18:26:25"
+}
