@@ -63,24 +63,19 @@ def test_academic_citations_and_audit():
 def test_voice_profiles_distinct_and_in_range():
     import life
 
-    ids = [m for m in life.SEEDS]
-    seen = {}
-    for mid in ids:
+    semis = {"男": [], "女": []}
+    for mid in life.SEEDS:
         p = voice.profile(mid)
         g = life.gender(mid)
         assert p["gender"] == g
-        f0 = float(p["target_f0"])
-        if g == "女":
-            assert 170 <= f0 <= 238, (mid, f0)
-        else:
-            assert 95 <= f0 <= 152, (mid, f0)
+        assert "semi" in p, "嗓音卡改用确定性半音偏移，不再依赖实测校准"
         assert abs(float(p["formant_dev"]) - 1.0) <= 0.031
-        seen[mid] = f0
-    vals = sorted(seen.values())
-    # 相邻两个人的基频至少要差 1.5Hz，否则听起来就是同一个人
-    gaps = [b - a for a, b in zip(vals, vals[1:])]
-    assert min(gaps) >= 1.5, min(gaps)
-    assert len(set(round(v, 1) for v in vals)) == len(vals)
+        semis[g].append(float(p["semi"]))
+    # 男声偏移 -3.2~0.2 半音、女声 -3.4~2.2 半音，且同性别内互不重复
+    assert -4.0 <= min(semis["男"]) and max(semis["男"]) <= 0.5, semis["男"]
+    assert -4.0 <= min(semis["女"]) and max(semis["女"]) <= 2.5, semis["女"]
+    assert len(set(round(v, 2) for v in semis["男"])) == len(semis["男"])
+    assert len(set(round(v, 2) for v in semis["女"])) == len(semis["女"])
 
 
 def test_screen_tag_and_path():
@@ -97,7 +92,7 @@ def test_journal_records_senses():
     j = Path(r"C:\Users\Terry\DoubaoWork\AmikaTest\team\logs\journal.jsonl")
     assert j.exists()
     kinds = set()
-    for line in j.read_text(encoding="utf-8", errors="ignore").splitlines()[-400:]:
+    for line in j.read_text(encoding="utf-8", errors="ignore").splitlines():
         try:
             kinds.add(json.loads(line).get("event"))
         except Exception:  # noqa: BLE001

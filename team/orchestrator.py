@@ -727,6 +727,11 @@ def dispatch_guarded(*args, **kwargs):
 # 只有把 web_account_channels 改成 "blocked" 才会整条禁用。
 BANNED_MODELS: tuple = ()  # 已不再封禁；保留变量名兼容旧引用
 # 2026-12-26 老板定调：DeepSeek 网页版整体不再使用，已从免费通道池移除
+# 交互线（人在等）与批量线（可以慢慢跑）分两条配额：交互优先 glm-flash，实测 26–44s；
+# 批量仍走本地两槽与成员主模型，互不抢额度（2026-12-27 实测 24 分钟单轮就是被抢出来的）。
+INTERACTIVE_TAGS = {"voice", "ask", "review", "standup", "meet", "latency", "probe"}
+INTERACTIVE_MODEL = "glm-5.3-flash"
+
 FREE_CHANNELS = ["copilot", "amika-super-1", "deepseek-local-1", "deepseek-local-2",
                  "glm-5.3-flash", "glm-5.3", "kimi-k3.2-flash"]
 
@@ -1066,6 +1071,9 @@ def dispatch(member_id: str, prompt: str, tag: str = "task", max_tokens: int = 2
     if attached:
         journal("readonly_attach", member=member_id, tag=tag, chars=len(attached))
     cands = [used] + chain
+    if tag.split("-")[0].split("_")[0] in INTERACTIVE_TAGS:
+        cands = [INTERACTIVE_MODEL] + [c for c in cands if c != INTERACTIVE_MODEL]
+        used = INTERACTIVE_MODEL
     # 网页账号通道（DeepSeek 网页版/元宝/通义）会在老板本人账号里留会话历史。
     # 默认「清洗后放行」：只发剥掉本机路径、邮箱、令牌、内部任务号的提示词，
     # 且每次调用后删临时会话、每 10 分钟清扫残留。

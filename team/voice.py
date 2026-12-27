@@ -68,24 +68,23 @@ def profile(mid: str) -> dict:
             pass
     g = life.gender(mid)
     pers = persona.P.get(mid, {})
-    # 同性别人按固定顺序铺满自然区间：女 178–232Hz，男 100–143Hz
     ids = [m for m in life.SEEDS if life.gender(m) == g]
     k = ids.index(mid) if mid in ids else 0
     n = max(1, len(ids) - 1)
-    # 只按固定次序铺开，不做额外扰动：扰动会让两个人撞到同一个基频，听起来就是一个人
+    # 不做实测校准：本机 SAPI 音频上自相关/HPS 都会被谐波带跑（男声 110 读成 290），
+    # 用确定性半音偏移更可靠——底音不同 + 偏移不同，人与人就分得开。
     if g == "女":
-        target = 172.0 + 62.0 * (k / n)
+        semi = round(-3.4 + 5.6 * (k / n), 2)      # 女声整体压低，落回自然区
     else:
-        target = 99.0 + 46.0 * (k / n)
-    target = round(target, 1)
+        semi = round(-3.2 + 3.4 * (k / n), 2)      # 男声上下浮动约 ±1.7 半音
     tilt = round((float(pers.get("o", 0.5)) - 0.5) * 0.5
                  - (float(pers.get("c", 0.5)) - 0.5) * 0.3, 3)
-    formant_dev = round(1.0 + ((_seed_num(mid) - 0.5) * 0.06), 3)  # 共振峰个体差异 ±3%
+    formant_dev = round(1.0 + ((_seed_num(mid) - 0.5) * 0.06), 3)
     prof = {
         "id": mid,
         "base": _base_voice(mid, g),
         "gender": g,
-        "target_f0": target,
+        "semi": semi,
         "formant_dev": formant_dev,
         "tilt": tilt,
         "rate": (1 if float(pers.get("e", 0.5)) > 0.66 else (-1 if float(pers.get("e", 0.5)) < 0.34 else 0)),
@@ -106,17 +105,46 @@ _CALIB = VOICE_DIR / "_calib.json"
 
 
 def _f0(x: np.ndarray, sr: int, lo: int = 70, hi: int = 420) -> float:
+    """基频估计：谐波积谱（HPS）。
+
+    自相关在本机 SAPI 音频上会锁到 3 倍谐波（男声 110Hz 被读成 378Hz），
+    审计表因此全错；HPS 对谐波结构更稳，且对不同嗓音是单调一致的。
+    """
     x = x - x.mean()
-    if len(x) < 4000:
+    n = 8192
+    if len(x) < n:
+        n = 1 << max(10, int(np.floor(np.log2(len(x)))))
+        if len(x) < 1024:
+            return 0.0
+    # 取能量最大的一段
+    best, best_e = 0, -1.0
+    for s in range(0, max(1, len(x) - n), max(1, n // 2)):
+        e = float(np.sum(x[s:s + n] ** 2))
+        if e > best_e:
+            best, best_e = s, e
+    if best_e <= 1e-9:
         return 0.0
-    seg = x[len(x) // 3: len(x) // 3 + 8192]
-    seg = seg * np.hanning(len(seg))
-    ac = np.correlate(seg, seg, mode="full")[len(seg) - 1:]
-    lo_l, hi_l = int(sr / hi), int(sr / lo)
-    if hi_l >= len(ac):
+    seg = x[best:best + n] * np.hanning(n)
+    sp = np.abs(np.fft.rfft(seg))
+    f = np.fft.rfftfreq(n, 1.0 / sr)
+    h = sp.copy()
+    for k in (2, 3, 4):
+        d = np.zeros_like(sp)
+        d[::k] = sp[::k]
+        h = h * d
+    mask = (f >= lo) & (f <= hi)
+    if not mask.any():
         return 0.0
-    k = int(np.argmax(ac[lo_l:hi_l]) + lo_l)
-    return float(sr / k) if k else 0.0
+    idx = np.argmax(h[mask])
+    freq = float(f[mask][idx])
+    # 抛物线插值细化
+    pos = int(np.where(mask)[0][idx])
+    if 0 < pos < len(sp) - 1:
+        a, b, c = float(h[pos - 1]), float(h[pos]), float(h[pos + 1])
+        den = a - 2 * b + c
+        if abs(den) > 1e-9:
+            freq += 0.5 * (a - c) / den * float(f[1] - f[0])
+    return freq
 
 
 def _base_f0(voice: str) -> float:
@@ -276,13 +304,9 @@ def synth(mid: str, text: str, out: Path | None = None, lang: str = "zh") -> Pat
     lang = (lang or "zh").lower()
     if lang == "zh":
         base = prof["base"]
-        target = float(prof["target_f0"])
     else:
         base = _lang.sapi_voice(lang, prefer_male=(prof.get("gender") == "男"))
-        # 外语音色只有一两个，按性别区间取各自的目标值，仍保持人与人可分辨
-        target = float(prof["target_f0"])
-    got = _base_f0(base)
-    semi = 12.0 * math.log2(max(0.4, target / max(got, 40.0)))
+    semi = float(prof.get("semi", 0.0))
     formant = float(prof.get("formant_dev", 1.0))
     tmp = Path(tempfile.gettempdir()) / f"amika_raw_{mid}_{int(time.time()*1000)}.wav"
     _sapi_wav(text, base, int(prof.get("rate", 0)), tmp, int(prof.get("volume", 90)))
