@@ -61,10 +61,15 @@ def main() -> int:
 
     src, dst = ROOT / a.src_store, ROOT / a.store
     dst.mkdir(parents=True, exist_ok=True)
-    for name in ("model.npz", "tokenizer.json", "conversations.jsonl"):
-        f = src / name
-        if f.exists():
-            (dst / name).write_bytes(f.read_bytes())
+    # 只有从零训练（--fresh）且目标目录还没有权重时才从 src 播种；
+    # 否则续训会把刚训好的权重覆盖回旧文件（踩过一次）。
+    if a.fresh and not (dst / "model.npz").exists():
+        for name in ("model.npz", "tokenizer.json", "conversations.jsonl"):
+            f = src / name
+            if f.exists():
+                (dst / name).write_bytes(f.read_bytes())
+    elif not a.fresh and not (dst / "model.npz").exists():
+        raise SystemExit(f"[mixed] {dst} 里没有可续训的权重，先用 --fresh 跑一次")
 
     pairs = load_passages(ROOT / a.passages, a.passage_cap)
     conv = 0
