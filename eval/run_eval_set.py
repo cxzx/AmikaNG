@@ -161,19 +161,37 @@ def stub_output(item: dict) -> str:
     return ("东方青龙。 " + " ".join(parts)).strip()
 
 
+def _mark_channel_error(row: dict, out: str, meta: dict) -> dict:
+    """通道失败（空回复/超时/HTTP 错）单列，不算模型答错——否则会把"通道挂了"记成"模型 0 分"。"""
+    err = str(meta.get("error") or "")
+    if out.strip() and not err:
+        return row
+    return {**row, "score": 0, "channel_error": True,
+            "reasons": [f"通道失败未计分：{(err or '空回复')[:100]}"]}
+
+
 def summarize(rows: list[dict]) -> dict:
     by: dict[str, dict] = {}
+    errs = 0
     for r in rows:
-        b = by.setdefault(r["category"], {"total": 0, "passed": 0, "human": 0})
+        b = by.setdefault(r["category"], {"total": 0, "passed": 0, "human": 0, "errors": 0})
         b["total"] += 1
-        b["passed"] += r["score"]
         b["human"] += int(r["human"])
+        if r.get("channel_error"):
+            # 通道失败（空回复/超时/HTTP 错）不算模型答错，单列出来，不计入准确率分母。
+            errs += 1
+            b["errors"] += 1
+            continue
+        b["passed"] += r["score"]
     total = len(rows)
-    passed = sum(r["score"] for r in rows)
-    return {"total": total, "passed": passed,
-            "accuracy": round(passed / total, 4) if total else 0.0,
-            "by_category": {k: {**v, "accuracy": round(v["passed"] / v["total"], 4)}
-                            for k, v in sorted(by.items())}}
+    valid = total - errs
+    passed = sum(r["score"] for r in rows if not r.get("channel_error"))
+    for v in by.values():
+        v["valid"] = v["total"] - v["errors"]
+        v["accuracy"] = round(v["passed"] / v["valid"], 4) if v["valid"] else None
+    return {"total": total, "valid": valid, "channel_errors": errs, "passed": passed,
+            "accuracy": round(passed / valid, 4) if valid else None,
+            "by_category": {k: v for k, v in sorted(by.items())}}
 
 
 FIXTURE_ROWS: dict[str, dict] = {}
@@ -190,8 +208,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--output", default=str(OUT_DIR))
     ap.add_argument("--product", choices=["amika", "assistant", "channel"],
                     default="amika",
-                    help="amika=自研超模（只认 amika-* 权重，注入东方青龙身份铁律）；"
-                         "assistant=助手产品线（身份是助手，不套青龙人设）；"
+                    help="amika=Amika 超模（自研权重，只认 amika-*；只做测评/训练，不套龙女人格）；"
+                         "assistant=龙女（助手产品线，可用第三方通道但要标通道名）；"
                          "channel=第三方通道算力基线（不是产品，分数不计入产品准出）")
     ap.add_argument("--note", default="", help="本次跑的用途备注，写进报告")
     a = ap.parse_args(argv)
@@ -205,12 +223,13 @@ def main(argv: list[str]) -> int:
     if not items:
         print("没有题目。")
         return 2
-    if a.product != "amika":
-        # persona 类题目测的是"东方青龙"这个自研产品的身份口径，助手线与通道都不适用。
+    if a.product != "assistant":
+        # persona 类题目测的是"龙女"这个助手的人格口径：属助手线。
+        # 超模（Amika）没有人格、只量能力；通道更不是产品，都不该跑人格题。
         dropped = [i for i in items if i["category"] == "persona"]
         if dropped:
             items = [i for i in items if i["category"] != "persona"]
-            print(f"提示：persona 类 {len(dropped)} 题属自研超模线（东方青龙身份），"
+            print(f"提示：persona 类 {len(dropped)} 题属助手线（龙女人格），"
                   f"产品={a.product} 不适用，已跳过。")
         if not items:
             print("没有题目。")
@@ -240,22 +259,27 @@ def main(argv: list[str]) -> int:
             msgs = []
             if a.product == "amika":
                 msgs.append({"role": "system", "content": runner.AMIKA_PERSONA})
+            elif a.product == "assistant":
+                msgs.append({"role": "system", "content": runner.LONGNV_ASSISTANT_PERSONA})
             msgs.append({"role": "user", "content": item["prompt"]})
             res = runner.chat(a.model, msgs, max_tokens=600)
             out, meta = res["text"], {k: res[k] for k in
                                       ("http_status", "elapsed_ms", "finish_reason", "error")}
-        rows.append(grade(item, out, FIXTURE_ROWS))
+        rows.append(grade(item, out, FIXTURE_ROWS) if a.stub
+                    else _mark_channel_error(grade(item, out, FIXTURE_ROWS), out, meta))
         evidence.append({"id": item["id"], "category": item["category"], "prompt": item["prompt"],
                          "raw": out, **meta})
 
     summary = summarize(rows)
-    product_zh = {"amika": "自研超模（东方青龙）", "assistant": "助手产品线",
+    product_zh = {"amika": "Amika 超模（自研，仅测评/训练）", "assistant": "龙女（助手产品）",
                   "channel": "第三方通道基线（非产品）"}[a.product]
-    print(f"评测集 v1｜产品={product_zh}｜模型={a.model or 'stub'}｜{summary['total']} 题｜"
-          f"通过 {summary['passed']}｜准确率 {summary['accuracy']}")
+    print(f"评测集 v1｜产品={product_zh}｜模型={a.model or 'stub'}｜有效 {summary['valid']}/{summary['total']} 题"
+          f"｜通过 {summary['passed']}｜准确率 {summary['accuracy']}"
+          + (f"｜通道失败 {summary['channel_errors']} 题（未计分）" if summary["channel_errors"] else ""))
     for cat, info in summary["by_category"].items():
-        print(f"  {cat}: {info['passed']}/{info['total']} = {info['accuracy']}"
-              + (f"（含人判 {info['human']} 题）" if info["human"] else ""))
+        print(f"  {cat}: {info['passed']}/{info.get('valid', info['total'])} = {info.get('accuracy')}"
+              + (f"（含人判 {info['human']} 题）" if info["human"] else "")
+              + (f"，通道失败 {info['errors']} 题" if info.get("errors") else ""))
     if a.stub:
         print("注：stub 只验证评分逻辑本身，不代表任何模型能力。")
     elif a.product == "channel":
