@@ -38,3 +38,10 @@ secrets_local_config_backup.json
 # 历史备份里同样含明文凭据，不得入库
 config.json.bak*
 secrets_*.json
+# 大文件/外部仓库/下载与归档统一放 D 盘，不入库
+repos/
+downloads/
+artifacts/
+datasets/
+tmp/
+backups/

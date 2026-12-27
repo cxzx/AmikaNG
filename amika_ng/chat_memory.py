@@ -14,7 +14,9 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import logging
+import math
 import re
 import threading
 import time
@@ -155,9 +157,34 @@ class ChatMemory:
             self.decay_weight = min(1.0, max(0.0, float(decay_cfg.get("weight") or 0.3)))
         except (TypeError, ValueError):
             self.decay_weight = 0.3
+        # T727 使用反馈重排（rerank-by-usage）：首轮只做了时间衰减，没有「被真正用到」的信号。
+        # 这里按记忆条目被召回/被引用的次数给一个饱和加成，冷启动阶段一律 0 加成。
+        uf_cfg = self.chat_cfg.get("usage_feedback") if isinstance(self.chat_cfg.get("usage_feedback"), dict) else {}
+        self.uf_enabled = bool(uf_cfg.get("enabled", True))
+        try:
+            self.uf_weight = min(0.5, max(0.0, float(uf_cfg.get("weight") or 0.15)))
+        except (TypeError, ValueError):
+            self.uf_weight = 0.15
+        try:
+            self.uf_saturate = max(1.0, float(uf_cfg.get("saturate_at") or 5.0))
+        except (TypeError, ValueError):
+            self.uf_saturate = 5.0
+        self._uf_path: Optional[Path] = None
+        if self.uf_enabled:
+            raw_uf = str(uf_cfg.get("path") or "data/mem_usage.json")
+            try:
+                p = Path(raw_uf).expanduser()
+                self._uf_path = p if p.is_absolute() else (Path(base_dir) / p).resolve()
+            except Exception:  # noqa: BLE001
+                self._uf_path = None
+        self._uf: dict[str, int] = {}
+        self._uf_dirty = 0
+        self._uf_last_save = 0.0
+        self._load_usage()
         self.recall_stats = {
             "auto_calls": 0, "auto_hits": 0, "auto_chars": 0,
             "explicit_calls": 0, "explicit_hits": 0, "explicit_chars": 0,
+            "usage_boosts": 0,
         }
         embedding = self.cfg.get("embedding") if isinstance(self.cfg.get("embedding"), dict) else {}
         self.dim = max(8, int(embedding.get("dim") or 256))
@@ -189,16 +216,95 @@ class ChatMemory:
             log.warning("记忆检索失败: %s", exc)
             return []
 
+    # ------------------------------------------------- 使用反馈（rerank-by-usage）
+    def _usage_key(self, hit: Optional[dict] = None, mem_id: Any = None) -> str:
+        """命中键：优先用库内 id，保证「同一条记忆被反复用到」能累计。"""
+        raw = mem_id if mem_id is not None else (hit or {}).get("id")
+        if raw is not None and str(raw).strip():
+            return f"id:{str(raw).strip()}"
+        content = _clean((hit or {}).get("content"))
+        return f"h:{abs(hash(content)):x}" if content else ""
+
+    def _load_usage(self) -> None:
+        if not self._uf_path or not self._uf_path.exists():
+            return
+        try:
+            raw = json.loads(self._uf_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                counts = raw.get("counts") if isinstance(raw.get("counts"), dict) else raw
+                self._uf = {str(k): int(v) for k, v in counts.items() if str(k) and isinstance(v, (int, float))}
+        except Exception as exc:  # noqa: BLE001
+            log.warning("读取记忆使用计数失败（忽略，从零开始）: %s", exc)
+            self._uf = {}
+
+    def _save_usage(self, force: bool = False) -> None:
+        if not self._uf_path or not self._uf_dirty:
+            return
+        now = time.time()
+        if not force and now - self._uf_last_save < 30.0:
+            return
+        with self._lock:
+            try:
+                self._uf_path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = self._uf_path.with_suffix(self._uf_path.suffix + ".tmp")
+                tmp.write_text(json.dumps({"version": 1, "counts": self._uf},
+                                          ensure_ascii=False), encoding="utf-8")
+                tmp.replace(self._uf_path)
+                self._uf_dirty = 0
+                self._uf_last_save = now
+            except Exception as exc:  # noqa: BLE001
+                log.warning("写入记忆使用计数失败: %s", exc)
+
+    def usage_boost(self, hit: Optional[dict] = None, mem_id: Any = None) -> float:
+        """饱和加成：用到 1 次≈0.5·w，用到 saturate 次≈w，之后不再涨（防止热门条目垄断）。"""
+        if not self.uf_enabled or self.uf_weight <= 0:
+            return 0.0
+        key = self._usage_key(hit, mem_id)
+        if not key:
+            return 0.0
+        n = self._uf.get(key, 0)
+        if n <= 0:
+            return 0.0
+        ratio = math.log1p(n) / math.log1p(max(1.0, self.uf_saturate))
+        return self.uf_weight * min(1.0, ratio)
+
+    def mark_used(self, hit: Optional[dict] = None, mem_id: Any = None,
+                  *, times: int = 1, flush: bool = False) -> int:
+        """记一次「真被用到」。调用方在记忆内容进入回复/被工具采用时调用。"""
+        if not self.uf_enabled:
+            return 0
+        key = self._usage_key(hit, mem_id)
+        if not key:
+            return 0
+        with self._lock:
+            self._uf[key] = int(self._uf.get(key, 0)) + max(1, int(times))
+            new = self._uf[key]
+            self._uf_dirty += 1
+        self._save_usage(force=flush)
+        return new
+
+    def usage_snapshot(self) -> dict:
+        return {"enabled": self.uf_enabled, "weight": self.uf_weight,
+                "saturate_at": self.uf_saturate, "counts": dict(self._uf),
+                "path": str(self._uf_path or "")}
+
     def _score(self, query_tokens: set[str], hit: dict) -> float:
         """字面覆盖度 + 向量相似度混合打分（向量分数绝对值偏小，做归一化后只占三成）。"""
         content = f"{hit.get('title') or ''}\n{hit.get('content') or ''}"
         cover = _coverage(query_tokens, _tokens(content))
         vec = float(hit.get("vector_score") or 0.0)
         semantic = 0.65 * cover + 0.35 * min(1.0, vec / 0.12)
-        if not self.decay_enabled:
-            return semantic
-        recency = self._time_factor(hit.get("created_at"))
-        return (1.0 - self.decay_weight) * semantic + self.decay_weight * recency
+        if self.decay_enabled:
+            recency = self._time_factor(hit.get("created_at"))
+            base = (1.0 - self.decay_weight) * semantic + self.decay_weight * recency
+        else:
+            base = semantic
+        # 使用反馈只在「本来就有相关性」时加成，避免高频但与问题无关的记忆被顶上来。
+        boost = self.usage_boost(hit)
+        if boost > 0 and (cover > 0 or vec > 0):
+            base = min(1.0, base + boost)
+            self.recall_stats["usage_boosts"] = int(self.recall_stats.get("usage_boosts", 0)) + 1
+        return base
 
     def _time_factor(self, created_at: Any) -> float:
         """把 created_at 折成 0~1 的近度分：0.5 ** (年龄/半衰期)。解析失败返回 1（不惩罚）。"""
@@ -228,6 +334,10 @@ class ChatMemory:
             except ValueError:
                 continue
         return None
+
+    def rank(self, query: str, hits: list[dict]) -> list[dict]:
+        """对已检出的候选做打分重排（含时间衰减与使用反馈），供检索层与评测脚本复用。"""
+        return self._pick(query, list(hits or []))
 
     def _pick(self, query: str, hits: list[dict]) -> list[dict]:
         query_tokens = _tokens(query)
@@ -308,6 +418,10 @@ class ChatMemory:
             used += len(line)
         if not lines:
             return ""
+        # 进入召回块＝被真正看到，记一次使用计数（异步落盘，30s 节流）
+        for hit in hits:
+            if f"- [{str(hit.get('created_at') or '')[:10]}·" in "\n".join(lines):
+                self.mark_used(hit)
         return (
             "【长期记忆·本地库自动召回】\n"
             "以下是与你当前这句话相关的历史片段，仅供参考：与当前问题无关就忽略；"

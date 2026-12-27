@@ -65,6 +65,14 @@
     "embedding": {
       "engine": "hashing",
       "dim": 256
+    },
+    "chat": {
+      "usage_feedback": {
+        "enabled": true,
+        "weight": 0.15,
+        "saturate_at": 5,
+        "path": "data/mem_usage.json"
+      }
     }
   },
   "longdoc": {
