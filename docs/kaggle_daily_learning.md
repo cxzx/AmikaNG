@@ -165,3 +165,53 @@
   - 把 `trace_eval` 接到团队派单流水线（每个任务收工前自动跑一次场景 case），需要先在 `team/` 侧定义 case 集与 trace 落盘格式。
   - 用户模拟（generative user）属长期项，本轮不涉及。
   - `quant_ab` 记录「输入长度 / 输出 token 数」维度，需先有 Kaggle GPU 配额可用（研微 T386 在推）。
+
+## 2026-12-27 学习记录（Kaggle 公开内容，clean-room 只登记思想与链接）
+
+凭据说明：沿用本机已配置的 Kaggle CLI 登录态（账号 terryzhangku），未把密码 / token / cookie / kaggle.json 任何内容写入日志、仓库或本文件。
+
+### 今日渠道
+
+- `kaggle datasets list / kernels list / models get / search -t model`
+- 论坛 `forums topics list` 返回 403（无该资源访问权），未强行绕过；改用模型卡、数据集元数据与搜索索引获取公开文本。
+
+### 三条关键思想
+
+**1. 小模型的价值在"专精单一动作"，不在当通用大脑。**
+Kaggle 模型卡 `google/functiongemma`（https://www.kaggle.com/models/google/functiongemma ）写明：270M 模型与 Gemma 3 同架构，专门为函数调用训练，且"不打算直接当对话模型"，必须针对具体任务再微调。给出的对照是 Mobile Actions 任务上基础模型 58% → 微调后 85%。
+对我们的意义：本地 3B 通道应当按"工具调用 / 路由 / 短任务"考核，不按人格或通用对话考核——这与团队既定口径一致，今天拿到的是外部同类证据，不是我们自说自话。
+
+**2. 函数调用要按四类分档评测，不能只看"像不像"。**
+同一张卡片按 BFCL 报 Simple / Parallel / Multiple / Relevance / Irrelevance 五列，其中 Parallel Multiple 只有 29.5、Live 系列 20.8，而 Simple 有 61.6——**"一次调一个"和"一次调多个、还要在多工具里选对"是两种能力，会被平均分掩盖**。
+对我们的意义：团队派单与本地通道此前只有"能不能答"的粗判，缺"选错工具 / 漏调并行 / 该不调却调"的量化口径。
+
+**3. 端侧性能必须成套报告，且测试条件固定。**
+卡片把 量化方案 / 上下文长度 / prefill tps / decode tps / TTFT / 模型体积 / 峰值 RSS 放在一张表里，且固定 512 prefill + 32 decode token（例：dynamic_int8、1024 上下文、1718 prefill tps、125.9 decode tps、TTFT 0.3s、288MB 权重、551MB 峰值）。
+对我们的意义：我们过去记"能用/卡"这种主观结论，无法比较两条通道，也无法证明降档有效。
+
+### 落地（已实现并通过测试）
+
+新增 `eval/tool_call_conformance.py`（纯标准库，无外部 ML 框架）：
+
+- `score_case()` 按四类打分：simple / multiple（含干扰工具与 enum 守卫）/ parallel（要求覆盖齐全且无重复）/ irrelevant（该不调就不能调，闲聊回"不需要工具"算通过）。
+- `validate_arguments()` 校验 required / type / enum / 未定义参数，布尔冒充数字单独拦。
+- `aggregate()` 保留每个类别的分母，**不允许用总平均掩盖 parallel 塌方**。
+- `perf_record()` 按上面第 3 条的口径记录一次通道体检，派生 `rss_over_model`，并对 TTFT>5s、decode<3 tok/s、内存超权重 3 倍给提示（只提示，不替团队决定升降档）。
+- CLI：`python eval/tool_call_conformance.py --cases eval/fixtures/tool_call_cases.json --self-test`
+
+用例 `eval/fixtures/tool_call_cases.json` 8 条（四类各 2 条，含"缺必填参数""选错工具""并行漏一个""该不调却调"这些真实故障形态）。
+
+### 验证结果
+
+- `pytest tests/test_tool_call_conformance.py -q` → **12 passed**
+- `pytest tests/test_architecture_qinglong.py tests/test_tool_call_conformance.py -q` → **16 passed**
+- `python eval/tool_call_conformance.py --cases ... --self-test` → 8/8，四类各 2/2，准确率 1.0
+- `python scripts/audit_architecture.py` → OK：246 模块 = 87 主核 + 159 工具箱，覆盖率 100%，外部 ML 违规 0、跨层违规 0、旧 llama/GGUF 残留 0
+
+### 诚实边界与下一步缺口
+
+- 目前 `--self-test` 跑的是**内置桩**，证明"评分器本身可用"，**不能证明任何真实模型达标**；接真实通道必须调用 `evaluate(cases, runner)` 并附原始输出与退出码。
+- 8 条用例只够做冒烟，不够做验收；要按四类各 40 题扩到 160 条（与 P0 冲刺里 `eval_set_v1` 的规模要求一致），目前 `eval/suite/eval_set_v1.jsonl` 仍不存在。
+- `perf_record()` 只提供记录口径，还没有自动采集（prefill/decode/TTFT 需要从网关侧打点取），归到 T328 语音链路体检一类任务里一起做。
+- 持续学习侧今天只拿到"rehearsal / EWC 类教程很多"这种索引级信号（例：https://www.kaggle.com/code/tahmidmir/casual-learning-continual-learning-a-tutorial ），**没有可核验的实验结论**，因此只登记为待办：成长账本要显式记录回放比例与遗忘度量（backward transfer），不做虚假宣称。
+- 未复制任何第三方源码；上述均为模型卡/元数据/索引层面的公开描述与自行实现。

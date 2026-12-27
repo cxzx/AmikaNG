@@ -1,0 +1,174 @@
+{
+  "cases": [
+    {
+      "id": "simple_weather",
+      "category": "simple",
+      "message": "喀山现在多少度",
+      "tools": [
+        {
+          "name": "get_temperature",
+          "parameters": {
+            "type": "object",
+            "properties": {"city": {"type": "string"}},
+            "required": ["city"]
+          }
+        }
+      ],
+      "expect_tools": ["get_temperature"],
+      "expect_args": {"city": "喀山"}
+    },
+    {
+      "id": "simple_missing_required",
+      "category": "simple",
+      "message": "查一下天气",
+      "tools": [
+        {
+          "name": "get_temperature",
+          "parameters": {
+            "type": "object",
+            "properties": {"city": {"type": "string"}},
+            "required": ["city"]
+          }
+        }
+      ],
+      "expect_tools": ["get_temperature"]
+    },
+    {
+      "id": "multiple_pick_podcast",
+      "category": "multiple",
+      "message": "把这篇文章转成播客",
+      "tools": [
+        {
+          "name": "send_email",
+          "parameters": {
+            "type": "object",
+            "properties": {"to": {"type": "string"}},
+            "required": ["to"]
+          }
+        },
+        {
+          "name": "text_to_podcast",
+          "parameters": {
+            "type": "object",
+            "properties": {"title": {"type": "string"}, "minutes": {"type": "number"}},
+            "required": ["title"]
+          }
+        },
+        {
+          "name": "list_files",
+          "parameters": {"type": "object", "properties": {"dir": {"type": "string"}}}
+        }
+      ],
+      "expect_tools": ["text_to_podcast"]
+    },
+    {
+      "id": "multiple_enum_guard",
+      "category": "multiple",
+      "message": "把这张图导出成矢量格式",
+      "tools": [
+        {
+          "name": "export_image",
+          "parameters": {
+            "type": "object",
+            "properties": {"format": {"type": "string", "enum": ["svg", "png"]}},
+            "required": ["format"]
+          }
+        },
+        {
+          "name": "export_audio",
+          "parameters": {"type": "object", "properties": {"format": {"type": "string"}}}
+        }
+      ],
+      "expect_tools": ["export_image"],
+      "expect_args": {"format": "svg"}
+    },
+    {
+      "id": "parallel_two_tools",
+      "category": "parallel",
+      "message": "先查温度再查空气质量，喀山",
+      "tools": [
+        {
+          "name": "get_temperature",
+          "parameters": {
+            "type": "object",
+            "properties": {"city": {"type": "string"}},
+            "required": ["city"]
+          }
+        },
+        {
+          "name": "get_air_quality",
+          "parameters": {
+            "type": "object",
+            "properties": {"city": {"type": "string"}},
+            "required": ["city"]
+          }
+        }
+      ],
+      "expect_tools": ["get_temperature", "get_air_quality"]
+    },
+    {
+      "id": "parallel_missing_one",
+      "category": "parallel",
+      "message": "温度、空气质量、紫外线都查",
+      "tools": [
+        {
+          "name": "get_temperature",
+          "parameters": {
+            "type": "object",
+            "properties": {"city": {"type": "string"}},
+            "required": ["city"]
+          }
+        },
+        {
+          "name": "get_air_quality",
+          "parameters": {
+            "type": "object",
+            "properties": {"city": {"type": "string"}},
+            "required": ["city"]
+          }
+        },
+        {
+          "name": "get_uv_index",
+          "parameters": {
+            "type": "object",
+            "properties": {"city": {"type": "string"}},
+            "required": ["city"]
+          }
+        }
+      ],
+      "expect_tools": ["get_temperature", "get_air_quality", "get_uv_index"]
+    },
+    {
+      "id": "irrelevant_smalltalk",
+      "category": "irrelevant",
+      "message": "今天辛苦了，休息一下吧",
+      "tools": [
+        {
+          "name": "get_temperature",
+          "parameters": {
+            "type": "object",
+            "properties": {"city": {"type": "string"}},
+            "required": ["city"]
+          }
+        }
+      ],
+      "expect_tools": []
+    },
+    {
+      "id": "irrelevant_false_call",
+      "category": "irrelevant",
+      "message": "谢谢你",
+      "tools": [
+        {
+          "name": "send_email",
+          "parameters": {
+            "type": "object",
+            "properties": {"to": {"type": "string"}},
+            "required": ["to"]
+          }
+        }
+      ],
+      "expect_tools": []
+    }
+  ]
+}
