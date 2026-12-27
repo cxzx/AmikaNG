@@ -15,6 +15,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -28,6 +29,9 @@ RESTART_DELAY = 20
 INTERVAL = int(os.environ.get("AMIKA_LOOP_INTERVAL", "300"))
 BATCH = int(os.environ.get("AMIKA_LOOP_BATCH", "1"))
 MIN_PENDING = int(os.environ.get("AMIKA_MIN_PENDING", "2"))
+# 自检自愈守护：老板要求"这类问题团队自己查自己修"，那就不能只在站会跑一次。
+# 每 30 分钟跑一遍 A/B/C 三档检查，A 类当场修，B 类开单，结果进 journal。
+SELFCHECK_EVERY = int(os.environ.get("AMIKA_SELFCHECK_EVERY", "1800"))
 
 
 def log(msg: str) -> None:
@@ -75,6 +79,23 @@ def _argv_overrides() -> None:
                 MIN_PENDING = v
 
 
+def selfcheck_loop() -> None:
+    """独立线程：定时自检自愈，不挡编排器。"""
+    script = HERE / "ops" / "selfcheck.py"
+    if not script.exists():
+        log("自检脚本不存在，跳过自检守护")
+        return
+    time.sleep(60)          # 先让编排器起来，别抢启动窗口
+    while True:
+        try:
+            r = subprocess.run([sys.executable, str(script), "--fix", "--quiet"],
+                               cwd=str(HERE), capture_output=True, text=True, timeout=900)
+            log(f"自检完成 rc={r.returncode} {(r.stdout or '').strip()[-400:]}")
+        except Exception as exc:  # noqa: BLE001
+            log(f"自检失败：{type(exc).__name__}: {exc}")
+        time.sleep(max(300, SELFCHECK_EVERY))
+
+
 def main() -> None:
     _argv_overrides()
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -82,7 +103,8 @@ def main() -> None:
         log("已有守护进程在跑，本次退出")
         return
     PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
-    log(f"守护启动 pid={os.getpid()} interval={INTERVAL}s batch={BATCH}")
+    log(f"守护启动 pid={os.getpid()} interval={INTERVAL}s batch={BATCH} 自检每 {SELFCHECK_EVERY}s")
+    threading.Thread(target=selfcheck_loop, name="selfcheck", daemon=True).start()
     cmd = [sys.executable, str(HERE / "orchestrator.py"), "loop",
            "--interval", str(INTERVAL), "--batch", str(BATCH),
            "--min-pending", str(MIN_PENDING)]

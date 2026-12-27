@@ -344,7 +344,10 @@ def _looks_like_traceback(text: str) -> bool:
     head = t[:2000]
     marks = ("Traceback (most recent call last)", "NameError:", "ModuleNotFoundError:",
              "SyntaxError:", "ImportError:", "AttributeError:", "TypeError:",
-             "exit=1", "exitcode 1")
+             # 2026-12-27 补：模型常把裸报错句当交付（"name 'os' is not defined"），
+             # 没有 NameError: 前缀，于是绕过拦截、连着驳回四条任务。这里按句子特征兜住。
+             "' is not defined", " is not defined", "No module named", "invalid syntax",
+             "IndentationError", "KeyError:", "ValueError:", "exit=1", "exitcode 1")
     if any(m in head for m in marks):
         return True
     # 纯 git diff 的正文一定带 +++/--- 或 @@；一条都没有、又很短，多半是命令回显
