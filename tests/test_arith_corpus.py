@@ -13,7 +13,8 @@ import random
 import pytest
 
 from amika_ng.selfmodel.arith_corpus import (CHECK_ADD, CHECK_MUL, add_steps, all_pairs, answer_of,
-                                             mul_steps, table_mul)
+                                             hard_add_pairs, mul_steps, table_mul, three_add_steps,
+                                             triple_pairs, zero_tens_pairs)
 
 
 @pytest.mark.parametrize("a,b", [(47, 38), (12, 34), (99, 9), (0, 0), (10, 90)])
@@ -61,3 +62,21 @@ def test_random_addition_never_lies():
         a, b = rng.randint(0, 99), rng.randint(0, 99)
         text, expect = add_steps(a, b)
         assert int(answer_of(text)) == a + b == expect
+@pytest.mark.parametrize("a,b", [(123, 456), (999, 999), (100, 900)])
+def test_three_add_steps_correct(a, b):
+    text, expect = three_add_steps(a, b)
+    assert expect == a + b
+    assert answer_of(text) == str(a + b)
+    assert text.count("进") >= 1
+
+
+def test_hard_and_zero_pairs_are_valid():
+    rng = random.Random(3)
+    for q, a in hard_add_pairs(rng, 20) + zero_tens_pairs(rng, 20):
+        left, right = q.split("+")
+        assert int(answer_of(a)) == int(left) + int(right)
+
+
+def test_triple_pairs_length_matches_request():
+    rng = random.Random(5)
+    assert len(triple_pairs(rng, 15)) == 15

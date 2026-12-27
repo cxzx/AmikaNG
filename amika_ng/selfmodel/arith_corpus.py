@@ -54,6 +54,23 @@ def table_mul(a: int, b: int) -> tuple[str, int]:
     return f"{a}×{b}={a * b}", a * b
 
 
+def three_add_steps(a: int, b: int) -> tuple[str, int]:
+    """三位数 + 三位数，逐列写进位（比两位数多一列百位）。"""
+    if not (100 <= a <= 999 and 100 <= b <= 999):
+        raise ValueError("three_add_steps 只处理 100..999")
+    total = a + b
+    a1, a2, a3 = a % 10, a // 10 % 10, a // 100
+    b1, b2, b3 = b % 10, b // 10 % 10, b // 100
+    s1 = a1 + b1
+    c1, d1 = s1 // 10, s1 % 10
+    s2 = a2 + b2 + c1
+    c2, d2 = s2 // 10, s2 % 10
+    s3 = a3 + b3 + c2
+    text = (f"{a}+{b}：{a1}+{b1}={s1}，进{c1}；{a2}+{b2}+{c1}={s2}，进{c2}；"
+            f"{a3}+{b3}+{c2}={s3}；={total}")
+    return text, total
+
+
 def _verify(text: str, expect: int) -> str:
     """自校验：过程文本末尾 =N 必须等于真实结果。"""
     tail = text.rsplit("=", 1)[-1].strip()
@@ -63,11 +80,40 @@ def _verify(text: str, expect: int) -> str:
 
 
 def addition_pairs(rng: random.Random, n: int) -> list[tuple[str, str]]:
+    """两位数+两位数，按「有没有进位」对半取样——上一轮 50% 的错例全在进位，
+    所以进位样本必须和没进位的样本一样多，不能随机取样里靠运气。"""
     out = []
-    for _ in range(int(n)):
-        a, b = rng.randint(10, 99), rng.randint(10, 99)
+    for i in range(int(n)):
+        for _ in range(500):
+            a, b = rng.randint(10, 99), rng.randint(10, 99)
+            carry = (a % 10) + (b % 10) >= 10
+            if carry == (i % 2 == 0):
+                break
         text, expect = add_steps(a, b)
         out.append((f"{a}+{b}", _verify(text, expect)))
+    return out
+
+
+def unit_add_pairs() -> list[tuple[str, str]]:
+    """一位数+一位数：用最短形式 `8+4=12`。
+
+    2026-12-27 修：早先这里套了两位数竖式模板（会写出 `8+84：8+4=12…` 这种自相矛盾的过程），
+    模型把「4」误当成「84」，错例全落在这类题上。一位数加法本来没有十位，不该硬套竖式。
+    """
+    out = []
+    for a in range(1, 10):
+        for b in range(1, 10):
+            out.append((f"{a}+{b}", _verify(f"{a}+{b}={a + b}", a + b)))
+    return out
+
+
+def add_two_one_pairs() -> list[tuple[str, str]]:
+    """两位数+一位数，810 种全给（个位进位跨到十位的那类）。"""
+    out = []
+    for a in range(10, 100):
+        for b in range(1, 10):
+            text, expect = add_steps(a, b)
+            out.append((f"{a}+{b}", _verify(text, expect)))
     return out
 
 
@@ -89,9 +135,54 @@ def table_pairs() -> list[tuple[str, str]]:
     return out
 
 
-def all_pairs(*, add_n: int = 3000, seed: int = 20261227) -> list[tuple[str, str]]:
+def triple_pairs(rng: random.Random, n: int) -> list[tuple[str, str]]:
+    """三位数加法（含连续进位样本）。"""
+    out = []
+    while len(out) < int(n):
+        a, b = rng.randint(100, 999), rng.randint(100, 999)
+        text, expect = three_add_steps(a, b)
+        out.append((f"{a}+{b}", _verify(text, expect)))
+    return out
+
+
+def hard_add_pairs(rng: random.Random, n: int) -> list[tuple[str, str]]:
+    """专挑「个位有进位、十位再加进位又进位」的连续进位题（上轮错例都在这）。"""
+    out = []
+    guard = 0
+    while len(out) < int(n) and guard < int(n) * 300:
+        guard += 1
+        a, b = rng.randint(10, 99), rng.randint(10, 99)
+        if a % 10 + b % 10 < 10:
+            continue           # 个位不进位，跳过
+        if a // 10 + b // 10 + 1 < 10:
+            continue           # 十位不进位，跳过
+        text, expect = add_steps(a, b)
+        out.append((f"{a}+{b}", _verify(text, expect)))
+    return out
+
+
+def zero_tens_pairs(rng: random.Random, n: int) -> list[tuple[str, str]]:
+    """十位或个位为 0 的边界题（防止模型把 0 当成空位）。"""
+    out = []
+    while len(out) < int(n):
+        a = rng.choice([rng.randint(1, 9), rng.randint(10, 19), rng.randint(90, 99)])
+        b = rng.choice([rng.randint(10, 19), rng.randint(90, 99), rng.randint(1, 9)])
+        text, expect = add_steps(a, b)
+        out.append((f"{a}+{b}", _verify(text, expect)))
+    return out
+
+
+def all_pairs(*, add_n: int = 3000, seed: int = 20261227, triple_n: int = 0,
+              hard_n: int = 0, zero_n: int = 0) -> list[tuple[str, str]]:
     rng = random.Random(seed)
-    pairs = table_pairs() + multiplication_pairs() + addition_pairs(rng, add_n)
+    pairs = (table_pairs() + unit_add_pairs() + add_two_one_pairs()
+             + multiplication_pairs() + addition_pairs(rng, add_n))
+    if triple_n:
+        pairs += triple_pairs(rng, triple_n)
+    if hard_n:
+        pairs += hard_add_pairs(rng, hard_n)
+    if zero_n:
+        pairs += zero_tens_pairs(rng, zero_n)
     # 固定校验题必进训练集（评测仍用留出题，不重复）
     for a, b in CHECK_ADD:
         text, expect = add_steps(a, b)

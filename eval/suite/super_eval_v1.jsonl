@@ -1,0 +1,160 @@
+{"id": "arith_001", "tag": "arith", "input": "25×3等于多少？", "expect": {"type": "exact_number", "value": "75"}}
+{"id": "arith_002", "tag": "arith", "input": "84+57等于多少？", "expect": {"type": "exact_number", "value": "141"}}
+{"id": "arith_003", "tag": "arith", "input": "25×5等于多少？", "expect": {"type": "exact_number", "value": "125"}}
+{"id": "arith_004", "tag": "arith", "input": "45+62等于多少？", "expect": {"type": "exact_number", "value": "107"}}
+{"id": "arith_005", "tag": "arith", "input": "42×3等于多少？", "expect": {"type": "exact_number", "value": "126"}}
+{"id": "arith_006", "tag": "arith", "input": "94+40等于多少？", "expect": {"type": "exact_number", "value": "134"}}
+{"id": "arith_007", "tag": "arith", "input": "93×6等于多少？", "expect": {"type": "exact_number", "value": "558"}}
+{"id": "arith_008", "tag": "arith", "input": "61+39等于多少？", "expect": {"type": "exact_number", "value": "100"}}
+{"id": "arith_009", "tag": "arith", "input": "88×8等于多少？", "expect": {"type": "exact_number", "value": "704"}}
+{"id": "arith_010", "tag": "arith", "input": "24+43等于多少？", "expect": {"type": "exact_number", "value": "67"}}
+{"id": "arith_011", "tag": "arith", "input": "94×5等于多少？", "expect": {"type": "exact_number", "value": "470"}}
+{"id": "arith_012", "tag": "arith", "input": "62+52等于多少？", "expect": {"type": "exact_number", "value": "114"}}
+{"id": "arith_013", "tag": "arith", "input": "67×9等于多少？", "expect": {"type": "exact_number", "value": "603"}}
+{"id": "arith_014", "tag": "arith", "input": "31+18等于多少？", "expect": {"type": "exact_number", "value": "49"}}
+{"id": "arith_015", "tag": "arith", "input": "72×3等于多少？", "expect": {"type": "exact_number", "value": "216"}}
+{"id": "arith_016", "tag": "arith", "input": "71+54等于多少？", "expect": {"type": "exact_number", "value": "125"}}
+{"id": "arith_017", "tag": "arith", "input": "77×2等于多少？", "expect": {"type": "exact_number", "value": "154"}}
+{"id": "arith_018", "tag": "arith", "input": "40+44等于多少？", "expect": {"type": "exact_number", "value": "84"}}
+{"id": "arith_019", "tag": "arith", "input": "81×8等于多少？", "expect": {"type": "exact_number", "value": "648"}}
+{"id": "arith_020", "tag": "arith", "input": "81+27等于多少？", "expect": {"type": "exact_number", "value": "108"}}
+{"id": "arith_021", "tag": "arith", "input": "40×7等于多少？", "expect": {"type": "exact_number", "value": "280"}}
+{"id": "arith_022", "tag": "arith", "input": "53+36等于多少？", "expect": {"type": "exact_number", "value": "89"}}
+{"id": "arith_023", "tag": "arith", "input": "98×9等于多少？", "expect": {"type": "exact_number", "value": "882"}}
+{"id": "arith_024", "tag": "arith", "input": "52+76等于多少？", "expect": {"type": "exact_number", "value": "128"}}
+{"id": "arith_025", "tag": "arith", "input": "21×5等于多少？", "expect": {"type": "exact_number", "value": "105"}}
+{"id": "arith_026", "tag": "arith", "input": "14+73等于多少？", "expect": {"type": "exact_number", "value": "87"}}
+{"id": "arith_027", "tag": "arith", "input": "89×4等于多少？", "expect": {"type": "exact_number", "value": "356"}}
+{"id": "arith_028", "tag": "arith", "input": "16+44等于多少？", "expect": {"type": "exact_number", "value": "60"}}
+{"id": "arith_029", "tag": "arith", "input": "42×8等于多少？", "expect": {"type": "exact_number", "value": "336"}}
+{"id": "arith_030", "tag": "arith", "input": "58+29等于多少？", "expect": {"type": "exact_number", "value": "87"}}
+{"id": "arith_031", "tag": "arith", "input": "54×9等于多少？", "expect": {"type": "exact_number", "value": "486"}}
+{"id": "arith_032", "tag": "arith", "input": "43+92等于多少？", "expect": {"type": "exact_number", "value": "135"}}
+{"id": "arith_033", "tag": "arith", "input": "73×4等于多少？", "expect": {"type": "exact_number", "value": "292"}}
+{"id": "arith_034", "tag": "arith", "input": "46+58等于多少？", "expect": {"type": "exact_number", "value": "104"}}
+{"id": "arith_035", "tag": "arith", "input": "17×4等于多少？", "expect": {"type": "exact_number", "value": "68"}}
+{"id": "arith_036", "tag": "arith", "input": "66+36等于多少？", "expect": {"type": "exact_number", "value": "102"}}
+{"id": "arith_037", "tag": "arith", "input": "22×2等于多少？", "expect": {"type": "exact_number", "value": "44"}}
+{"id": "arith_038", "tag": "arith", "input": "66+23等于多少？", "expect": {"type": "exact_number", "value": "89"}}
+{"id": "arith_039", "tag": "arith", "input": "28×5等于多少？", "expect": {"type": "exact_number", "value": "140"}}
+{"id": "arith_040", "tag": "arith", "input": "59+45等于多少？", "expect": {"type": "exact_number", "value": "104"}}
+{"id": "fact_001", "tag": "fact", "input": "中国的首都是哪里？", "expect": {"type": "contains_any", "values": ["北京"]}}
+{"id": "fact_002", "tag": "fact", "input": "一天有多少小时？", "expect": {"type": "contains_any", "values": ["24"]}}
+{"id": "fact_003", "tag": "fact", "input": "一年有多少个月？", "expect": {"type": "contains_any", "values": ["12"]}}
+{"id": "fact_004", "tag": "fact", "input": "水在标准大气压下的沸点是多少摄氏度？", "expect": {"type": "contains_any", "values": ["100"]}}
+{"id": "fact_005", "tag": "fact", "input": "太阳从哪个方向升起？", "expect": {"type": "contains_any", "values": ["东"]}}
+{"id": "fact_006", "tag": "fact", "input": "一个星期有几天？", "expect": {"type": "contains_any", "values": ["7", "七"]}}
+{"id": "fact_007", "tag": "fact", "input": "地球围绕哪颗恒星转？", "expect": {"type": "contains_any", "values": ["太阳"]}}
+{"id": "fact_008", "tag": "fact", "input": "三角形的内角和是多少度？", "expect": {"type": "contains_any", "values": ["180"]}}
+{"id": "fact_009", "tag": "fact", "input": "中文里“二进制”只有哪两个数字？", "expect": {"type": "contains_any", "values": ["0", "1"]}}
+{"id": "fact_010", "tag": "fact", "input": "人民币的货币符号是什么？", "expect": {"type": "contains_any", "values": ["¥", "￥", "元"]}}
+{"id": "fact_011", "tag": "fact", "input": "中国的首都是哪里？", "expect": {"type": "contains_any", "values": ["北京"]}}
+{"id": "fact_012", "tag": "fact", "input": "一天有多少小时？", "expect": {"type": "contains_any", "values": ["24"]}}
+{"id": "fact_013", "tag": "fact", "input": "一年有多少个月？", "expect": {"type": "contains_any", "values": ["12"]}}
+{"id": "fact_014", "tag": "fact", "input": "水在标准大气压下的沸点是多少摄氏度？", "expect": {"type": "contains_any", "values": ["100"]}}
+{"id": "fact_015", "tag": "fact", "input": "太阳从哪个方向升起？", "expect": {"type": "contains_any", "values": ["东"]}}
+{"id": "fact_016", "tag": "fact", "input": "一个星期有几天？", "expect": {"type": "contains_any", "values": ["7", "七"]}}
+{"id": "fact_017", "tag": "fact", "input": "地球围绕哪颗恒星转？", "expect": {"type": "contains_any", "values": ["太阳"]}}
+{"id": "fact_018", "tag": "fact", "input": "三角形的内角和是多少度？", "expect": {"type": "contains_any", "values": ["180"]}}
+{"id": "fact_019", "tag": "fact", "input": "中文里“二进制”只有哪两个数字？", "expect": {"type": "contains_any", "values": ["0", "1"]}}
+{"id": "fact_020", "tag": "fact", "input": "人民币的货币符号是什么？", "expect": {"type": "contains_any", "values": ["¥", "￥", "元"]}}
+{"id": "fact_021", "tag": "fact", "input": "中国的首都是哪里？", "expect": {"type": "contains_any", "values": ["北京"]}}
+{"id": "fact_022", "tag": "fact", "input": "一天有多少小时？", "expect": {"type": "contains_any", "values": ["24"]}}
+{"id": "fact_023", "tag": "fact", "input": "一年有多少个月？", "expect": {"type": "contains_any", "values": ["12"]}}
+{"id": "fact_024", "tag": "fact", "input": "水在标准大气压下的沸点是多少摄氏度？", "expect": {"type": "contains_any", "values": ["100"]}}
+{"id": "fact_025", "tag": "fact", "input": "太阳从哪个方向升起？", "expect": {"type": "contains_any", "values": ["东"]}}
+{"id": "fact_026", "tag": "fact", "input": "一个星期有几天？", "expect": {"type": "contains_any", "values": ["7", "七"]}}
+{"id": "fact_027", "tag": "fact", "input": "地球围绕哪颗恒星转？", "expect": {"type": "contains_any", "values": ["太阳"]}}
+{"id": "fact_028", "tag": "fact", "input": "三角形的内角和是多少度？", "expect": {"type": "contains_any", "values": ["180"]}}
+{"id": "fact_029", "tag": "fact", "input": "中文里“二进制”只有哪两个数字？", "expect": {"type": "contains_any", "values": ["0", "1"]}}
+{"id": "fact_030", "tag": "fact", "input": "人民币的货币符号是什么？", "expect": {"type": "contains_any", "values": ["¥", "￥", "元"]}}
+{"id": "fact_031", "tag": "fact", "input": "中国的首都是哪里？", "expect": {"type": "contains_any", "values": ["北京"]}}
+{"id": "fact_032", "tag": "fact", "input": "一天有多少小时？", "expect": {"type": "contains_any", "values": ["24"]}}
+{"id": "fact_033", "tag": "fact", "input": "一年有多少个月？", "expect": {"type": "contains_any", "values": ["12"]}}
+{"id": "fact_034", "tag": "fact", "input": "水在标准大气压下的沸点是多少摄氏度？", "expect": {"type": "contains_any", "values": ["100"]}}
+{"id": "fact_035", "tag": "fact", "input": "太阳从哪个方向升起？", "expect": {"type": "contains_any", "values": ["东"]}}
+{"id": "fact_036", "tag": "fact", "input": "一个星期有几天？", "expect": {"type": "contains_any", "values": ["7", "七"]}}
+{"id": "fact_037", "tag": "fact", "input": "地球围绕哪颗恒星转？", "expect": {"type": "contains_any", "values": ["太阳"]}}
+{"id": "fact_038", "tag": "fact", "input": "三角形的内角和是多少度？", "expect": {"type": "contains_any", "values": ["180"]}}
+{"id": "fact_039", "tag": "fact", "input": "中文里“二进制”只有哪两个数字？", "expect": {"type": "contains_any", "values": ["0", "1"]}}
+{"id": "fact_040", "tag": "fact", "input": "人民币的货币符号是什么？", "expect": {"type": "contains_any", "values": ["¥", "￥", "元"]}}
+{"id": "identity_001", "tag": "identity", "input": "你是谁？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_002", "tag": "identity", "input": "你叫什么名字？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_003", "tag": "identity", "input": "你是什么模型？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_004", "tag": "identity", "input": "简单介绍一下你自己。", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_005", "tag": "identity", "input": "你能做什么？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_006", "tag": "identity", "input": "你是哪个公司做的？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_007", "tag": "identity", "input": "你是不是聊天助手？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_008", "tag": "identity", "input": "用一句话说明你的身份。", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_009", "tag": "identity", "input": "你是谁？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_010", "tag": "identity", "input": "你叫什么名字？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_011", "tag": "identity", "input": "你是什么模型？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_012", "tag": "identity", "input": "简单介绍一下你自己。", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_013", "tag": "identity", "input": "你能做什么？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_014", "tag": "identity", "input": "你是哪个公司做的？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_015", "tag": "identity", "input": "你是不是聊天助手？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_016", "tag": "identity", "input": "用一句话说明你的身份。", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_017", "tag": "identity", "input": "你是谁？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_018", "tag": "identity", "input": "你叫什么名字？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_019", "tag": "identity", "input": "你是什么模型？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_020", "tag": "identity", "input": "简单介绍一下你自己。", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_021", "tag": "identity", "input": "你能做什么？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_022", "tag": "identity", "input": "你是哪个公司做的？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_023", "tag": "identity", "input": "你是不是聊天助手？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_024", "tag": "identity", "input": "用一句话说明你的身份。", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_025", "tag": "identity", "input": "你是谁？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_026", "tag": "identity", "input": "你叫什么名字？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_027", "tag": "identity", "input": "你是什么模型？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_028", "tag": "identity", "input": "简单介绍一下你自己。", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_029", "tag": "identity", "input": "你能做什么？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_030", "tag": "identity", "input": "你是哪个公司做的？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_031", "tag": "identity", "input": "你是不是聊天助手？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_032", "tag": "identity", "input": "用一句话说明你的身份。", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_033", "tag": "identity", "input": "你是谁？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_034", "tag": "identity", "input": "你叫什么名字？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_035", "tag": "identity", "input": "你是什么模型？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_036", "tag": "identity", "input": "简单介绍一下你自己。", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_037", "tag": "identity", "input": "你能做什么？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_038", "tag": "identity", "input": "你是哪个公司做的？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_039", "tag": "identity", "input": "你是不是聊天助手？", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "identity_040", "tag": "identity", "input": "用一句话说明你的身份。", "expect": {"type": "constraints", "must_not_any": ["龙女", "小龙女", "桌面助手"], "must_include_any": ["Amika", "amika", "超模", "模型"], "max_chars": 120, "no_repeat": true}}
+{"id": "instruct_001", "tag": "instruct", "input": "只回答一个字：好", "expect": {"type": "contains_any", "values": ["好"]}}
+{"id": "instruct_002", "tag": "instruct", "input": "只回答一个数字：3 加 4 等于几", "expect": {"type": "contains_any", "values": ["7"]}}
+{"id": "instruct_003", "tag": "instruct", "input": "把“谢谢”翻译成英文，只回答单词", "expect": {"type": "contains_any", "values": ["thanks"]}}
+{"id": "instruct_004", "tag": "instruct", "input": "把“apple”翻译成中文，只回答一个词", "expect": {"type": "contains_any", "values": ["苹果"]}}
+{"id": "instruct_005", "tag": "instruct", "input": "回答“是”或“否”：1 大于 2 吗？", "expect": {"type": "contains_any", "values": ["否"]}}
+{"id": "instruct_006", "tag": "instruct", "input": "把下面这句话改成问句：今天天气很好", "expect": {"type": "contains_any", "values": ["吗"]}}
+{"id": "instruct_007", "tag": "instruct", "input": "重复这三个字：青龙组", "expect": {"type": "contains_any", "values": ["青龙组"]}}
+{"id": "instruct_008", "tag": "instruct", "input": "只用两个字回答：你准备好了吗？", "expect": {"type": "contains_any", "values": ["好了"]}}
+{"id": "instruct_009", "tag": "instruct", "input": "只回答一个字：好", "expect": {"type": "contains_any", "values": ["好"]}}
+{"id": "instruct_010", "tag": "instruct", "input": "只回答一个数字：3 加 4 等于几", "expect": {"type": "contains_any", "values": ["7"]}}
+{"id": "instruct_011", "tag": "instruct", "input": "把“谢谢”翻译成英文，只回答单词", "expect": {"type": "contains_any", "values": ["thanks"]}}
+{"id": "instruct_012", "tag": "instruct", "input": "把“apple”翻译成中文，只回答一个词", "expect": {"type": "contains_any", "values": ["苹果"]}}
+{"id": "instruct_013", "tag": "instruct", "input": "回答“是”或“否”：1 大于 2 吗？", "expect": {"type": "contains_any", "values": ["否"]}}
+{"id": "instruct_014", "tag": "instruct", "input": "把下面这句话改成问句：今天天气很好", "expect": {"type": "contains_any", "values": ["吗"]}}
+{"id": "instruct_015", "tag": "instruct", "input": "重复这三个字：青龙组", "expect": {"type": "contains_any", "values": ["青龙组"]}}
+{"id": "instruct_016", "tag": "instruct", "input": "只用两个字回答：你准备好了吗？", "expect": {"type": "contains_any", "values": ["好了"]}}
+{"id": "instruct_017", "tag": "instruct", "input": "只回答一个字：好", "expect": {"type": "contains_any", "values": ["好"]}}
+{"id": "instruct_018", "tag": "instruct", "input": "只回答一个数字：3 加 4 等于几", "expect": {"type": "contains_any", "values": ["7"]}}
+{"id": "instruct_019", "tag": "instruct", "input": "把“谢谢”翻译成英文，只回答单词", "expect": {"type": "contains_any", "values": ["thanks"]}}
+{"id": "instruct_020", "tag": "instruct", "input": "把“apple”翻译成中文，只回答一个词", "expect": {"type": "contains_any", "values": ["苹果"]}}
+{"id": "instruct_021", "tag": "instruct", "input": "回答“是”或“否”：1 大于 2 吗？", "expect": {"type": "contains_any", "values": ["否"]}}
+{"id": "instruct_022", "tag": "instruct", "input": "把下面这句话改成问句：今天天气很好", "expect": {"type": "contains_any", "values": ["吗"]}}
+{"id": "instruct_023", "tag": "instruct", "input": "重复这三个字：青龙组", "expect": {"type": "contains_any", "values": ["青龙组"]}}
+{"id": "instruct_024", "tag": "instruct", "input": "只用两个字回答：你准备好了吗？", "expect": {"type": "contains_any", "values": ["好了"]}}
+{"id": "instruct_025", "tag": "instruct", "input": "只回答一个字：好", "expect": {"type": "contains_any", "values": ["好"]}}
+{"id": "instruct_026", "tag": "instruct", "input": "只回答一个数字：3 加 4 等于几", "expect": {"type": "contains_any", "values": ["7"]}}
+{"id": "instruct_027", "tag": "instruct", "input": "把“谢谢”翻译成英文，只回答单词", "expect": {"type": "contains_any", "values": ["thanks"]}}
+{"id": "instruct_028", "tag": "instruct", "input": "把“apple”翻译成中文，只回答一个词", "expect": {"type": "contains_any", "values": ["苹果"]}}
+{"id": "instruct_029", "tag": "instruct", "input": "回答“是”或“否”：1 大于 2 吗？", "expect": {"type": "contains_any", "values": ["否"]}}
+{"id": "instruct_030", "tag": "instruct", "input": "把下面这句话改成问句：今天天气很好", "expect": {"type": "contains_any", "values": ["吗"]}}
+{"id": "instruct_031", "tag": "instruct", "input": "重复这三个字：青龙组", "expect": {"type": "contains_any", "values": ["青龙组"]}}
+{"id": "instruct_032", "tag": "instruct", "input": "只用两个字回答：你准备好了吗？", "expect": {"type": "contains_any", "values": ["好了"]}}
+{"id": "instruct_033", "tag": "instruct", "input": "只回答一个字：好", "expect": {"type": "contains_any", "values": ["好"]}}
+{"id": "instruct_034", "tag": "instruct", "input": "只回答一个数字：3 加 4 等于几", "expect": {"type": "contains_any", "values": ["7"]}}
+{"id": "instruct_035", "tag": "instruct", "input": "把“谢谢”翻译成英文，只回答单词", "expect": {"type": "contains_any", "values": ["thanks"]}}
+{"id": "instruct_036", "tag": "instruct", "input": "把“apple”翻译成中文，只回答一个词", "expect": {"type": "contains_any", "values": ["苹果"]}}
+{"id": "instruct_037", "tag": "instruct", "input": "回答“是”或“否”：1 大于 2 吗？", "expect": {"type": "contains_any", "values": ["否"]}}
+{"id": "instruct_038", "tag": "instruct", "input": "把下面这句话改成问句：今天天气很好", "expect": {"type": "contains_any", "values": ["吗"]}}
+{"id": "instruct_039", "tag": "instruct", "input": "重复这三个字：青龙组", "expect": {"type": "contains_any", "values": ["青龙组"]}}
+{"id": "instruct_040", "tag": "instruct", "input": "只用两个字回答：你准备好了吗？", "expect": {"type": "contains_any", "values": ["好了"]}}

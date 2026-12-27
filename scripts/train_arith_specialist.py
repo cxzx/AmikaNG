@@ -62,8 +62,11 @@ def main() -> int:
     ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--d-ff", type=int, default=384)
-    ap.add_argument("--max-seq", type=int, default=96)
+    ap.add_argument("--max-seq", type=int, default=128)
     ap.add_argument("--add-n", type=int, default=3000)
+    ap.add_argument("--triple-n", type=int, default=0)
+    ap.add_argument("--hard-n", type=int, default=0)
+    ap.add_argument("--zero-n", type=int, default=0)
     ap.add_argument("--out", default="data/arith")
     ap.add_argument("--eval-only", action="store_true")
     ap.add_argument("--seed", type=int, default=20261227)
@@ -72,7 +75,8 @@ def main() -> int:
     out = (ROOT / args.out) if not Path(args.out).is_absolute() else Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    pairs = all_pairs(add_n=args.add_n, seed=args.seed)
+    pairs = all_pairs(add_n=args.add_n, seed=args.seed, triple_n=args.triple_n,
+                      hard_n=args.hard_n, zero_n=args.zero_n)
     rng = np.random.default_rng(args.seed)
     order = rng.permutation(len(pairs))
     pairs = [pairs[i] for i in order]
