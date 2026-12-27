@@ -336,6 +336,23 @@ def git_land(repo: Path, files: list[str], message: str, member: str, task: str 
     return f"（已提交并推送 {sha}，{len(files)} 个文件）"
 
 
+def _looks_like_traceback(text: str) -> bool:
+    """判断送审内容是不是"运行报错"而非"真实改动"。"""
+    t = (text or "").strip()
+    if not t:
+        return False
+    head = t[:2000]
+    marks = ("Traceback (most recent call last)", "NameError:", "ModuleNotFoundError:",
+             "SyntaxError:", "ImportError:", "AttributeError:", "TypeError:",
+             "exit=1", "exitcode 1")
+    if any(m in head for m in marks):
+        return True
+    # 纯 git diff 的正文一定带 +++/--- 或 @@；一条都没有、又很短，多半是命令回显
+    if ("@@" not in head) and ("+++" not in head) and len(t) < 400:
+        return bool(re.search(r"(error|错误|失败)[:：]", head))
+    return False
+
+
 def review_patch(repo: Path, task: dict, files: list[str], author: str) -> tuple[bool, str]:
     """找人审 diff：默认 CTO 墨岩，缺人退白露。未通过就把任务打回 pending。"""
     O = _orch()
@@ -349,6 +366,13 @@ def review_patch(repo: Path, task: dict, files: list[str], author: str) -> tuple
     rc, diff = _git(repo, "diff", "--cached", "--stat")
     rc2, full = _git(repo, "diff", "--cached", "--", *files)
     snippet = full[:12000]
+    # 报错当交付：成员把 traceback/exit 输出原样当成"改动"写进文件，审的人只能反复驳回。
+    # 这类不是质量问题而是管线故障，先自己拦下，不烧审核人的 token。
+    if _looks_like_traceback(snippet):
+        _journal("patch_is_error", task=task.get("id"), author=author,
+                 head=snippet.strip()[:160])
+        return False, ("（管线拦截：送审内容其实是运行报错，不是改动；先修脚本 import/路径，"
+                       "用 [[shell:python -m py_compile <文件>]] 自证通过后再送审）")
     q = (f"【代码审核】任务 {task.get('id')}《{task.get('title')}》，作者：{roster().get(author, {}).get('name', author)}。\n"
          f"改动文件：{', '.join(files)}\n\n{diff}\n\n请审这段 diff（只看这次改动）：\n```diff\n{snippet}\n```\n"
          "判据：① 能否通过语法/测试（无测试要指出）② 是否引入回归或越权写入 ③ 是否符合项目边界"

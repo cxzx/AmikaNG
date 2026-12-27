@@ -1980,7 +1980,34 @@ def run_shell(cmd: str, repo: Path, tag: str = "", member: str = "") -> str:
         return f"### shell {cmd}\n[执行失败] {exc}"
     journal("shell_run", tag=tag, cmd=cmd[:200], rc=rc, seconds=round(time.time() - t0, 1))
     tail = out[-SHELL_TAIL:] if out and len(out) > SHELL_TAIL else out
-    return f"### shell {cmd} exit={rc}\n```\n{tail or '(无输出)'}\n```"
+    hint = _diag_shell(out or "")
+    return (f"### shell {cmd} exit={rc}\n```\n{tail or '(无输出)'}\n```"
+            + (f"\n### 诊断（照着改，别再原样重跑）\n{hint}" if hint else ""))
+
+
+def _diag_shell(out: str) -> str:
+    """把最常见的失败翻成一句可执行修法，避免成员把 traceback 当交付物贴出去。"""
+    tips: list[str] = []
+    for mod in sorted(set(re.findall(r"NameError: name '(\w+)' is not defined", out))):
+        if mod in ("os", "sys", "json", "re", "time", "subprocess", "shutil", "pathlib",
+                   "datetime", "random", "math", "csv", "argparse", "hashlib", "tempfile"):
+            tips.append(f"缺 `import {mod}`：脚本开头补上再跑（不是环境问题、也不是重跑能好）")
+        else:
+            tips.append(f"`{mod}` 未定义：先赋值/导入，再跑")
+    for mod in sorted(set(re.findall(r"ModuleNotFoundError: No module named '([\w\.]+)'", out))):
+        tips.append(f"缺依赖 `{mod}`：用本机已装的库替代，或先 pip 安装（装完写进 requirements）")
+    if "SyntaxError" in out:
+        line = re.search(r'line (\d+)', out)
+        tips.append(f"语法错误（第 {line.group(1) if line else '?'} 行）：先 py_compile 通过再提交")
+    if "FileNotFoundError" in out:
+        tips.append("路径不存在：先用 [[list:]] 确认真实路径，别猜目录")
+    if "UnicodeDecodeError" in out or "gbk" in out.lower():
+        tips.append("编码问题：读文件显式写 encoding='utf-8'")
+    if re.search(r"error: pathspec|not a git repository", out):
+        tips.append("git 路径/仓库不对：先 [[shell:git rev-parse --show-toplevel]] 确认仓库根")
+    if tips:
+        tips.append("交付物里只写结论与真实文件路径，禁止把报错原样贴进 diff/报告")
+    return "\n".join(f"- {t}" for t in tips)
 
 
 TRAIN_SETTLE = 25          # 启动后等多少秒抓日志，让成员当场看到「真的跑起来了」
