@@ -1,0 +1,175 @@
+"""把"能检索"变成"进训练"：按主题抓题录+摘要，落成可被训练直接吃的语料。
+
+为什么单独一个脚本：
+- `academic_portal` 只负责"检索"，`literature_auth` 只负责"按账号取数"，两者都不落地；
+  训练只认 `{"text": ...}` 的 JSONL。中间这一段原来缺着，等于"能查不能用"。
+- 每条都带来源与许可：`source`（哪个库）、`url`（原文/DOI/PMC 链接）、`query`（检索词）、
+  `fetched_at`（时间）、`license`（PMC OA 才标 CC/开放获取，其余标 metadata-only）。
+- 只存**标题 + 摘要**，不存全文、不存 PDF；同一篇按 DOI/PMID/标题指纹去重，跨主题只留一条。
+
+用法：
+    python scripts/harvest_literature.py --topics-file data/lit_topics.txt --per-topic 40 \
+        --out data/corpus_lit/abstracts.jsonl
+    python scripts/harvest_literature.py --topics 多模态大模型,持续学习 --per-topic 20
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from amika_ng.academic_portal import (arxiv_search, crossref_search,  # noqa: E402
+                                      europepmc_search, pubmed_search)
+
+# 默认主题：覆盖《从零开始写大模型》与《多模态大模型》两本书的落点 + 医学/Agent
+DEFAULT_TOPICS = [
+    "multimodal large language model medical imaging",
+    "continual learning catastrophic forgetting",
+    "curriculum learning language model pretraining",
+    "retrieval augmented generation knowledge grounding",
+    "large language model agent tool use",
+    "knowledge distillation small language model",
+    "quantization low-bit large language model inference",
+    "grouped query attention inference efficiency",
+    "medical report generation vision language",
+    "Chinese biomedical text mining",
+]
+
+MIN_TEXT = 120          # 太短的摘要进训练等于噪声
+CALL_GAP = 1.0          # 源之间停一下，别把公共额度打穿
+SOURCES = (
+    ("europepmc", europepmc_search),
+    ("pubmed", pubmed_search),
+    ("crossref", crossref_search),
+    ("arxiv", arxiv_search),
+)
+
+
+def norm_key(row: dict) -> str:
+    """去重指纹：DOI > PMID/PMCID > 期刊+标题。"""
+    doi = (row.get("doi") or "").strip().lower()
+    if doi:
+        return "doi:" + doi
+    for k in ("pmid", "pmcid"):
+        if row.get(k):
+            return f"{k}:" + str(row[k]).lower()
+    title = re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", (row.get("title") or "").lower())
+    return "title:" + hashlib.sha1(title.encode("utf-8")).hexdigest()[:16]
+
+
+def as_text(row: dict) -> str:
+    title = (row.get("title") or "").strip()
+    abstract = (row.get("abstract") or "").strip()
+    if not abstract or len(abstract) < MIN_TEXT:
+        return ""
+    return f"{title}。{abstract}" if title and not title.endswith(("。", ".")) else f"{title}{abstract}"
+
+
+def existing_keys(path: Path) -> set[str]:
+    keys: set[str] = set()
+    if not path.exists():
+        return keys
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if row.get("key"):
+                keys.add(row["key"])
+    return keys
+
+
+def harvest(topics: list[str], per_topic: int, out: Path, *, sleep_s: float = CALL_GAP) -> dict:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    seen = existing_keys(out)
+    added = kept = skipped = 0
+    per_source: dict[str, int] = {}
+    with out.open("a", encoding="utf-8") as fh:
+        for topic in topics:
+            got = 0
+            for name, fn in SOURCES:
+                if got >= per_topic:
+                    break
+                try:
+                    res = fn(topic, size=min(25, per_topic))
+                except Exception as e:  # 单个源限流/网络抖动：换下一个源，不编数据
+                    print(f"[lit] {name} 失败：{type(e).__name__}: {str(e)[:90]}", flush=True)
+                    time.sleep(sleep_s)
+                    continue
+                for row in res.get("results") or []:
+                    if got >= per_topic:
+                        break
+                    text = as_text(row)
+                    if not text:
+                        skipped += 1
+                        continue
+                    key = norm_key(row)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    fh.write(json.dumps({
+                        "key": key,
+                        "text": text,
+                        "title": row.get("title") or "",
+                        "db": row.get("db") or name,
+                        "source": name,
+                        "url": row.get("link") or "",
+                        "date": row.get("date") or "",
+                        "query": topic,
+                        "license": ("open-access" if row.get("open_access") else "metadata-only"),
+                        "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    }, ensure_ascii=False) + "\n")
+                    added += 1
+                    kept += 1
+                    got += 1
+                    per_source[name] = per_source.get(name, 0) + 1
+                fh.flush()
+                time.sleep(sleep_s)
+            print(f"[lit] 「{topic}」新增 {got} 条", flush=True)
+    return {"topics": len(topics), "added": added, "skipped_short": skipped,
+            "per_source": per_source, "out": str(out), "total_lines": len(seen)}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--topics", default="", help="逗号分隔的主题；留空用 --topics-file 或内置默认")
+    ap.add_argument("--topics-file", default="")
+    ap.add_argument("--per-topic", type=int, default=25)
+    ap.add_argument("--out", default="data/corpus_lit/abstracts.jsonl")
+    ap.add_argument("--report", default="eval/reports/literature_harvest.json")
+    a = ap.parse_args()
+
+    if a.topics:
+        topics = [t.strip() for t in a.topics.split(",") if t.strip()]
+    elif a.topics_file:
+        topics = [l.strip() for l in Path(a.topics_file).read_text(encoding="utf-8").splitlines()
+                  if l.strip() and not l.startswith("#")]
+    else:
+        topics = DEFAULT_TOPICS
+
+    out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
+    t0 = time.time()
+    stats = harvest(topics, a.per_topic, out)
+    stats["sec"] = round(time.time() - t0, 1)
+    rep = Path(a.report) if Path(a.report).is_absolute() else ROOT / a.report
+    rep.parent.mkdir(parents=True, exist_ok=True)
+    rep.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[lit] 合计新增 {stats['added']} 条（跳过过短 {stats['skipped_short']}），"
+          f"分源 {stats['per_source']}，用时 {stats['sec']}s → {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

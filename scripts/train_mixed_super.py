@@ -48,7 +48,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src-store", default="data/supermodel")
     ap.add_argument("--store", default="data/stage_mixed")
-    ap.add_argument("--passages", default="data/corpus_pt_medical/passages.jsonl")
+    ap.add_argument("--passages", nargs="+", default=["data/corpus_pt_medical/passages.jsonl"],
+                    help="正文/医学/文献段落，可给多个文件；--passage-cap 是总量上限，按文件均分")
     ap.add_argument("--passage-cap", type=int, default=1200, help="正文/医学段落最多并入多少条（控制混采比例）")
     ap.add_argument("--steps", type=int, default=300)
     ap.add_argument("--lr", type=float, default=0.002)
@@ -71,7 +72,14 @@ def main() -> int:
     elif not a.fresh and not (dst / "model.npz").exists():
         raise SystemExit(f"[mixed] {dst} 里没有可续训的权重，先用 --fresh 跑一次")
 
-    pairs = load_passages(ROOT / a.passages, a.passage_cap)
+    paths = [ROOT / p for p in a.passages]
+    share = max(1, a.passage_cap // max(1, len(paths)))
+    pairs = []
+    for p in paths:
+        got = load_passages(p, share)
+        pairs.extend(got)
+        print(f"[mixed] 段落源 {p.name}: {len(got)} 条", flush=True)
+    pairs = pairs[:a.passage_cap]
     conv = 0
     cf = dst / "conversations.jsonl"
     if cf.exists():
