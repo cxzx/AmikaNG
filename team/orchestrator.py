@@ -526,7 +526,10 @@ def inventory(ttl: float = 300.0, max_entries: int = 46) -> str:
 
 
 PATH_RE = re.compile(
-    r"(?:[\w\-.一-龥]+[\\/])*[\w\-.一-龥]+\.(?:py|md|json|txt|yml|yaml|ps1|cmd|bat|js|ts|html|css|sql|iss|toml|cfg|ini)")
+    # 2026-12-27 修：原来没吃盘符，`D:\AmikaNG\docs\x.md` 只会匹配到 `AmikaNG\docs\x.md`，
+    # 解析失败后静默无附件，成员于是回"读不到文件"。盘符必带，半角/全角冒号都认。
+    r"(?:[A-Za-z][:：][\\/]|/)?(?:[\w\-.一-龥]+[\\/])*[\w\-.一-龥]+"
+    r"\.(?:py|md|json|txt|yml|yaml|ps1|cmd|bat|js|ts|html|css|sql|iss|toml|cfg|ini)")
 
 
 def _resolve_readable(raw: str) -> Path | None:
@@ -1067,7 +1070,20 @@ def dispatch(member_id: str, prompt: str, tag: str = "task", max_tokens: int = 2
         senses = ""
         journal("senses_fail", member=member_id, tag=tag, err=repr(exc)[:160])
     extra = (attached or "") + tail + feeling + origin + trait + senses
-    full_prompt = prompt + extra if extra else prompt
+    # 上下文装配（2026-12-27）：实测一次派活 6228 字里任务只占 98 字，其余 98% 是附件+记忆+人设，
+    # 全量拼在一起导致「把附件示例当规范、拿旧记忆当事实」。改走 L0规则/L1任务/L2证据/L3人设/L4记忆
+    # 五段带预算装配，附件与长工具结果全文落盘、上下文只留首部。
+    blocks = [x for x in (feeling, origin, trait, senses) if x]
+    if bool(usage_cfg().get("context_v2", True)):
+        try:
+            import context as _ctx
+            full_prompt = _ctx.assemble(prompt, attached=attached, persona_blocks=blocks,
+                                        memory_tail=tail, journal=journal)
+        except Exception as exc:  # noqa: BLE001  装配器坏了退回老写法，不能让派活挂掉
+            journal("context_fail", member=member_id, tag=tag, err=repr(exc)[:160])
+            full_prompt = prompt + extra if extra else prompt
+    else:
+        full_prompt = prompt + extra if extra else prompt
     if attached:
         journal("readonly_attach", member=member_id, tag=tag, chars=len(attached))
     cands = [used] + chain
@@ -2358,7 +2374,17 @@ def repo_observe(text: str, repo: Path, tag: str = "", member: str = "") -> str:
                 grep=len(greps), test=len(tests), shell=len(shells), train=len(trains),
                 gh=len(ghs), gpu=len(gpus), colab=len(colabs),
                 recall=len(recalls), find=len(finds), digest=len(digests), fetch=len(fetchs))
-    return "\n\n".join(obs)
+    # 工具结果卸载（2026-12-27）：一次 read/grep 动辄上万字，全量回贴进去，
+    # 下一轮模型就在长文本里"看花"——把结论当成另一份文件的内容。长结果落盘，
+    # 上下文只留尾巴 1800 字 + 全文路径指针，要细节再 [[read:]] 指定段。
+    merged = "\n\n".join(obs)
+    if len(merged) > 1800 and bool(usage_cfg().get("context_v2", True)):
+        try:
+            import context as _ctx
+            return _ctx.offload(f"{tag or 'tool'}-{member or 'x'}", merged, keep=1800)
+        except Exception as exc:  # noqa: BLE001
+            journal("tool_offload_fail", tag=tag, err=repr(exc)[:160])
+    return merged
 
 
 def plugin_layer():
