@@ -517,6 +517,22 @@ def cmd_desktop(args) -> int:
         height=int(getattr(args, "height", 860) or 860), no_window=bool(getattr(args, "no_window", False)))
 
 
+def cmd_serve_super(args) -> int:
+    """Amika 超模独立推理服务（按开源模型的部署方式：模型目录 + OpenAI 兼容接口）。"""
+    from .serve_super import serve as _serve_super
+
+    argv = ["--model-path", str(args.model_path), "--model-id", str(args.model_id),
+            "--host", str(args.host), "--port", str(args.port),
+            "--ctx-size", str(args.ctx_size), "--max-new-tokens", str(args.max_new_tokens)]
+    if args.temperature is not None:
+        argv += ["--temperature", str(args.temperature)]
+    if args.api_key:
+        argv += ["--api-key", str(args.api_key)]
+    if args.quiet:
+        argv += ["--quiet"]
+    return _serve_super(argv)
+
+
 def cmd_serve(args) -> int:
     _setup_logging(args.verbose)
     config = load_config(args.config)
@@ -3086,6 +3102,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_serve.add_argument("--preload", action="store_true", help="启动时预加载当前激活模型")
     p_serve.add_argument("--verbose", action="store_true")
     p_serve.set_defaults(func=cmd_serve)
+
+    p_sserve = sub.add_parser(
+        "serve-super",
+        help="启动 Amika 超模独立推理服务（像开源模型那样：给模型目录、起 OpenAI 兼容接口）")
+    p_sserve.add_argument("--model-path", "-m", default="data/supermodel", help="模型目录（权重+分词器）")
+    p_sserve.add_argument("--model-id", default="amika-super-1")
+    p_sserve.add_argument("--host", default="127.0.0.1")
+    p_sserve.add_argument("--port", "-p", type=int, default=5801)
+    p_sserve.add_argument("--ctx-size", type=int, default=1024)
+    p_sserve.add_argument("--max-new-tokens", type=int, default=256)
+    p_sserve.add_argument("--temperature", type=float, default=None)
+    p_sserve.add_argument("--api-key", default=None)
+    p_sserve.add_argument("--quiet", action="store_true")
+    p_sserve.set_defaults(func=cmd_serve_super)
 
     p_chat = sub.add_parser("chat", help="命令行对话测试")
     p_chat.add_argument("message", nargs="+")
