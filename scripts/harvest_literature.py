@@ -149,7 +149,8 @@ def harvest(topics: list[str], per_topic: int, out: Path, *, sleep_s: float = CA
             "records": written}
 
 
-def harvest_fulltext(rows: list[dict], out: Path, cap: int, *, sleep_s: float = 0.4) -> dict:
+def harvest_fulltext(rows: list[dict], out: Path, cap: int, *, sleep_s: float = 0.4,
+                     use_pmc: bool = True, use_unpaywall: bool = True) -> dict:
     """补开放获取全文：先走 PMC（CC 许可 JATS），再走 Unpaywall 找机构库/预印本的 OA 落地页。
 
     只存有许可或明确 OA 的正文；PDF 不解析（不引第三方库），只登记 url。
@@ -160,7 +161,7 @@ def harvest_fulltext(rows: list[dict], out: Path, cap: int, *, sleep_s: float = 
     done = existing_keys(out)
     saved = blocked = 0
     # 阶段一：PMC OA 全文
-    for row in rows:
+    for row in (rows if use_pmc else []):
         if saved >= cap:
             break
         m = re.search(r"PMC(\d+)", row.get("url") or "")
@@ -199,7 +200,7 @@ def harvest_fulltext(rows: list[dict], out: Path, cap: int, *, sleep_s: float = 
         print(f"[lit] 全文 {pmcid} {art['chars']} 字符", flush=True)
         time.sleep(sleep_s)
     # 阶段二：有 DOI 但不在 PMC 的，问 Unpaywall 要合法 OA 位置
-    for row in rows:
+    for row in (rows if use_unpaywall else []):
         if saved >= cap:
             break
         doi = (row.get("doi") or "").strip()
@@ -260,6 +261,8 @@ def main() -> int:
     ap.add_argument("--fulltext", type=int, default=0,
                     help="再补多少篇 PMC 开放获取全文（只收 CC 许可，0 表示不取）")
     ap.add_argument("--fulltext-out", default="data/corpus_lit/fulltext.jsonl")
+    ap.add_argument("--no-pmc", action="store_true", help="只走 Unpaywall，不补 PMC 全文")
+    ap.add_argument("--no-unpaywall", action="store_true", help="只补 PMC 全文，不问 Unpaywall")
     ap.add_argument("--fulltext-from", default="",
                     help="从既有 abstracts.jsonl 补全文（不回源检索），DOI 取记录 doi 或 doi.org 链接")
     a = ap.parse_args()
@@ -289,7 +292,8 @@ def main() -> int:
             rows.append(rec)
         ft_out = Path(a.fulltext_out) if Path(a.fulltext_out).is_absolute() else ROOT / a.fulltext_out
         stats = {"backfill_from": str(src), "records_scanned": len(rows)}
-        stats["fulltext"] = harvest_fulltext(rows, ft_out, a.fulltext)
+        stats["fulltext"] = harvest_fulltext(rows, ft_out, a.fulltext,
+                                                   use_pmc=not a.no_pmc, use_unpaywall=not a.no_unpaywall)
         rep = Path(a.report) if Path(a.report).is_absolute() else ROOT / a.report
         rep.parent.mkdir(parents=True, exist_ok=True)
         rep.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -313,3 +317,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+

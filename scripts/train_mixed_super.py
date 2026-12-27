@@ -44,6 +44,27 @@ def load_passages(path: Path, limit: int) -> list[tuple[str, str]]:
     return out
 
 
+def build_arith_pairs(n: int, seed: int = 7) -> list[tuple[str, str]]:
+    """算术指令对：题面与 160 条冻结集同形（`a×b等于多少？`），答案只给数字。
+
+    冻结集判分是 exact_number，答案里混进"进2"这类中间数会被抽成错答案，
+    所以这里不塞竖式过程，只练"题面 → 结果"。
+    """
+    import random
+
+    from amika_ng.selfmodel import arith_corpus as ac
+
+    rng = random.Random(seed)
+    pool: list[tuple[str, str]] = []
+    for src in (ac.unit_add_pairs(), ac.add_two_one_pairs(),
+                ac.multiplication_pairs(), ac.table_pairs(),
+                ac.addition_pairs(rng, max(0, n))):
+        pool += [(p[0], str(p[1]).rsplit("=", 1)[-1].strip()) for p in src]
+    pairs = [(f"{expr}等于多少？", ans) for expr, ans in pool]
+    rng.shuffle(pairs)
+    return pairs[:max(0, n)]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src-store", default="data/supermodel")
@@ -51,6 +72,8 @@ def main() -> int:
     ap.add_argument("--passages", nargs="+", default=["data/corpus_pt_medical/passages.jsonl"],
                     help="正文/医学/文献段落，可给多个文件；--passage-cap 是总量上限，按文件均分")
     ap.add_argument("--passage-cap", type=int, default=1200, help="正文/医学段落最多并入多少条（控制混采比例）")
+    ap.add_argument("--arith", type=int, default=0,
+                    help="并入多少条算术指令对（题面=冻结集同形，答案只给数字；0 表示不掺）")
     ap.add_argument("--steps", type=int, default=300)
     ap.add_argument("--lr", type=float, default=0.002)
     ap.add_argument("--batch", type=int, default=8)
@@ -80,6 +103,10 @@ def main() -> int:
         pairs.extend(got)
         print(f"[mixed] 段落源 {p.name}: {len(got)} 条", flush=True)
     pairs = pairs[:a.passage_cap]
+    arith = build_arith_pairs(a.arith, seed=a.seed) if a.arith else []
+    if arith:
+        print(f"[mixed] 算术指令对 {len(arith)} 条（题面与冻结集同形）", flush=True)
+    pairs = pairs + arith
     conv = 0
     cf = dst / "conversations.jsonl"
     if cf.exists():

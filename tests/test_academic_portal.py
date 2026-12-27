@@ -375,17 +375,28 @@ class UnpaywallTests(unittest.TestCase):
             ap.unpaywall_oa("10.1/x", http=http)
         self.assertIn("422", str(ctx.exception))
 
-    def test_oa_html_text_strips_markup_and_skips_pdf(self):
+    def test_oa_html_text_strips_markup_and_reads_pdf(self):
         html = ("<html><head><style>.a{color:red}</style></head><body><nav>menu</nav>"
                 "<h1>标题</h1><p>正文段落 &amp; 结论。</p><script>var x=1</script></body></html>").encode()
         http = _FakeHttp({"repo.example/page": {"status": 200, "body": html,
-                                               "headers": {"content-type": "text/html; charset=utf-8"}}})
+                                               "headers": {"content-type": "text/html; charset=utf-8"}},
+                          "repo.example/x.pdf": {"status": 200, "body": b"%PDF-1.4 broken",
+                                                "headers": {"content-type": "application/pdf"}}})
         art = ap.oa_html_text("https://repo.example/page", http=http)
         self.assertGreater(art["chars"], 5)
+        self.assertEqual(art["kind"], "html")
         self.assertIn("正文段落 & 结论", art["text"])
         self.assertNotIn("color:red", art["text"])
         self.assertNotIn("var x=1", art["text"])
 
+        # 2026-12-28：PDF 不再跳过——Unpaywall 给的 OA 位置大多直接是 PDF，
+        # 所以这里改走 pdf_text 抽字；抽不出正文时返回空串 + 说明，不抛异常。
         pdf = ap.oa_html_text("https://repo.example/x.pdf", http=http)
+        self.assertEqual(pdf["kind"], "pdf")
         self.assertEqual(pdf["chars"], 0)
         self.assertIn("PDF", pdf["note"])
+
+        # 抓取失败仍然是显式错误，不静默当空
+        empty = _FakeHttp({"repo.example/y": {"status": 404, "body": b"", "headers": {}}})
+        with self.assertRaises(ap.PortalError):
+            ap.oa_html_text("https://repo.example/y", http=empty)

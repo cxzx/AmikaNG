@@ -530,6 +530,25 @@ def europepmc_search(query: str, page: int = 1, size: int = 20, http: HttpSessio
             "results": results, "source": "europepmc"}
 
 
+def unpaywall_identity() -> str:
+    """Unpaywall 只认"真实可联系的邮箱"，占位域名（example.com）会被 422 拒。
+
+    取值顺序：环境变量 `AMIKA_UNPAYWALL_EMAIL` → 本机凭据 `unpaywall.email` → NCBI 身份邮箱。
+    项目自建邮箱由团队自己申请维护，写在本地凭据里，不进仓库。
+    """
+    mail = (os.environ.get("AMIKA_UNPAYWALL_EMAIL") or "").strip()
+    if mail:
+        return mail
+    try:
+        from .literature_auth import load_creds
+        mail = str(((load_creds().get("unpaywall") or {}).get("email") or "")).strip()
+        if mail:
+            return mail
+    except Exception:
+        pass
+    return ncbi_identity()["email"]
+
+
 def unpaywall_oa(doi: str, http: HttpSession | None = None) -> dict:
     """Unpaywall：给 DOI，返回合法开放获取位置（免费，只需 email 标识，不是 key）。
 
@@ -542,7 +561,7 @@ def unpaywall_oa(doi: str, http: HttpSession | None = None) -> dict:
         raise PortalError("DOI 为空")
     doi = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:)", "", doi, flags=re.I)
     http = http or HttpSession(timeout=25.0)
-    qs = urllib.parse.urlencode({"email": ncbi_identity()["email"]})
+    qs = urllib.parse.urlencode({"email": unpaywall_identity()})
     r = http.request(UNPAYWALL_API + "/" + urllib.parse.quote(doi) + "?" + qs,
                      headers={"Accept": "application/json"})
     if r["status"] == 404:
@@ -562,28 +581,62 @@ def unpaywall_oa(doi: str, http: HttpSession | None = None) -> dict:
             "title": (js.get("title") or "").strip()}
 
 
-def oa_html_text(url: str, http: HttpSession | None = None, cap: int = 60000) -> dict:
-    """抓一个 OA 落地页并把 HTML 正文抽成纯文本；PDF 直接放弃（不引第三方解析库）。
+def pdf_text(raw: bytes, cap: int = 60000) -> str:
+    """PDF → 纯文本。用本机已有的 pypdf；没装就返回空串（不硬依赖、不自己写解析器）。"""
+    try:
+        import io
+        from pypdf import PdfReader
+    except Exception:
+        return ""
+    try:
+        reader = PdfReader(io.BytesIO(raw))
+        out = []
+        size = 0
+        for page in reader.pages:
+            try:
+                chunk = page.extract_text() or ""
+            except Exception:
+                continue
+            out.append(chunk)
+            size += len(chunk)
+            if size >= cap:
+                break
+        text = "\n".join(out)
+        text = re.sub(r"[ \t]+", " ", text)
+        text = re.sub(r"\n\s*\n+", "\n", text).strip()
+        # PDF 里常有孤立代理字符（\ud83d 之类），json 写盘会炸，先按 utf-8 替换清洗
+        text = text.encode("utf-8", "replace").decode("utf-8")
+        return text[:cap]
+    except Exception:
+        return ""
 
-    返回 {url, chars, text, license?}；非 HTML 或抓不到正文时 text 为空串。
+
+def oa_html_text(url: str, http: HttpSession | None = None, cap: int = 60000) -> dict:
+    """抓一个 OA 位置并把正文抽成纯文本：HTML 去标签，PDF 走 pypdf 抽字。
+
+    实测必要性：有 OA 的期刊论文，Unpaywall 给的 best_oa_location 大多直接是 PDF，
+    只认 HTML 会漏掉一半以上，所以这里补上 PDF 抽字（本机已有 pypdf）。
+    返回 {url, chars, text, kind}；抽不到正文时 text 为空串。
     """
     http = http or HttpSession(timeout=30.0)
-    if url.lower().split("?")[0].endswith(".pdf"):
-        return {"url": url, "chars": 0, "text": "", "note": "PDF 跳过（不引解析库）"}
-    r = http.request(url, headers={"Accept": "text/html,application/xhtml+xml"})
+    is_pdf_url = url.lower().split("?")[0].endswith(".pdf")
+    r = http.request(url, headers={"Accept": "text/html,application/pdf,application/xhtml+xml"})
     if r["status"] != 200:
         raise PortalError(f"抓取失败（status={r['status']}）")
-    ctype = (r.get("headers", {}) or {}).get("content-type", "")
-    if "pdf" in ctype.lower() or url.lower().endswith(".pdf"):
-        return {"url": url, "chars": 0, "text": "", "note": "PDF 跳过（不引解析库）"}
-    body = r["body"].decode("utf-8", "replace")
+    ctype = ((r.get("headers", {}) or {}).get("content-type", "") or "").lower()
+    raw = r["body"]
+    if is_pdf_url or "pdf" in ctype or raw[:5] == b"%PDF-":
+        text = pdf_text(raw, cap=cap)
+        note = "" if text else "PDF 抽字为空（扫描件或缺库）"
+        return {"url": url, "chars": len(text), "text": text, "kind": "pdf", "note": note}
+    body = raw.decode("utf-8", "replace")
     text = re.sub(r"(?is)<(script|style|nav|header|footer|aside)[^>]*>.*?</\1>", " ", body)
     text = re.sub(r"(?s)<[^>]+>", " ", text)
     text = unescape(text)
     text = re.sub(r"[ \t\r\f\v]+", " ", text)
     text = re.sub(r"\n\s*\n+", "\n", text).strip()
     text = text[:cap]
-    return {"url": url, "chars": len(text), "text": text}
+    return {"url": url, "chars": len(text), "text": text, "kind": "html"}
 
 
 def ncbi_identity() -> dict:
@@ -592,8 +645,15 @@ def ncbi_identity() -> dict:
     参考 cnblogs 那篇 PubMed 实战的结论：不写 email 会被拒；有 key 才谈得上批量。
     这里不引 biopython，只用标准库，限流由调用方按 key 有无决定（见 ncbi_batch_size）。
     """
+    email = (os.environ.get("AMIKA_PUBMED_EMAIL") or "").strip()
+    if not email:
+        # 占位邮箱会被 Unpaywall/NCBI 直接拒（422），默认拿我们自己那一个真实可收信邮箱
+        try:
+            email = str((unpaywall_identity() or {}).get("email") or "").strip()
+        except Exception:  # noqa: BLE001
+            email = ""
     return {"tool": os.environ.get("AMIKA_PUBMED_TOOL", "AmikaNG"),
-            "email": os.environ.get("AMIKA_PUBMED_EMAIL", "amikang@example.com"),
+            "email": email,
             **({"api_key": os.environ["AMIKA_NCBI_API_KEY"]} if os.environ.get("AMIKA_NCBI_API_KEY") else {})}
 
 
@@ -1258,3 +1318,4 @@ def _print_portal(data: dict, as_json: bool, out: str | None, query: str | None 
     if out and data.get("saved"):
         print(f"已写入语料 {out}：新增 {data['saved']['added']} 条")
     return 0
+
