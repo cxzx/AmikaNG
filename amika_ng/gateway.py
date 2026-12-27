@@ -189,6 +189,19 @@ def _flatten_content(value) -> str:
     return str(value)
 
 
+def amika_only_enabled(supermode_cfg, env=None) -> bool:
+    """超模专供服务开关：只提供自研权重，不兼容第三方模型接入。
+
+    打开方式：supermode.serving.amika_only=true，或环境变量 AMIKA_ONLY=1。
+    """
+    env = os.environ if env is None else env
+    if str(env.get("AMIKA_ONLY") or "").strip().lower() in ("1", "true", "yes"):
+        return True
+    cfg = supermode_cfg if isinstance(supermode_cfg, dict) else {}
+    serving = cfg.get("serving") if isinstance(cfg.get("serving"), dict) else {}
+    return bool(serving.get("amika_only"))
+
+
 def _normalize_messages(messages):
     """统一 messages 的 content 形态：多段数组压成纯文本，其余原样保留。"""
     if not isinstance(messages, list):
@@ -408,6 +421,13 @@ class GatewayHandler(BaseHTTPRequestHandler):
     def _supermode_mode(self) -> str:
         """pure=只用自研核原样输出；auto=质量门判坏才兜底；augment=自研核出人格、云端出语言。"""
         return str(self._supermode_cfg().get("mode") or "augment").strip().lower()
+
+    def _amika_only(self) -> bool:
+        """超模专供服务：只提供自研权重，**不兼容第三方模型接入**（不接受 model=glm/kimi/copilot 等）。
+
+        由 config 的 serving.amika_only 或环境变量 AMIKA_ONLY=1 打开。
+        """
+        return amika_only_enabled(self._supermode_cfg(), os.environ)
 
     def _self_no_fallback(self) -> bool:
         """自研模型只做测评与训练：请求 amika-* 时**不许**拿第三方模型顶替。
@@ -855,8 +875,18 @@ class GatewayHandler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ OpenAI 兼容
     def _handle_v1_models(self):
         data = []
+        amika_only = self._amika_only()
         for row in self.router.list_models():
             mid = str(row.get("id") or "")
+            # 超模专供服务：只列自研权重，且上下文按**真实** max_seq 报，不虚标 128k。
+            if amika_only and not self._is_super_model(mid):
+                continue
+            if amika_only:
+                real = (self._supermode_cfg().get("max_seq") or 1024)
+                data.append({"id": mid, "object": "model", "created": 0, "owned_by": "amika",
+                             "context_length": int(real),
+                             "amika": {"type": "amika_super", "active": True, "loaded": True}})
+                continue
             # 自研核实际序列只有 max_seq（百级 token），但对外语言由云端兜底生成，
             # 这里按整条链路的能力声明上下文，否则 DSH 这类客户端会判定 context overflow。
             ctx = row.get("context_length") or row.get("n_ctx")
@@ -914,6 +944,13 @@ class GatewayHandler(BaseHTTPRequestHandler):
             self._send_error_json(400, str(exc))
             return
         stream = bool(body.get("stream"))
+        # 超模专供服务：不兼容第三方模型接入——model 不是自研权重就直接拒绝，不做任何转换。
+        if self._amika_only() and not self._is_super_model(model):
+            self._send_error_json(
+                404,
+                f"本服务只提供 Amika 超模（amika-super-*），不接入第三方模型；收到 model={model!r}。",
+                "model_not_found")
+            return
         messages = self._apply_coding_skills(messages)
         messages = _strip_dsh_noise(messages)
         model = self._long_context_model(messages, model)
@@ -1224,6 +1261,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
             self._send_ollama_error(400, str(exc))
             return
         options = body.get("options") if isinstance(body.get("options"), dict) else {}
+        if self._amika_only() and not self._is_super_model(model):
+            self._send_ollama_error(404, f"本服务只提供 Amika 超模，不接入第三方模型；收到 model={model!r}")
+            return
         if max_tokens is None and options.get("num_predict") is not None:
             try:
                 max_tokens = int(options["num_predict"])

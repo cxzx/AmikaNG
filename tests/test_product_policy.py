@@ -164,3 +164,21 @@ def test_brain_strict_never_calls_router(monkeypatch):
     res = br.chat([{"role": "user", "content": "你好"}])
     assert res.content == "乱码答案"
     assert res.raw.get("degraded") is True and res.raw.get("strict") is True
+
+
+def test_amika_only_service_rejects_third_party_models():
+    """超模专供服务：只认自研权重，第三方模型（本地/云端）一律拒绝接入。"""
+    from amika_ng import gateway as G
+    from amika_ng.product_policy import classify
+
+    on = {"supermode": {"serving": {"amika_only": True}}}
+    off = {"supermode": {}}
+    assert G.amika_only_enabled(on["supermode"], {}) is True
+    assert G.amika_only_enabled(off["supermode"], {}) is False
+    assert G.amika_only_enabled({}, {"AMIKA_ONLY": "1"}) is True
+
+    for mid in ("amika-super-1", "amika-super-p1"):
+        assert classify(mid) == "self"
+    for mid in ("glm-5.3-flash", "kimi-k3.2-flash", "copilot", "gpt-6.2-sol",
+                "deepseek-local-1"):
+        assert classify(mid) != "self"
