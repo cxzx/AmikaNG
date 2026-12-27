@@ -1,0 +1,41 @@
+{
+  "items": 32,
+  "vocab": 13,
+  "params": 5905,
+  "augment_copies": 2,
+  "perturb_seed": 20261227,
+  "random_baseline": {
+    "i2t_recall@1": 0.0312,
+    "t2i_recall@1": 0.0312,
+    "i2t_recall@5": 0.1562,
+    "t2i_recall@5": 0.1562
+  },
+  "before": {
+    "tag": "未训练",
+    "seconds": 0.0,
+    "clean_i2t_recall@1": 0.0,
+    "clean_t2i_recall@1": 0.0,
+    "clean_i2t_recall@5": 0.0938,
+    "clean_t2i_recall@5": 0.0625,
+    "perturbed_i2t_recall@1": 0.0625,
+    "perturbed_t2i_recall@1": 0.0312,
+    "perturbed_i2t_recall@5": 0.1875,
+    "perturbed_t2i_recall@5": 0.125
+  },
+  "trained": {
+    "tag": "训练 400 步",
+    "seconds": 7.1,
+    "clean_i2t_recall@1": 1.0,
+    "clean_t2i_recall@1": 1.0,
+    "clean_i2t_recall@5": 1.0,
+    "clean_t2i_recall@5": 1.0,
+    "perturbed_i2t_recall@1": 0.6875,
+    "perturbed_t2i_recall@1": 0.7188,
+    "perturbed_i2t_recall@5": 0.9688,
+    "perturbed_t2i_recall@5": 0.9688,
+    "train_items": 96,
+    "loss_first": 5.083,
+    "loss_last": 1.0997
+  },
+  "ts": "2026-12-27T18:15:29"
+}
