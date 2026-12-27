@@ -545,6 +545,10 @@ class AcademicPortal:
     # ---------------- 检索 ----------------
     def _search_online(self, query: str, page: int, size: int, sort_field: str, sort_type: str) -> dict:
         self._ensure()
+        # 站点 2026-12 起对 pageSize 做白名单校验：只认 10/20/50，其它值直接返回
+        # 「参数校验;字段【pageSize】校验失败」。这里统一夹到白名单，避免上层传 5 就全站报错。
+        pagesize_allowed = (10, 20, 50)
+        size = size if size in pagesize_allowed else 20
         form = {
             "boolSearch": "true", "QueryJson": build_query_json(query),
             "pageNum": str(page), "pageSize": str(size),
