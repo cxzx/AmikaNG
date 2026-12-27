@@ -26,8 +26,10 @@ SOURCE_REGISTRY = (
      "env": "AMIKA_S2_API_KEY", "note": "免密共享池极紧，稳定性靠 key；限流时链式兜底自动落 Crossref"},
     {"id": "openalex", "name": "OpenAlex", "auth": "需要 key（免费申请）",
      "endpoint": "https://api.openalex.org/works",
-     "probe": "429 Insufficient budget. This request has no API key", "usable": False,
-     "env": "AMIKA_OPENALEX_KEY", "note": "未配 key 时上层自动落到 Crossref/S2；配 key 后可用国家/年份/OA 过滤"},
+     "probe": "2026-12-28 配 key 后实测 200：命中 21,307 条，年份/OA/引用排序过滤生效，摘要可还原",
+     "usable": False,
+     "env": "AMIKA_OPENALEX_KEY", "note": "key 可写环境变量或本机 ~/.amika/literature_creds.json 的 openalex.api_key；"
+     "无 key 时上层自动落到 Europe PMC/Crossref"},
     {"id": "europepmc", "name": "Europe PMC REST", "auth": "免密",
      "endpoint": "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
      "probe": "2026-12-28 实测 200、直连、无共享额度限制", "usable": True, "env": "",

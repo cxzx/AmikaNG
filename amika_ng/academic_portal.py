@@ -241,6 +241,21 @@ def openalex_abstract(inv_index) -> str:
     return " ".join(slots[i] for i in sorted(slots))
 
 
+def openalex_key() -> str:
+    """OpenAlex key：环境变量 > 本机凭据文件（%USERPROFILE%\\.amika\\literature_creds.json 的 openalex.api_key）。
+
+    只读本地文件，不打印明文、不进仓库；两处都没有就返回空串，调用方据此如实报 429。
+    """
+    key = (os.environ.get("AMIKA_OPENALEX_KEY") or "").strip()
+    if key:
+        return key
+    try:
+        from .literature_auth import load_creds
+        return str(((load_creds().get("openalex") or {}).get("api_key") or "")).strip()
+    except Exception:  # 凭据文件坏了不该让检索整体崩
+        return ""
+
+
 def openalex_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None,
                     *, year: int | None = None, country: str = "", open_access: bool = False,
                     sort_by: str = "") -> dict:
@@ -270,7 +285,7 @@ def openalex_search(query: str, page: int = 1, size: int = 20, http: HttpSession
     if sort_by in ("cited_by_count", "publication_date"):
         params["sort"] = f"{sort_by}:desc"
     headers = {"Accept": "application/json"}
-    key = (os.environ.get("AMIKA_OPENALEX_KEY") or "").strip()
+    key = openalex_key()
     if key:
         params["api_key"] = key
         headers["Authorization"] = f"Bearer {key}"

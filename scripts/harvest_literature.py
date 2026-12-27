@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from amika_ng.academic_portal import (arxiv_search, crossref_search,  # noqa: E402
-                                      europepmc_search, pmc_fulltext, pubmed_search)
+                                      europepmc_search, openalex_search, pmc_fulltext, pubmed_search)
 
 # 默认主题：覆盖《从零开始写大模型》与《多模态大模型》两本书的落点 + 医学/Agent
 DEFAULT_TOPICS = [
@@ -48,6 +48,7 @@ CALL_GAP = 1.0          # 源之间停一下，别把公共额度打穿
 SOURCES = (
     ("europepmc", europepmc_search),
     ("pubmed", pubmed_search),
+    ("openalex", openalex_search),
     ("crossref", crossref_search),
     ("arxiv", arxiv_search),
 )

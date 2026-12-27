@@ -21,12 +21,27 @@ FOREIGN = ("api.semanticscholar.org", "api.openalex.org", "api.crossref.org",
            "api.springernature.com", "open.aminer.cn", "api.aminer.org",
            "export.arxiv.org", "github.com", "eutils.ncbi.nlm.nih.gov", "www.ebi.ac.uk")
 
+
+def _openalex_key_qs() -> str:
+    """有 OpenAlex key 就带上（本地凭据或环境变量），探针才不会测出"没 key 的 429"。"""
+    key = (os.environ.get("AMIKA_OPENALEX_KEY") or "").strip()
+    if not key:
+        try:
+            cred = Path.home() / ".amika" / "literature_creds.json"
+            if cred.exists():
+                key = str(((json.loads(cred.read_text(encoding="utf-8")).get("openalex") or {})
+                           .get("api_key") or "")).strip()
+        except Exception:  # noqa: BLE001
+            key = ""
+    return ("&api_key=" + urllib.parse.quote(key)) if key else ""
+
 CASES = [
     ("semantic_scholar", "GET",
      "https://api.semanticscholar.org/graph/v1/paper/search?query=multimodal%20large%20language%20model&limit=2&fields=title,abstract,year,citationCount,externalIds,openAccessPdf",
      None, {}),
     ("openalex", "GET",
-     "https://api.openalex.org/works?search=multimodal&per-page=2&mailto=amikang@example.com", None, {}),
+     ("https://api.openalex.org/works?search=multimodal&per-page=2&mailto=amikang@example.com"
+      + _openalex_key_qs()), None, {}),
     ("crossref", "GET", "https://api.crossref.org/works?query=multimodal&rows=2", None, {}),
     ("europepmc", "GET",
      "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=multimodal&format=json&pageSize=2", None, {}),

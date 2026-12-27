@@ -157,3 +157,44 @@ def test_pmc_fulltext_rejects_bad_id():
 
     with pytest.raises(PortalError):
         pmc_fulltext("not-an-id")
+
+
+def test_openalex_key_reads_env_then_creds(monkeypatch, tmp_path):
+    from amika_ng.academic_portal import openalex_key
+
+    creds = tmp_path / "creds.json"
+    creds.write_text('{"openalex": {"api_key": "from-file"}}', encoding="utf-8")
+    monkeypatch.setenv("AMIKA_LIT_CREDS", str(creds))
+    monkeypatch.delenv("AMIKA_OPENALEX_KEY", raising=False)
+    assert openalex_key() == "from-file"
+    monkeypatch.setenv("AMIKA_OPENALEX_KEY", "from-env")
+    assert openalex_key() == "from-env"
+
+
+def test_openalex_search_sends_key_and_filters(monkeypatch):
+    from amika_ng import academic_portal as ap
+
+    seen = {}
+
+    class _Http:
+        def request(self, url, headers=None, **kw):
+            seen["url"] = url
+            seen["headers"] = headers or {}
+            body = {"meta": {"count": 1}, "results": [{
+                "id": "https://openalex.org/W1", "title": "T", "publication_year": 2024,
+                "doi": "https://doi.org/10.1/x", "cited_by_count": 5,
+                "authorships": [{"author": {"display_name": "Zhang S"}}],
+                "abstract_inverted_index": {"a": [0], "b": [1]},
+                "primary_location": {"source": {"display_name": "Nat Med"}}, "type": "article"}]}
+            import json as _j
+            return {"status": 200, "body": _j.dumps(body).encode(), "url": url}
+
+    monkeypatch.setenv("AMIKA_OPENALEX_KEY", "k-test")
+    out = ap.openalex_search("x", size=3, year=2024, open_access=True, sort_by="cited_by_count",
+                             http=_Http())
+    import urllib.parse as _up
+
+    url = _up.unquote(seen["url"])
+    assert "api_key=k-test" in url and "is_oa:true" in url
+    assert "publication_year:2024" in url and "sort=cited_by_count:desc" in url
+    assert out["results"][0]["abstract"] == "a b"
