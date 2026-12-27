@@ -57,28 +57,31 @@ def check(text: str, expect: dict) -> tuple[bool, str]:
     kind = expect.get("type")
     if kind == "exact_number":
         nums = numbers_in(text)
-        ok = bool(nums) and nums[-1] == expect["value"]
-        return ok, f"期望{expect['value']} 得到{nums[-1] if nums else '无数字'}"
+        if not nums:
+            return False, "回答里没有数字", "no_number"
+        ok = nums[-1] == expect["value"]
+        return ok, f"期望{expect['value']} 得到{nums[-1]}", ("ok" if ok else "wrong_value")
     if kind == "exact":
-        return text.strip() == expect["value"].strip(), f"期望{expect['value']!r}"
+        ok = text.strip() == expect["value"].strip()
+        return ok, f"期望{expect['value']!r}", ("ok" if ok else "wrong_word")
     if kind == "contains_any":
         ok = any(v in text for v in expect["values"])
-        return ok, f"期望含{expect['values'][0]!r}"
+        return ok, f"期望含{expect['values'][0]!r}", ("ok" if ok else "wrong_word")
     if kind == "constraints":
         bad = [w for w in (expect.get("must_not_any") or []) if w in text]
         if bad:
-            return False, f"出现不该有的身份词{bad}"
+            return False, f"出现不该有的身份词{bad}", "identity_leak"
         need = expect.get("must_include_any") or []
         if need and not any(w in text for w in need):
-            return False, f"没说清自己是{need[0]}"
+            return False, f"没说清自己是{need[0]}", "identity_missing"
         if not text.strip():
-            return False, "空回答"
+            return False, "空回答", "empty"
         if len(text) > int(expect.get("max_chars") or 10 ** 6):
-            return False, f"超长 {len(text)} 字"
+            return False, f"超长 {len(text)} 字", "too_long"
         if expect.get("no_repeat") and repeated(text):
-            return False, "重复退化"
-        return True, "通过"
-    return False, f"未知检查器 {kind}"
+            return False, "重复退化", "repetition"
+        return True, "通过", "ok"
+    return False, f"未知检查器 {kind}", "bad_checker"
 
 
 def main() -> int:
@@ -98,15 +101,20 @@ def main() -> int:
     per_tag: dict[str, dict] = {}
     fails = []
     lat = []
+    kinds: dict[str, int] = {}
     for c in cases:
         text, dt = chat(args.base, args.model, c["input"])
-        ok, why = check(text, c["expect"])
+        ok, why, bucket = check(text, c["expect"])
         lat.append(dt)
-        st = per_tag.setdefault(c["tag"], {"total": 0, "pass": 0})
+        kinds[bucket] = kinds.get(bucket, 0) + 1
+        st = per_tag.setdefault(c["tag"], {"total": 0, "pass": 0, "fail_types": {}})
         st["total"] += 1
         st["pass"] += int(ok)
+        if not ok:
+            st["fail_types"][bucket] = st["fail_types"].get(bucket, 0) + 1
         if not ok and len(fails) < 30:
-            fails.append({"id": c["id"], "tag": c["tag"], "input": c["input"], "got": text[:160], "why": why})
+            fails.append({"id": c["id"], "tag": c["tag"], "input": c["input"], "got": text[:160],
+                          "why": why, "type": bucket})
 
     total = sum(v["total"] for v in per_tag.values())
     passed = sum(v["pass"] for v in per_tag.values())
@@ -114,12 +122,14 @@ def main() -> int:
         "model": args.model, "base": args.base, "suite": str(suite.name), "cases": total,
         "pass": passed, "pass_rate": round(passed / total, 4) if total else 0.0,
         "by_tag": {k: {**v, "pass_rate": round(v["pass"] / v["total"], 4)} for k, v in sorted(per_tag.items())},
+        "failure_types": dict(sorted(kinds.items(), key=lambda kv: -kv[1])),
         "latency_ms": {"p50": round(statistics.median(lat), 1) if lat else None,
                        "max": round(max(lat), 1) if lat else None},
         "fails": fails,
         "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
     }
-    print(json.dumps({k: report[k] for k in ("model", "cases", "pass", "pass_rate", "by_tag", "latency_ms")},
+    print(json.dumps({k: report[k] for k in ("model", "cases", "pass", "pass_rate", "by_tag",
+                                             "failure_types", "latency_ms")},
                      ensure_ascii=False, indent=2))
     for f in fails[:8]:
         print(f"  ✗ {f['id']} {f['input']} → {f['got']!r} ({f['why']})")

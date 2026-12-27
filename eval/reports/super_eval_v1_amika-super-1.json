@@ -9,239 +9,289 @@
     "arith": {
       "total": 40,
       "pass": 0,
+      "fail_types": {
+        "wrong_value": 39,
+        "no_number": 1
+      },
       "pass_rate": 0.0
     },
     "fact": {
       "total": 40,
       "pass": 0,
+      "fail_types": {
+        "wrong_word": 40
+      },
       "pass_rate": 0.0
     },
     "identity": {
       "total": 40,
       "pass": 10,
+      "fail_types": {
+        "identity_missing": 30
+      },
       "pass_rate": 0.25
     },
     "instruct": {
       "total": 40,
       "pass": 1,
+      "fail_types": {
+        "wrong_word": 39
+      },
       "pass_rate": 0.025
     }
   },
+  "failure_types": {
+    "wrong_word": 79,
+    "wrong_value": 39,
+    "identity_missing": 30,
+    "ok": 11,
+    "no_number": 1
+  },
   "latency_ms": {
-    "p50": 111.4,
-    "max": 1243.7
+    "p50": 86.3,
+    "max": 1104.9
   },
   "fails": [
     {
       "id": "arith_001",
       "tag": "arith",
       "input": "25×3等于多少？",
-      "got": "19 × 1 = 3",
-      "why": "期望75 得到3"
+      "got": "19 × 1 = 48",
+      "why": "期望75 得到48",
+      "type": "wrong_value"
     },
     {
       "id": "arith_002",
       "tag": "arith",
       "input": "84+57等于多少？",
-      "got": "15 × 2 = 48",
-      "why": "期望141 得到48"
+      "got": "这面",
+      "why": "回答里没有数字",
+      "type": "no_number"
     },
     {
       "id": "arith_003",
       "tag": "arith",
       "input": "25×5等于多少？",
-      "got": "15 × 1 = 3",
-      "why": "期望125 得到3"
+      "got": "15 × 3 = 10",
+      "why": "期望125 得到10",
+      "type": "wrong_value"
     },
     {
       "id": "arith_004",
       "tag": "arith",
       "input": "45+62等于多少？",
-      "got": "35 × 16 = 48",
-      "why": "期望107 得到48"
+      "got": "35 × 19 = 48",
+      "why": "期望107 得到48",
+      "type": "wrong_value"
     },
     {
       "id": "arith_005",
       "tag": "arith",
       "input": "42×3等于多少？",
-      "got": "15 × 3 = 18",
-      "why": "期望126 得到18"
+      "got": "15 × 3 = 10",
+      "why": "期望126 得到10",
+      "type": "wrong_value"
     },
     {
       "id": "arith_006",
       "tag": "arith",
       "input": "94+40等于多少？",
       "got": "15 × 2 = 6",
-      "why": "期望134 得到6"
+      "why": "期望134 得到6",
+      "type": "wrong_value"
     },
     {
       "id": "arith_007",
       "tag": "arith",
       "input": "93×6等于多少？",
-      "got": "19 × 3 = 48",
-      "why": "期望558 得到48"
+      "got": "35 × 1 = 48",
+      "why": "期望558 得到48",
+      "type": "wrong_value"
     },
     {
       "id": "arith_008",
       "tag": "arith",
       "input": "61+39等于多少？",
-      "got": "35 × 19 = 48",
-      "why": "期望100 得到48"
+      "got": "35 × 19 = 2",
+      "why": "期望100 得到2",
+      "type": "wrong_value"
     },
     {
       "id": "arith_009",
       "tag": "arith",
       "input": "88×8等于多少？",
-      "got": "19 × 3 = 18",
-      "why": "期望704 得到18"
+      "got": "19 × 3 = 10",
+      "why": "期望704 得到10",
+      "type": "wrong_value"
     },
     {
       "id": "arith_010",
       "tag": "arith",
       "input": "24+43等于多少？",
-      "got": "15 × 2 = 48",
-      "why": "期望67 得到48"
+      "got": "15 × 26 = 48",
+      "why": "期望67 得到48",
+      "type": "wrong_value"
     },
     {
       "id": "arith_011",
       "tag": "arith",
       "input": "94×5等于多少？",
-      "got": "15 × 4 = 18",
-      "why": "期望470 得到18"
+      "got": "15 × 4 = 3",
+      "why": "期望470 得到3",
+      "type": "wrong_value"
     },
     {
       "id": "arith_012",
       "tag": "arith",
       "input": "62+52等于多少？",
-      "got": "35 × 19 = 48",
-      "why": "期望114 得到48"
+      "got": "35 × 19 = 2",
+      "why": "期望114 得到2",
+      "type": "wrong_value"
     },
     {
       "id": "arith_013",
       "tag": "arith",
       "input": "67×9等于多少？",
-      "got": "15 × 2 = 48",
-      "why": "期望603 得到48"
+      "got": "19 × 3 = 48",
+      "why": "期望603 得到48",
+      "type": "wrong_value"
     },
     {
       "id": "arith_014",
       "tag": "arith",
       "input": "31+18等于多少？",
-      "got": "35 × 19 = 2",
-      "why": "期望49 得到2"
+      "got": "35 × 19 = 48",
+      "why": "期望49 得到48",
+      "type": "wrong_value"
     },
     {
       "id": "arith_015",
       "tag": "arith",
       "input": "72×3等于多少？",
-      "got": "19 × 1 = 10",
-      "why": "期望216 得到10"
+      "got": "19 × 3 = 28",
+      "why": "期望216 得到28",
+      "type": "wrong_value"
     },
     {
       "id": "arith_016",
       "tag": "arith",
       "input": "71+54等于多少？",
-      "got": "这兘 1958 = 2",
-      "why": "期望125 得到2"
+      "got": "这兘 1598 = 2",
+      "why": "期望125 得到2",
+      "type": "wrong_value"
     },
     {
       "id": "arith_017",
       "tag": "arith",
       "input": "77×2等于多少？",
       "got": "19 × 3 = 10",
-      "why": "期望154 得到10"
+      "why": "期望154 得到10",
+      "type": "wrong_value"
     },
     {
       "id": "arith_018",
       "tag": "arith",
       "input": "40+44等于多少？",
-      "got": "15 × 2 = 6",
-      "why": "期望84 得到6"
+      "got": "15 × 2 = 48",
+      "why": "期望84 得到48",
+      "type": "wrong_value"
     },
     {
       "id": "arith_019",
       "tag": "arith",
       "input": "81×8等于多少？",
-      "got": "19 × 3 = 48",
-      "why": "期望648 得到48"
+      "got": "19 × 1 = 28",
+      "why": "期望648 得到28",
+      "type": "wrong_value"
     },
     {
       "id": "arith_020",
       "tag": "arith",
       "input": "81+27等于多少？",
       "got": "15 × 26 = 48",
-      "why": "期望108 得到48"
+      "why": "期望108 得到48",
+      "type": "wrong_value"
     },
     {
       "id": "arith_021",
       "tag": "arith",
       "input": "40×7等于多少？",
-      "got": "19 × 3 = 10",
-      "why": "期望280 得到10"
+      "got": "19 × 3 = 48",
+      "why": "期望280 得到48",
+      "type": "wrong_value"
     },
     {
       "id": "arith_022",
       "tag": "arith",
       "input": "53+36等于多少？",
-      "got": "35 × 19 = 48",
-      "why": "期望89 得到48"
+      "got": "35 × 16 = 2",
+      "why": "期望89 得到2",
+      "type": "wrong_value"
     },
     {
       "id": "arith_023",
       "tag": "arith",
       "input": "98×9等于多少？",
-      "got": "19 × 1 = 48",
-      "why": "期望882 得到48"
+      "got": "19 × 3 = 48",
+      "why": "期望882 得到48",
+      "type": "wrong_value"
     },
     {
       "id": "arith_024",
       "tag": "arith",
       "input": "52+76等于多少？",
       "got": "35 × 19 = 2",
-      "why": "期望128 得到2"
+      "why": "期望128 得到2",
+      "type": "wrong_value"
     },
     {
       "id": "arith_025",
       "tag": "arith",
       "input": "21×5等于多少？",
       "got": "15 × 3 = 48",
-      "why": "期望105 得到48"
+      "why": "期望105 得到48",
+      "type": "wrong_value"
     },
     {
       "id": "arith_026",
       "tag": "arith",
       "input": "14+73等于多少？",
-      "got": "35 × 16 = 48",
-      "why": "期望87 得到48"
+      "got": "35 × 1 = 2",
+      "why": "期望87 得到2",
+      "type": "wrong_value"
     },
     {
       "id": "arith_027",
       "tag": "arith",
       "input": "89×4等于多少？",
-      "got": "15 × 4 = 3",
-      "why": "期望356 得到3"
+      "got": "15 × 4 = 10",
+      "why": "期望356 得到10",
+      "type": "wrong_value"
     },
     {
       "id": "arith_028",
       "tag": "arith",
       "input": "16+44等于多少？",
       "got": "35 × 16 = 48",
-      "why": "期望60 得到48"
+      "why": "期望60 得到48",
+      "type": "wrong_value"
     },
     {
       "id": "arith_029",
       "tag": "arith",
       "input": "42×8等于多少？",
-      "got": "19 × 4 = 18",
-      "why": "期望336 得到18"
+      "got": "19 × 3 = 18",
+      "why": "期望336 得到18",
+      "type": "wrong_value"
     },
     {
       "id": "arith_030",
       "tag": "arith",
       "input": "58+29等于多少？",
-      "got": "15 × 26 = 48",
-      "why": "期望87 得到48"
+      "got": "35 × 16 = 48",
+      "why": "期望87 得到48",
+      "type": "wrong_value"
     }
   ],
-  "ts": "2026-12-27T15:01:22"
+  "ts": "2026-12-27T15:58:07"
 }
