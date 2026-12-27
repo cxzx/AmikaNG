@@ -103,3 +103,40 @@ def test_self_is_eval_training_purpose():
     """自研模型在策略里被标记为测评/训练用途，不是线上产品后端。"""
     assert is_self_developed("amika-super-1")
     assert check_serving_chain(["amika_super"]) == ["amika_super"]
+
+
+# ── 网关不许用第三方给自研"遮丑" ───────────────────────────────
+def test_gateway_disables_fallback_for_self_by_default():
+    from amika_ng.gateway import GatewayHandler
+
+    h = object.__new__(GatewayHandler)
+    h._supermode_cfg = lambda: {"mode": "augment",
+                                "fallback_chain": ["kimi-k3.2-flash", "glm-5.3-flash"]}
+    assert h._self_no_fallback() is True, "默认必须禁止第三方顶替自研"
+    h._supermode_cfg = lambda: {"mode": "augment", "self_fallback": True}
+    assert h._self_no_fallback() is False, "显式开启才允许旧行为"
+
+
+def test_brain_strict_never_calls_router(monkeypatch):
+    """自研 strict：答得差也原样返回，绝不能悄悄交给本地/云端模型。"""
+    from amika_ng.selfmodel import brain as B
+
+    class FakeBackend:
+        def answer(self, text, **kw):
+            return {"text": "乱码答案", "tokens": 4, "prompt_tokens": 2, "mean_logprob": -9.0,
+                    "finish": "stop", "model": "amika-super-1"}
+
+        def status(self):
+            return {"loaded": True, "available": True}
+
+    class BoomRouter:
+        def chat(self, *a, **k):
+            raise AssertionError("strict 模式不许调用 router（本地/云端模型）")
+
+    br = B.AmikaBrain({"selfmodel": {"mode": "own", "self_strict": True}},
+                      router=BoomRouter(), backend=FakeBackend())
+    monkeypatch.setattr(br, "_acceptable", lambda out: False)
+    monkeypatch.setattr(br, "_log_escalation", lambda *a, **k: None)
+    res = br.chat([{"role": "user", "content": "你好"}])
+    assert res.content == "乱码答案"
+    assert res.raw.get("degraded") is True and res.raw.get("strict") is True

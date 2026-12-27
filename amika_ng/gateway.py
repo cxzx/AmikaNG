@@ -45,6 +45,33 @@ def _norm_finish(value: object) -> str:
     raw = str(value or "").strip().lower().replace("-", "_").replace(" ", "_")
     return _FINISH_MAP.get(raw, "stop")
 
+
+def _tool_calls_of(result) -> list:
+    """从后端结果里取 OpenAI 规范的 tool_calls。
+
+    后端把原始响应放在 result.raw，各家形状不一（有的在 message 里、有的在 delta 里），
+    这里统一掏出来；取不到就返回空列表。**不伪造**：没有工具调用就是没有。
+    """
+    raw = getattr(result, "raw", None)
+    if isinstance(raw, dict):
+        choice = (raw.get("choices") or [{}])[0] or {}
+        msg = choice.get("message") or {}
+        delta = choice.get("delta") or {}
+        for calls in (msg.get("tool_calls"), delta.get("tool_calls")):
+            if isinstance(calls, list) and calls:
+                return calls
+    calls = getattr(result, "tool_calls", None)
+    return calls if isinstance(calls, list) else []
+
+
+def _message_of(result) -> dict:
+    """组装 assistant message：有 tool_calls 就按 OpenAI 规范带上，content 置空。"""
+    calls = _tool_calls_of(result)
+    text = getattr(result, "content", "") or ""
+    if calls:
+        return {"role": "assistant", "content": text or None, "tool_calls": calls}
+    return {"role": "assistant", "content": text}
+
 MAX_BODY_BYTES = 16 * 1024 * 1024
 
 
@@ -377,6 +404,15 @@ class GatewayHandler(BaseHTTPRequestHandler):
         """pure=只用自研核原样输出；auto=质量门判坏才兜底；augment=自研核出人格、云端出语言。"""
         return str(self._supermode_cfg().get("mode") or "augment").strip().lower()
 
+    def _self_no_fallback(self) -> bool:
+        """自研模型只做测评与训练：请求 amika-* 时**不许**拿第三方模型顶替。
+
+        以前（augment 模式）请求 amika-super-1，实际是 kimi/glm/copilot 在写，响应体还顶着
+        amika 的模型名——对外等于拿别人的模型冒充自研，也是"自研超模连回复都做不到"却
+        "看着能回"的根源。默认关闭兜底；只有显式 supermode.self_fallback=true 才恢复旧行为。
+        """
+        return self._supermode_cfg().get("self_fallback") is not True
+
     def _super_fallback_chain(self) -> list:
         cfg = self._supermode_cfg()
         chain = cfg.get("fallback_chain")
@@ -503,6 +539,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         text = getattr(result, "content", "") or ""
         mode = self._supermode_mode()
         bad = _super_text_bad(text)
+        if self._self_no_fallback():
+            # 自研只做测评/训练：宁可把它的真实（可能很短的）输出原样给出去，也不许第三方顶替。
+            return result, None
         if mode == "pure":
             return result, None
         if mode == "auto" and not bad:
@@ -572,11 +611,20 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 "choices": [{"index": 0, "delta": {"content": text[i:i + step]},
                              "finish_reason": None}],
             })
+        calls = _tool_calls_of(result)
+        if calls:
+            # 工具调用必须单独一个 delta 送出去，否则严格客户端会只看 content 判空回复
+            emit({
+                "id": cid, "object": "chat.completion.chunk", "created": created,
+                "model": name,
+                "choices": [{"index": 0, "delta": {"role": "assistant", "tool_calls": calls},
+                             "finish_reason": None}],
+            })
         emit({
             "id": cid, "object": "chat.completion.chunk", "created": created,
             "model": name,
             "choices": [{"index": 0, "delta": {},
-                         "finish_reason": _norm_finish(getattr(result, "finish_reason", "stop"))}],
+                         "finish_reason": _norm_finish("tool_calls" if calls else getattr(result, "finish_reason", "stop"))}],
             "usage": _usage_dict(getattr(result, "usage", None)),
         })
         self._write(b"data: [DONE]\n\n")
@@ -868,11 +916,12 @@ class GatewayHandler(BaseHTTPRequestHandler):
         scope = self._scope_name() if self._is_super_model(model) else None
         messages, memory = self._with_memory(messages, user_text, scope)
         super_gate = self._super_gate_enabled() and self._is_super_model(model)
-        fallback_model = self._super_fallback_model() if super_gate else ""
+        no_fb = self._self_no_fallback()
+        fallback_model = self._super_fallback_model() if (super_gate and not no_fb) else ""
         if super_gate and stream:
             # augment：自研核只是人格/指标，正式语言由云端通道出，所以它放后台跑，
             # 不让百级 token 的原型核拖住 DSH 这类大 prompt 请求。
-            if self._supermode_mode() == "augment":
+            if self._supermode_mode() == "augment" and not no_fb:
                 self._kick_self_core(messages, model, max_tokens, temperature, tools)
                 result, fb_name = self._fallback_reply(messages, max_tokens, temperature, tools, model)
                 if result is None:
@@ -900,7 +949,14 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
                 return
             if result is None:
-                # 自研核超预算/不可用：按兜底链交给云端通道（只对 amika 生效，不换用户选的通道）
+                # 自研核超预算/不可用：默认**不**交给云端（自研只做测评/训练，不许第三方顶替）
+                if no_fb:
+                    self._send_error_json(
+                        503,
+                        "自研核超时或不可用（self_core_budget_s 内没产出）。"
+                        "自研模型仅用于测评与训练，未启用第三方兜底，因此这里如实报失败，而不是拿别的模型冒充。",
+                        "service_unavailable")
+                    return
                 result, fb_name = self._fallback_reply(messages, max_tokens, temperature, tools, model)
                 if result is None:
                     if state == "router-error":
@@ -923,7 +979,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
         if not stream:
             fb_model = None
             try:
-                if super_gate and self._supermode_mode() == "augment":
+                if super_gate and self._supermode_mode() == "augment" and not no_fb:
                     # augment：自研核放后台，正式回复直接由兜底链的云端通道给
                     self._kick_self_core(messages, model, max_tokens, temperature, tools)
                     result, fb_model = self._fallback_reply(
@@ -951,7 +1007,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     )
             except RouterError as exc:
                 log.warning("请求模型 %s 不可用: %s", model, exc)
-                if not super_gate:
+                if not super_gate or no_fb:
                     self._send_error_json(503, str(exc), "service_unavailable")
                     return
                 result, fb_model = self._fallback_reply(messages, max_tokens, temperature, tools, model)
@@ -960,7 +1016,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     return
             except Exception as exc:
                 log.warning("请求模型 %s 推理失败: %s", model, exc)
-                if not super_gate:
+                if not super_gate or no_fb:
                     self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
                     return
                 result, fb_model = self._fallback_reply(messages, max_tokens, temperature, tools, model)
@@ -981,8 +1037,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 "model": result.model or model or "amika-local",
                 "choices": [{
                     "index": 0,
-                    "message": {"role": "assistant", "content": result.content},
-                    "finish_reason": _norm_finish(result.finish_reason),
+                    "message": _message_of(result),
+                    "finish_reason": _norm_finish(
+                        "tool_calls" if _tool_calls_of(result) else result.finish_reason),
                 }],
                 "usage": usage,
                 "amika": {"self_model": bool(super_gate), "fallback_model": fell_back},
@@ -1003,7 +1060,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
         except RouterError as exc:
             log.warning("流式请求模型 %s 不可用: %s", model, exc)
             fb_result, fb_name = (self._fallback_reply(messages, max_tokens, temperature, tools, model)
-                                  if super_gate else (None, None))
+                                  if (super_gate and not no_fb) else (None, None))
             if fb_result is None:
                 self._send_error_json(503, str(exc), "service_unavailable")
                 return
@@ -1014,7 +1071,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
         except Exception as exc:
             log.warning("流式请求模型 %s 推理失败: %s", model, exc)
             fb_result, fb_name = (self._fallback_reply(messages, max_tokens, temperature, tools, model)
-                                  if super_gate else (None, None))
+                                  if (super_gate and not no_fb) else (None, None))
             if fb_result is None:
                 self._send_error_json(500, f"推理失败: {type(exc).__name__}: {exc}", "server_error")
                 return
@@ -1049,8 +1106,21 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     model_name = chunk.model
                 if chunk.done:
                     finish_reason = _norm_finish(chunk.finish_reason)
+                    if getattr(chunk, "tool_calls", None) and finish_reason == "stop":
+                        finish_reason = "tool_calls"
                     usage = chunk.usage
                     return True
+                calls = getattr(chunk, "tool_calls", None)
+                if calls:
+                    finish_reason = "tool_calls"
+                    ok = emit_chunk({
+                        "id": cid, "object": "chat.completion.chunk", "created": created,
+                        "model": model_name,
+                        "choices": [{"index": 0, "delta": {"role": "assistant", "tool_calls": calls},
+                                     "finish_reason": None}],
+                    })
+                    if not ok:
+                        return False
                 if chunk.delta:
                     collected.append(chunk.delta)
                     return emit_delta(chunk.delta)
