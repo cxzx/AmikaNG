@@ -16,7 +16,7 @@
  "note_web_account": "2026-12-25 老板定调：内部数据必须留在本地。网页账号通道（DeepSeek 网页版等）默认清洗后放行——剥本机路径/邮箱/令牌/内部任务号，调用后删临时会话，每10分钟清扫残留；如需彻底禁用改成 blocked",
  "paid_fallback_cap_yuan": 3.0,
  "paid_fallback_note": "付费 API 仅作兜底：超时先原通道加时重试(timeout_rebounce)，免费全挂才落最便宜付费(deepseek-v4.1-flash)，当日付费超此额度后只允许每任务 1 次 last_resort",
- "copilot_max_per_hour": 40,
+ "copilot_max_per_hour": 60,
  "copilot_note": "2026-12-25 修复：Copilot 每调用一次就在老板账号里新建/续写会话，微软按账号限流（他本人打开 Copilot 也提示请求过多）。给硬配额 12 次/小时，超了团队自动走 GLM/Kimi/DeepSeek 网页；同时 copilot 已移出每 2 分钟的主动探活，只靠真实调用回灌状态。",
  "paid_wallet_yuan": 106.5872,
  "paid_wallet_until": "2027-01-31",
