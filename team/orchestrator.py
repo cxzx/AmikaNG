@@ -768,6 +768,24 @@ RATE_LIMIT_HINTS = ("volume of requests", "temporarily unable", "too many reques
 # 给它一个硬配额（每小时多少次），超了就整点内不再碰它，全部走 GLM/Kimi/DeepSeek 网页。
 COPILOT_MAX_PER_HOUR_DEFAULT = 12
 _copilot_usage_cache = {"ts": 0.0, "n": 0}
+_cp_skip_stat = {"hour": None, "n": 0}
+
+
+def note_copilot_skip(member: str, tag: str, used: int, cap: int) -> None:
+    """配额跳过只按小时记一条状态 + 一条汇总（2026-12-27 修）。
+
+    原来"每派一次活就写一条 copilot_quota_skip"，29 人跑一天写出 1513 条；
+    自检拿这个日累计去比"每小时上限×3"，怎么算都是红的，真事件也被淹掉。
+    现在每小时首条带 first_of_hour，小时的其余次数进下一小时的 rollup.suppressed。
+    """
+    h = datetime.now().strftime("%Y-%m-%dT%H")
+    st = _cp_skip_stat
+    if st["hour"] != h:
+        if st["hour"] and st["n"] > 1:
+            journal("copilot_quota_rollup", hour=st["hour"], suppressed=st["n"])
+        st["hour"], st["n"] = h, 0
+        journal("copilot_quota_skip", member=member, tag=tag, used=used, cap=cap, first_of_hour=True)
+    st["n"] += 1
 
 
 def copilot_calls_last_hour() -> int:
@@ -1160,8 +1178,7 @@ def dispatch(member_id: str, prompt: str, tag: str = "task", max_tokens: int = 2
         _no_cp = [c for c in cands if not _COPILOT_FAMILY.match(c)]
         if _no_cp:
             cands = _no_cp
-            journal("copilot_quota_skip", member=member_id, tag=tag,
-                    used=_cp_used, cap=_cp_cap)
+            note_copilot_skip(member_id, tag, _cp_used, _cp_cap)
     # 付费预算：老板 2026-12-25 定 —— muchenyun 余额 ¥110.28 要撑到 2027-01-31。
     # 所以不做「能不用就不用」，也不做「可劲用」，而是按剩余天数均摊：
     #   今日可用 = min(余额/剩余天数, 配置的日上限)
