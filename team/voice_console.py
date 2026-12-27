@@ -59,9 +59,10 @@ def main(argv: list[str]) -> int:
         t0 = time.time()
         print(f"\n你：{user_text}")
         try:
-            reply = O.dispatch(member, user_text, tag="voice", max_tokens=1200)
+            # 语音对话要有上限：通道拥堵时宁可说"慢"，也不能让老板等 20 分钟
+            reply = O.dispatch_guarded(member, user_text, tag="voice", max_tokens=900, wall=150)
         except Exception as exc:  # noqa: BLE001
-            print(f"[派活失败] {exc}")
+            print(f"[派活失败/超时] {exc}（当前通道拥堵，稍后再试或 /to 换人）")
             return
         print(f"{O.MEMBERS[member]['name']}：{reply}\n（{time.time() - t0:.1f}s）")
         if not a.no_tts:

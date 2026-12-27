@@ -60,6 +60,22 @@ def _mark(sig: str, payload: dict) -> None:
                             ensure_ascii=False), encoding="utf-8")
 
 
+MAX_CONCURRENT = 2  # 同时最多两场会：8 场并发会把模型通道堵死（实测单次派活从 26s 涨到 1493s）
+
+
+def _running_meetings() -> int:
+    """数一下当前有几场会在跑（按进程命令行匹配，拿不到就按 0 处理）。"""
+    try:
+        ps = ("Get-CimInstance Win32_Process -Filter \"Name='pythonw.exe' or Name='python.exe'\" | "
+              "Where-Object { $_.CommandLine -match 'problem_meeting.py' } | "
+              "Measure-Object | Select-Object -ExpandProperty Count")
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                           capture_output=True, text=True, timeout=25)
+        return int((r.stdout or "0").strip() or 0)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def convene(topic: str, panel: list[str] | None = None, sig: str = "",
             cooldown_h: float = 12, convener: str = DEFAULT_CONVENER) -> str:
     """后台开一次会。返回一句话说明（是否真的开了）。"""
@@ -68,6 +84,11 @@ def convene(topic: str, panel: list[str] | None = None, sig: str = "",
     if cooling(sig, cooldown_h):
         journal("meeting_skip_cooldown", sig=sig[:80], topic=topic[:80])
         return f"（同类问题 {cooldown_h:g}h 内已开过会，跳过：{sig}）"
+    running = _running_meetings()
+    if running >= MAX_CONCURRENT:
+        journal("meeting_skip_overload", sig=sig[:80], running=running, topic=topic[:80])
+        return (f"（已有 {running} 场会在跑，先不开——并发会把模型通道堵死；"
+                f"这条议题先挂 pending，等会散了再开：{topic[:40]}）")
     _mark(sig, {"state": "spawned", "topic": topic[:160]})
     args = [str(PYW), str(Path(__file__).resolve()), "--topic", topic,
             "--panel", ",".join(panel), "--sig", sig, "--convener", convener, "--run"]
