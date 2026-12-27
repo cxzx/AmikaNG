@@ -330,3 +330,62 @@ class PortalHardeningTests(unittest.TestCase):
                               offline=False, base="http://127.0.0.1:9", save_cred=None, corpus=str(Path(self.td.name) / "h.jsonl"))
         rc = ap.cmd_portal(ns2)
         self.assertIn(rc, (0, 1))
+
+
+class _FakeHttp:
+    """最小 HttpSession 替身：按 url 返回预置响应。"""
+
+    def __init__(self, table):
+        self.table = table
+        self.calls = []
+
+    def request(self, url, headers=None, method="GET", data=None):
+        self.calls.append(url)
+        for frag, resp in self.table.items():
+            if frag in url:
+                return resp
+        return {"status": 404, "body": b"{}", "headers": {}}
+
+
+class UnpaywallTests(unittest.TestCase):
+    def test_unpaywall_picks_best_oa_and_license(self):
+        body = json.dumps({"is_oa": True, "title": "A Paper",
+                           "best_oa_location": {"url_for_pdf": "https://repo.example/x.pdf",
+                                                "url": "https://repo.example/x",
+                                                "license": "cc-by", "host_type": "repository"}}).encode()
+        http = _FakeHttp({"api.unpaywall.org": {"status": 200, "body": body, "headers": {}}})
+        oa = ap.unpaywall_oa("https://doi.org/10.1/ABC", http=http)
+        self.assertTrue(oa["is_oa"])
+        self.assertEqual(oa["best_url"], "https://repo.example/x.pdf")
+        self.assertEqual(oa["license"], "cc-by")
+        # DOI 前缀被剥掉、按原样拼进路径（斜杠不做编码）
+        self.assertIn("/v2/10.1/ABC", http.calls[0])
+
+    def test_unpaywall_404_means_not_indexed(self):
+        http = _FakeHttp({"api.unpaywall.org": {"status": 404, "body": b"{}", "headers": {}}})
+        oa = ap.unpaywall_oa("10.9999/none", http=http)
+        self.assertFalse(oa["is_oa"])
+        self.assertEqual(oa["note"], "DOI 未收录")
+
+    def test_unpaywall_422_explains_email_requirement(self):
+        http = _FakeHttp({"api.unpaywall.org": {"status": 422,
+                                               "body": b'{"message":"Please use your own email address"}',
+                                               "headers": {}}})
+        with self.assertRaises(ap.PortalError) as ctx:
+            ap.unpaywall_oa("10.1/x", http=http)
+        self.assertIn("422", str(ctx.exception))
+
+    def test_oa_html_text_strips_markup_and_skips_pdf(self):
+        html = ("<html><head><style>.a{color:red}</style></head><body><nav>menu</nav>"
+                "<h1>标题</h1><p>正文段落 &amp; 结论。</p><script>var x=1</script></body></html>").encode()
+        http = _FakeHttp({"repo.example/page": {"status": 200, "body": html,
+                                               "headers": {"content-type": "text/html; charset=utf-8"}}})
+        art = ap.oa_html_text("https://repo.example/page", http=http)
+        self.assertGreater(art["chars"], 5)
+        self.assertIn("正文段落 & 结论", art["text"])
+        self.assertNotIn("color:red", art["text"])
+        self.assertNotIn("var x=1", art["text"])
+
+        pdf = ap.oa_html_text("https://repo.example/x.pdf", http=http)
+        self.assertEqual(pdf["chars"], 0)
+        self.assertIn("PDF", pdf["note"])

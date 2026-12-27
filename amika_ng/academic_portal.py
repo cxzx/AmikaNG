@@ -477,6 +477,7 @@ def semantic_scholar_search(query: str, page: int = 1, size: int = 20, http: Htt
 
 
 EUROPEPMC_API = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
+UNPAYWALL_API = "https://api.unpaywall.org/v2"
 PMC_EFETCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
 OA_LICENSES = ("cc by", "cc-by", "cc0", "creative commons attribution", "open access")
 PUBMED_ESEARCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
@@ -527,6 +528,62 @@ def europepmc_search(query: str, page: int = 1, size: int = 20, http: HttpSessio
     total = int(js.get("hitCount") or len(results))
     return {"query": query, "page": page, "size": size, "total": total,
             "results": results, "source": "europepmc"}
+
+
+def unpaywall_oa(doi: str, http: HttpSession | None = None) -> dict:
+    """Unpaywall：给 DOI，返回合法开放获取位置（免费，只需 email 标识，不是 key）。
+
+    用来补 PMC 之外的 OA 全文：很多期刊论文不在 PMC，但作者自存档在机构库/预印本里，
+    Unpaywall 会指出 best_oa_location。我们只取它给出的 get_url（PDF/HTML）和 license，
+    自己判断能不能用；没有 license 的只登记元数据。
+    """
+    doi = (doi or "").strip()
+    if not doi:
+        raise PortalError("DOI 为空")
+    doi = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:)", "", doi, flags=re.I)
+    http = http or HttpSession(timeout=25.0)
+    qs = urllib.parse.urlencode({"email": ncbi_identity()["email"]})
+    r = http.request(UNPAYWALL_API + "/" + urllib.parse.quote(doi) + "?" + qs,
+                     headers={"Accept": "application/json"})
+    if r["status"] == 404:
+        return {"doi": doi, "is_oa": False, "best_url": "", "license": "", "host": "", "note": "DOI 未收录"}
+    if r["status"] != 200:
+        detail = r["body"].decode("utf-8", "replace")[:160].replace("\n", " ")
+        raise PortalError(f"Unpaywall 查询失败（status={r['status']}）：{detail}")
+    try:
+        js = json.loads(r["body"].decode("utf-8", "replace"))
+    except ValueError as e:
+        raise PortalError(f"Unpaywall 返回非 JSON：{e}") from e
+    best = js.get("best_oa_location") or {}
+    return {"doi": doi, "is_oa": bool(js.get("is_oa")),
+            "best_url": best.get("url_for_pdf") or best.get("url") or "",
+            "license": (best.get("license") or "").strip(),
+            "host": best.get("host_type") or "",
+            "title": (js.get("title") or "").strip()}
+
+
+def oa_html_text(url: str, http: HttpSession | None = None, cap: int = 60000) -> dict:
+    """抓一个 OA 落地页并把 HTML 正文抽成纯文本；PDF 直接放弃（不引第三方解析库）。
+
+    返回 {url, chars, text, license?}；非 HTML 或抓不到正文时 text 为空串。
+    """
+    http = http or HttpSession(timeout=30.0)
+    if url.lower().split("?")[0].endswith(".pdf"):
+        return {"url": url, "chars": 0, "text": "", "note": "PDF 跳过（不引解析库）"}
+    r = http.request(url, headers={"Accept": "text/html,application/xhtml+xml"})
+    if r["status"] != 200:
+        raise PortalError(f"抓取失败（status={r['status']}）")
+    ctype = (r.get("headers", {}) or {}).get("content-type", "")
+    if "pdf" in ctype.lower() or url.lower().endswith(".pdf"):
+        return {"url": url, "chars": 0, "text": "", "note": "PDF 跳过（不引解析库）"}
+    body = r["body"].decode("utf-8", "replace")
+    text = re.sub(r"(?is)<(script|style|nav|header|footer|aside)[^>]*>.*?</\1>", " ", body)
+    text = re.sub(r"(?s)<[^>]+>", " ", text)
+    text = unescape(text)
+    text = re.sub(r"[ \t\r\f\v]+", " ", text)
+    text = re.sub(r"\n\s*\n+", "\n", text).strip()
+    text = text[:cap]
+    return {"url": url, "chars": len(text), "text": text}
 
 
 def ncbi_identity() -> dict:

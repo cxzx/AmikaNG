@@ -27,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from amika_ng.academic_portal import (arxiv_search, crossref_search,  # noqa: E402
-                                      europepmc_search, openalex_search, pmc_fulltext, pubmed_search)
+                                      europepmc_search, oa_html_text, openalex_search,
+                                      pmc_fulltext, pubmed_search, unpaywall_oa)
 
 # 默认主题：覆盖《从零开始写大模型》与《多模态大模型》两本书的落点 + 医学/Agent
 DEFAULT_TOPICS = [
@@ -130,6 +131,7 @@ def harvest(topics: list[str], per_topic: int, out: Path, *, sleep_s: float = CA
                         "url": row.get("link") or "",
                         "date": row.get("date") or "",
                         "query": topic,
+                        "doi": (row.get("doi") or "").strip(),
                         "license": ("open-access" if row.get("open_access") else "metadata-only"),
                         "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                     }
@@ -148,12 +150,16 @@ def harvest(topics: list[str], per_topic: int, out: Path, *, sleep_s: float = CA
 
 
 def harvest_fulltext(rows: list[dict], out: Path, cap: int, *, sleep_s: float = 0.4) -> dict:
-    """把已入库、带 PMC 链接的条目补成开放获取全文（只收 CC 许可）。"""
+    """补开放获取全文：先走 PMC（CC 许可 JATS），再走 Unpaywall 找机构库/预印本的 OA 落地页。
+
+    只存有许可或明确 OA 的正文；PDF 不解析（不引第三方库），只登记 url。
+    """
     if cap <= 0:
         return {"requested": 0, "saved": 0, "blocked": 0}
     out.parent.mkdir(parents=True, exist_ok=True)
     done = existing_keys(out)
     saved = blocked = 0
+    # 阶段一：PMC OA 全文
     for row in rows:
         if saved >= cap:
             break
@@ -192,6 +198,55 @@ def harvest_fulltext(rows: list[dict], out: Path, cap: int, *, sleep_s: float = 
         saved += 1
         print(f"[lit] 全文 {pmcid} {art['chars']} 字符", flush=True)
         time.sleep(sleep_s)
+    # 阶段二：有 DOI 但不在 PMC 的，问 Unpaywall 要合法 OA 位置
+    for row in rows:
+        if saved >= cap:
+            break
+        doi = (row.get("doi") or "").strip()
+        if not doi or doi.lower() in done:
+            continue
+        try:
+            oa = unpaywall_oa(doi)
+        except Exception as e:
+            print(f"[lit] Unpaywall {doi} 失败：{type(e).__name__}: {str(e)[:60]}", flush=True)
+            time.sleep(sleep_s)
+            continue
+        if not oa.get("is_oa") or not oa.get("best_url"):
+            blocked += 1
+            done.add(doi.lower())
+            time.sleep(sleep_s)
+            continue
+        try:
+            art = oa_html_text(oa["best_url"])
+        except Exception as e:
+            print(f"[lit] OA 页 {doi} 抓取失败：{type(e).__name__}: {str(e)[:60]}", flush=True)
+            done.add(doi.lower())
+            time.sleep(sleep_s)
+            continue
+        if not art.get("text") or art["chars"] < 800:
+            blocked += 1
+            done.add(doi.lower())
+            time.sleep(sleep_s)
+            continue
+        with out.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({
+                "key": doi.lower(),
+                "text": (oa.get("title") or row.get("title") or "") + "。" + art["text"],
+                "title": oa.get("title") or row.get("title") or "",
+                "db": "Unpaywall",
+                "source": "unpaywall",
+                "url": art["url"],
+                "date": row.get("date") or "",
+                "query": row.get("query") or "",
+                "license": oa.get("license") or "",
+                "open_access": True,
+                "host": oa.get("host") or "",
+                "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            }, ensure_ascii=False) + "\n")
+        done.add(doi.lower())
+        saved += 1
+        print(f"[lit] OA 全文 {doi} {art['chars']} 字符（{oa.get('host') or '?'}）", flush=True)
+        time.sleep(sleep_s)
     return {"requested": cap, "saved": saved, "blocked": blocked, "out": str(out)}
 
 
@@ -205,6 +260,8 @@ def main() -> int:
     ap.add_argument("--fulltext", type=int, default=0,
                     help="再补多少篇 PMC 开放获取全文（只收 CC 许可，0 表示不取）")
     ap.add_argument("--fulltext-out", default="data/corpus_lit/fulltext.jsonl")
+    ap.add_argument("--fulltext-from", default="",
+                    help="从既有 abstracts.jsonl 补全文（不回源检索），DOI 取记录 doi 或 doi.org 链接")
     a = ap.parse_args()
 
     if a.topics:
@@ -216,6 +273,28 @@ def main() -> int:
         topics = DEFAULT_TOPICS
 
     out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
+    if a.fulltext_from and a.fulltext > 0:
+        src = Path(a.fulltext_from) if Path(a.fulltext_from).is_absolute() else ROOT / a.fulltext_from
+        rows = []
+        for line in src.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if not rec.get("doi") and "doi.org/" in (rec.get("url") or ""):
+                rec["doi"] = (rec["url"].split("doi.org/", 1)[1]).strip()
+            rows.append(rec)
+        ft_out = Path(a.fulltext_out) if Path(a.fulltext_out).is_absolute() else ROOT / a.fulltext_out
+        stats = {"backfill_from": str(src), "records_scanned": len(rows)}
+        stats["fulltext"] = harvest_fulltext(rows, ft_out, a.fulltext)
+        rep = Path(a.report) if Path(a.report).is_absolute() else ROOT / a.report
+        rep.parent.mkdir(parents=True, exist_ok=True)
+        rep.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[lit] 从 {src.name} 补全文：{stats['fulltext']}")
+        return 0
     t0 = time.time()
     stats = harvest(topics, a.per_topic, out)
     stats["sec"] = round(time.time() - t0, 1)
