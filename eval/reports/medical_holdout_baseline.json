@@ -1,0 +1,91 @@
+{
+  "n": 40,
+  "base": "http://127.0.0.1:5801",
+  "bleu4_mean": 0.0,
+  "f1_mean": 0.0076,
+  "empty_rate": 0.0,
+  "exact_match": 0,
+  "seconds": 4.1,
+  "samples": [
+    {
+      "pmid": null,
+      "title": "全血置换治疗霍奇金淋巴瘤合并危重自身免疫性溶血性贫血患者1例报告并文献复习",
+      "bleu4": 0.0,
+      "f1": 0.0,
+      "empty": false,
+      "ms": 180.4
+    },
+    {
+      "pmid": null,
+      "title": "头蛋白通过STAT3依赖途径的小胶质细胞极化调控和铁稳态重塑缓解神经病理性疼痛",
+      "bleu4": 0.0,
+      "f1": 0.0,
+      "empty": false,
+      "ms": 75.9
+    },
+    {
+      "pmid": null,
+      "title": "多种有效连接方法分析静息态功能磁共振频率依赖的人脑信息流模式",
+      "bleu4": 0.0,
+      "f1": 0.0,
+      "empty": false,
+      "ms": 102.9
+    },
+    {
+      "pmid": null,
+      "title": "miR-34a靶向MTUS1调控大鼠心肌纤维化",
+      "bleu4": 0.0,
+      "f1": 0.0,
+      "empty": false,
+      "ms": 103.0
+    },
+    {
+      "pmid": null,
+      "title": "IGHMBP2基因突变所致常染色体隐性遗传性腓骨肌萎缩症2S型患者外周血单个核细胞来源的诱导多能干细胞的构建",
+      "bleu4": 0.0,
+      "f1": 0.0,
+      "empty": false,
+      "ms": 78.9
+    },
+    {
+      "pmid": null,
+      "title": "中国肿瘤标志物应用现状与发展",
+      "bleu4": 0.0,
+      "f1": 0.0233,
+      "empty": false,
+      "ms": 82.9
+    },
+    {
+      "pmid": null,
+      "title": "我如何诊断和治疗多系受累Ph阳性急性淋巴细胞白血病",
+      "bleu4": 0.0,
+      "f1": 0.0,
+      "empty": false,
+      "ms": 124.0
+    },
+    {
+      "pmid": null,
+      "title": "透明质酸修饰的牛奶外泌体逆转肺腺癌细胞培美曲塞耐药的作用及机制研究",
+      "bleu4": 0.0,
+      "f1": 0.0079,
+      "empty": false,
+      "ms": 57.5
+    },
+    {
+      "pmid": null,
+      "title": "Characteristics and differential diagnosis of common verruco",
+      "bleu4": 0.0,
+      "f1": 0.0089,
+      "empty": false,
+      "ms": 74.9
+    },
+    {
+      "pmid": null,
+      "title": "低共熔溶剂改性反相液相色谱法用于天然产物分离",
+      "bleu4": 0.0,
+      "f1": 0.0,
+      "empty": false,
+      "ms": 147.1
+    }
+  ]
+}
