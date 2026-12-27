@@ -1,0 +1,30 @@
+{
+  "items": 32,
+  "vocab": 13,
+  "params": 5905,
+  "random_baseline": {
+    "i2t_recall@1": 0.0312,
+    "t2i_recall@1": 0.0312,
+    "i2t_recall@5": 0.1562,
+    "t2i_recall@5": 0.1562
+  },
+  "before": {
+    "tag": "未训练",
+    "seconds": 0.0,
+    "i2t_recall@1": 0.0,
+    "t2i_recall@1": 0.0,
+    "i2t_recall@5": 0.0938,
+    "t2i_recall@5": 0.0625
+  },
+  "trained": {
+    "tag": "训练 400 步",
+    "seconds": 3.1,
+    "i2t_recall@1": 1.0,
+    "t2i_recall@1": 1.0,
+    "i2t_recall@5": 1.0,
+    "t2i_recall@5": 1.0,
+    "loss_first": 4.1586,
+    "loss_last": 0.0001
+  },
+  "ts": "2026-12-27T18:05:00"
+}
