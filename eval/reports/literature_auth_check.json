@@ -1,0 +1,24 @@
+{
+  "checked_at": "2026-12-28T00:26:54",
+  "status": [
+    {
+      "source": "wanfang",
+      "configured": false,
+      "cred": "",
+      "note": "开放 API 需商务/开发者账号；学校账号走网页通道"
+    },
+    {
+      "source": "aminer",
+      "configured": false,
+      "cred": "",
+      "note": "open.aminer.cn 控制台领 token"
+    },
+    {
+      "source": "sinomed",
+      "configured": false,
+      "cred": "",
+      "note": "学校 IP/VPN 直通或账号登录；REST 数据服务是机构合同"
+    }
+  ],
+  "live": null
+}
