@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "total": 200,
+  "per_class": {
+    "persona": 40,
+    "fact": 40,
+    "emotion": 40,
+    "tool_call": 40,
+    "zh_dialogue": 40
+  },
+  "generated_by": "eval/suite/build_eval_set_v1.py",
+  "frozen": false,
+  "note": "M2 12-30 冻结后只增不改不删，版本号递增"
+}

@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import inspect
 import logging
 import threading
 import time
@@ -18,17 +19,30 @@ from .hardware import HardwareProfile, detect_hardware
 
 log = logging.getLogger("amika_ng.router")
 
+# auto 模式的单次尝试最低预算：剩余预算比这还少就不必再开一个新通道，
+# 否则会出现"打开了却必然超时"的空转，用户体感是卡死。
+MIN_ATTEMPT_S = 5.0
+
 
 class RouterError(Exception):
     """所有可用后端都调用失败。"""
 
 
 class ProviderRouter:
-    def __init__(self, backends: list, *, hardware: Optional[HardwareProfile] = None):
+    def __init__(self, backends: list, *, hardware: Optional[HardwareProfile] = None,
+                 auto_deadline_s: float = 0.0, auto_reserve_s: float = 0.0,
+                 tail_backends: Optional[list] = None):
         if not backends:
             raise ValueError("至少需要一个推理后端")
         self.backends = list(backends)
         self.hardware = hardware
+        # auto 模式总预算（秒）。0 表示不限（保持旧行为）。
+        # 意义：云端 12 条通道挨个 120s 超时最坏能拖 20 分钟，DSH 侧体感就是死卡。
+        self.auto_deadline_s = float(auto_deadline_s or 0.0)
+        # 给兜底通道预留的预算（秒）：云端拖到最后也不许把本地托底的份额吃光，
+        # 否则"云端挂了"和"本地也不可用"会变成同一件事。
+        self.auto_reserve_s = float(auto_reserve_s or 0.0)
+        self.tail_names = {str(n) for n in (tail_backends or []) if str(n)}
         self._lock = threading.RLock()
         self._last_errors: dict[str, str] = {}
         self._last_success: Optional[str] = None
@@ -124,7 +138,28 @@ class ProviderRouter:
                     backends.append(be)
         if not backends:
             raise ValueError("配置里没有可用的推理后端（检查 providers 与 local.enabled）")
-        return cls(backends, hardware=hw)
+        # 自研模型只用于测评/训练，不当线上主脑：product_line.self_serving=false 时，
+        # 把 amika_super / amika_self / amika_p1 从**线上**主链剔除（离线训练/测评另走 eval/，不受影响）。
+        pl = config.get("product_line") or {}
+        if isinstance(pl, dict) and pl.get("self_serving") is False:
+            from .product_policy import ProductPolicyError, SELF_PROVIDER_TYPES
+            kept = [b for b in backends if str(getattr(b, "provider_type", "")) not in SELF_PROVIDER_TYPES]
+            dropped = [str(getattr(b, "name", "")) or str(getattr(b, "provider_type", ""))
+                       for b in backends if b not in kept]
+            if dropped:
+                log.info("线上主链剔除自研模型（仅测评/训练用）：%s", ", ".join(dropped))
+            if not kept:
+                raise ProductPolicyError(
+                    "线上主链不能只剩自研模型：自研仅用于测评与训练，请配置第三方通道或本地算力。"
+                )
+            backends = kept
+        router_cfg = config.get("router") or {}
+        return cls(
+            backends, hardware=hw,
+            auto_deadline_s=float(router_cfg.get("auto_deadline_s") or config.get("auto_deadline_s") or 0.0),
+            auto_reserve_s=float(router_cfg.get("auto_reserve_s") or 0.0),
+            tail_backends=list(router_cfg.get("tail_backends") or ["local-qwen", "amika-super"]),
+        )
 
     # ------------------------------------------------------------------ 模型匹配
     def _owns(self, backend, model: Optional[str]) -> bool:
@@ -209,15 +244,78 @@ class ProviderRouter:
         with self._lock:
             self._last_errors[backend.name] = f"{type(exc).__name__}: {exc}"[:400]
 
+    # ------------------------------------------------------------------ 预算
+    def _auto_budget(self, model: Optional[str]) -> float:
+        """auto 模式的总预算（秒）；指定具体模型时返回 0（不做总预算裁剪）。"""
+        if model and str(model).strip().lower() not in ("", "auto", "amika-auto"):
+            return 0.0
+        return float(getattr(self, "auto_deadline_s", 0.0) or 0.0)
+
+    @staticmethod
+    def _accepts_deadline(backend) -> bool:
+        """后端是否接受 deadline_s（显式参数或 **kwargs）。"""
+        try:
+            params = inspect.signature(backend.chat).parameters
+        except (TypeError, ValueError):
+            return False
+        if "deadline_s" in params:
+            return True
+        return any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+
+    def _ordered(self, candidates: list) -> list:
+        """把兜底通道排到最后：云端再挂，本地托底也要排在"最后一道"位置。"""
+        if not self.tail_names:
+            return list(candidates)
+        head = [b for b in candidates if getattr(b, "name", "") not in self.tail_names]
+        tail = [b for b in candidates if getattr(b, "name", "") in self.tail_names]
+        return head + tail
+
+    def _plan(self, backend, budget: float, elapsed: float) -> tuple[str, Optional[float]]:
+        """决定这次要不要试这个后端：返回 ('go', 截止秒) / ('skip', None)。
+
+        关键规则：**非兜底通道的截止时间不能吃掉预留额度**，否则第一条云端通道
+        慢一点就把本地托底的份额耗光，"云端挂了"直接等于"彻底没答案"。
+        """
+        if budget <= 0:
+            return "go", None
+        left = budget - elapsed
+        is_tail = getattr(backend, "name", "") in self.tail_names
+        if not is_tail:
+            allowance = left - max(0.0, self.auto_reserve_s)
+            if allowance <= MIN_ATTEMPT_S:
+                # 预算所剩不多：不再开新的云端通道，把时间留给本地托底。
+                return "skip", None
+            deadline = round(min(left, allowance), 1) if self._accepts_deadline(backend) else None
+            return "go", deadline
+        if left <= MIN_ATTEMPT_S:
+            return "skip", None
+        return "go", (round(left, 1) if self._accepts_deadline(backend) else None)
+
     # ------------------------------------------------------------------ 推理
     def chat(self, messages, *, model: Optional[str] = None, max_tokens: Optional[int] = None,
              temperature: Optional[float] = None, tools: Optional[list] = None, **kw) -> ChatResult:
         errors: list[str] = []
-        for backend in self._candidates(model):
+        budget = self._auto_budget(model)
+        t0 = time.monotonic()
+        candidates = self._ordered(self._candidates(model))
+        for idx, backend in enumerate(candidates):
+            extra = dict(kw)
+            action, deadline = self._plan(backend, budget, time.monotonic() - t0)
+            if action == "skip":
+                if budget > 0 and time.monotonic() - t0 >= budget:
+                    skipped = [getattr(b, "name", "?") for b in candidates[idx:]]
+                    errors.append(
+                        f"总预算 {budget:.0f}s 已用尽，跳过 {len(skipped)} 个通道：{'、'.join(skipped)}"
+                    )
+                else:
+                    errors.append(f"{getattr(backend, 'name', '?')}: 预算不足，已跳过（留给兜底通道）")
+                continue
+            if deadline:
+                extra["deadline_s"] = deadline
             try:
                 result = backend.chat(
                     messages, model=model, max_tokens=max_tokens,
-                    temperature=temperature, tools=tools, **kw,
+                    temperature=temperature, tools=tools, **extra,
                 )
                 self._mark_ok(backend)
                 return result
@@ -230,12 +328,28 @@ class ProviderRouter:
     def stream_chat(self, messages, *, model: Optional[str] = None, max_tokens: Optional[int] = None,
                     temperature: Optional[float] = None, tools: Optional[list] = None, **kw) -> Iterator:
         errors: list[str] = []
-        for backend in self._candidates(model):
+        budget = self._auto_budget(model)
+        t0 = time.monotonic()
+        candidates = self._ordered(self._candidates(model))
+        for idx, backend in enumerate(candidates):
+            extra = dict(kw)
+            action, deadline = self._plan(backend, budget, time.monotonic() - t0)
+            if action == "skip":
+                if budget > 0 and time.monotonic() - t0 >= budget:
+                    skipped = [getattr(b, "name", "?") for b in candidates[idx:]]
+                    errors.append(
+                        f"总预算 {budget:.0f}s 已用尽，跳过 {len(skipped)} 个通道：{'、'.join(skipped)}"
+                    )
+                else:
+                    errors.append(f"{getattr(backend, 'name', '?')}: 预算不足，已跳过（留给兜底通道）")
+                continue
+            if deadline:
+                extra["deadline_s"] = deadline
             iterator = None
             try:
                 iterator = backend.stream_chat(
                     messages, model=model, max_tokens=max_tokens,
-                    temperature=temperature, tools=tools, **kw,
+                    temperature=temperature, tools=tools, **extra,
                 )
                 first = next(iterator)  # 在产生任何输出前失败，可以安全切换下一个后端
             except StopIteration:

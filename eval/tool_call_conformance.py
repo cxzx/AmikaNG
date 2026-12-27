@@ -67,6 +67,8 @@ def _normalize_case(row: dict) -> dict:
         "tools": list(row.get("tools") or []),
         "expect_tools": list(row.get("expect_tools") or []),
         "expect_args": dict(row.get("expect_args") or {}),
+        # 并行类里同一个工具可能被调用多次（跑两条不同命令），参数必须逐条给出才判得准。
+        "expect_calls": list(row.get("expect_calls") or []),
     }
 
 
@@ -234,10 +236,20 @@ def score_case(case: dict, output: str) -> dict:
         for name in expect:
             if name not in got:
                 reasons.append(f"并行调用缺少 {name}")
-        if len(set(got)) != len(got):
-            reasons.append(f"并行调用有重复：{got}")
+        # 同名重复只有在参数完全一样时才算错：真实任务里"跑两条不同命令"就是两次 shell_run。
+        keys = [(c["name"], json.dumps(c["arguments"], ensure_ascii=False, sort_keys=True))
+                for c in calls]
+        if len(set(keys)) != len(keys):
+            reasons.append(f"并行调用有完全重复的调用：{got}")
         for call in calls:
             reasons.extend(validate_arguments(specs.get(call["name"], {}), call["arguments"]))
+        for want in case.get("expect_calls") or []:
+            name = str((want or {}).get("name") or "")
+            args = dict((want or {}).get("arguments") or {})
+            hit = [c for c in calls if c["name"] == name
+                   and all(c["arguments"].get(k) == v for k, v in args.items())]
+            if not hit:
+                reasons.append(f"并行调用缺少 {name}({args}) 这一条")
 
     return {"id": case["id"], "category": category, "score": 0 if reasons else 1,
             "reasons": reasons, "calls": [c["name"] for c in calls]}
@@ -333,10 +345,18 @@ def _echo_runner(case: dict) -> str:
     specs = {_tool_name(t): _tool_schema(t) for t in case.get("tools") or []}
     given = dict(case.get("expect_args") or {})
     calls = []
-    for name in expect:
-        args = _fill_required(specs.get(name, {}))
-        args.update({k: v for k, v in given.items() if k in (specs.get(name, {}).get("properties") or {})})
-        calls.append({"name": name, "arguments": args})
+    exact = case.get("expect_calls") or []
+    if exact:
+        for want in exact:
+            name = str((want or {}).get("name") or "")
+            args = _fill_required(specs.get(name, {}))
+            args.update(dict((want or {}).get("arguments") or {}))
+            calls.append({"name": name, "arguments": args})
+    else:
+        for name in expect:
+            args = _fill_required(specs.get(name, {}))
+            args.update({k: v for k, v in given.items() if k in (specs.get(name, {}).get("properties") or {})})
+            calls.append({"name": name, "arguments": args})
     if case.get("category") == "parallel":
         return json.dumps(calls, ensure_ascii=False)
     return json.dumps(calls[0], ensure_ascii=False)
