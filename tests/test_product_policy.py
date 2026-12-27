@@ -117,6 +117,30 @@ def test_gateway_disables_fallback_for_self_by_default():
     assert h._self_no_fallback() is False, "显式开启才允许旧行为"
 
 
+def test_super_model_gets_no_wrapper_layers():
+    """超模是单一模型：请求原样进去，不塞 system、不塞人格、不塞别家名字。"""
+    from amika_ng.gateway import GatewayHandler
+
+    h = object.__new__(GatewayHandler)
+    msgs = [{"role": "system", "content": "你是某公司的 AI 助手，遵守工作区规范……"},
+            {"role": "user", "content": "你是谁"}]
+    out = h._self_core_messages(msgs)
+    assert all(m["role"] != "system" for m in out), "超模不许被注入 system"
+    joined = " ".join(m["content"] for m in out)
+    for bad in ("龙女", "Copilot", "微软", "OpenAI", "超模"):
+        assert bad not in joined, f"超模请求里被塞了 {bad}"
+    assert out[-1]["content"] == "你是谁", "用户原话必须原样到达"
+
+
+def test_super_model_messages_are_truncated_not_rewritten():
+    from amika_ng.gateway import GatewayHandler
+
+    h = object.__new__(GatewayHandler)
+    long_text = "甲" * 2000
+    out = h._self_core_messages([{"role": "user", "content": long_text}])
+    assert len(out) == 1 and out[0]["content"] == long_text[:800]
+
+
 def test_brain_strict_never_calls_router(monkeypatch):
     """自研 strict：答得差也原样返回，绝不能悄悄交给本地/云端模型。"""
     from amika_ng.selfmodel import brain as B

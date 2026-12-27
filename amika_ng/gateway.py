@@ -137,7 +137,14 @@ _VENDOR_MARK = re.compile(
     r"(Copilot|Microsoft|微软|OpenAI|Anthropic|Claude|GPT|Gemini|GLM|Kimi|DeepSeek|Qwen)", re.I)
 
 
-def _scrub_identity(text: str) -> str:
+def _scrub_identity(text: str, model: str = "") -> str:
+    """只服务**助手线（龙女）**的通道回复；自研超模的输出一律原样，不做任何改写。
+
+    超模只做测评与训练，它的输出要能被当证据看——一旦被"身份改写"过，
+    评测和复盘就失真了，而且等于承认"自研也可以用别家的话术修饰"。
+    """
+    if str(model or "").startswith(("amika-", "qinglong-", "amika_", "qinglong_")):
+        return str(text or "")
     s = str(text or "").strip()
     if not s or len(s) > 60:
         return s
@@ -433,25 +440,33 @@ class GatewayHandler(BaseHTTPRequestHandler):
         return max(1.0, min(120.0, val))
 
     def _self_core_messages(self, messages):
-        """自研核只有百级 token，喂完整的 3 万字智能体规范会让它几分钟吐不出字。
+        """把请求原样交给超模——**一个单一的自研超模，不带任何外挂层**。
 
-        所以只给它最小指令 + 最后一条用户消息。
-        **注意：超模没有人格**——这里不能注入龙女（桌面助手）的 _PERSONA_SYSTEM，
-        否则 DSH 上问"你是谁"会把超模答成"龙女"，又把模型和助手混成一个产品。
+        不注入 system（不塞龙女人格、不塞别家名字、不塞"你是超模"的扮演指令），
+        不做身份改写、不做通道过滤；只保留"够它吃得下"的长度裁剪（百级 token 的核，
+        喂 3 万字工作区规范会直接吐不出字）。要它是什么样，取决于权重本身。
         """
-        last = ""
-        for msg in reversed(list(messages or [])):
-            if not isinstance(msg, dict):
+        msgs = [m for m in (messages or []) if isinstance(m, dict)]
+        budget = 800
+        kept: list[dict] = []
+        for m in reversed(msgs):
+            text = _flatten_content(m.get("content")).strip()
+            if not text:
                 continue
-            text = _flatten_content(msg.get("content")).strip()
-            if text:
-                last = text
-                if str(msg.get("role") or "") == "user":
-                    break
-        out = [{"role": "system", "content": self._SUPER_SYSTEM}]
-        if last:
-            out.append({"role": "user", "content": last[:800]})
-        return out
+            role = str(m.get("role") or "user")
+            if role == "system":
+                # 超模没有"角色扮演层"：system 一律不进（那是助手应用的事）
+                continue
+            if len(text) > budget:
+                text = text[:budget]
+            kept.append({"role": role, "content": text})
+            budget -= len(text)
+            if budget <= 0:
+                break
+        kept.reverse()
+        if not kept:
+            kept = [{"role": "user", "content": ""}]
+        return kept
 
     def _kick_self_core(self, messages, model, max_tokens, temperature, tools) -> None:
         """augment 模式下自研核的产出不参与回复，所以放到后台跑（只留指标/人格痕迹）。
@@ -504,11 +519,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         m = str(model or "").strip().lower()
         return m in ("", "amika-super-1", "amika-super") or m.startswith("amika-super")
 
-    # ① 超模（Amika，模型本体）：无人格，只按题目作答。DSH / API 走的是这一条。
-    _SUPER_SYSTEM = (
-        "你是 Amika 超模（自研基础模型）。按用户最后一条消息直接作答，不要自我介绍、不要扮演任何角色。"
-        "不确定就说不知道，不要编造数字、结论或文件内容。"
-    )
+    # ① 超模（Amika，模型本体）：单一模型，不带任何外挂层。
+    #    网关不再给它注入 system / 人格 / 身份改写——DSH 发什么就是什么，输出不做任何过滤。
+    _SUPER_SYSTEM = ""  # 保留常量仅为兼容旧引用；实际不注入（见 _self_core_messages）
 
     # ② 龙女（桌面助手应用的人格层）：只在桌面客户端里用，**不用于 DSH / API**。
     #    只写"我们是谁"，不写"不要自称某某"——别家的名字跟我们没关系，越写越把身份定义在别人身上。
@@ -561,7 +574,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
             except Exception as exc:
                 log.warning("兜底通道 %s 失败: %s", model, exc)
                 continue
-            alt_text = _scrub_identity(getattr(alt, "content", "") or "")
+            alt_text = _scrub_identity(getattr(alt, "content", "") or "", model)
             if not alt_text.strip() or _super_text_bad(alt_text):
                 log.warning("兜底通道 %s 回复不可用，换下一个", model)
                 continue
