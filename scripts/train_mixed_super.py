@@ -1,0 +1,101 @@
+"""混采训练（replay）：正文/医学段落与对话**同一批**喂进去，不做事后硬切两段。
+
+为什么要有这个脚本：`train_staged_super.py` 的"先正文预训练 400 步、再对话微调"实测把对话能力
+打坏了——阶段一落盘权重在 160 条冻结集上是 **0/160**（22 条直接空回答），比现役 10/160 更差。
+原因是阶段一整段只优化正文续写损失、又用 4e-3 的预训练学习率，把对话行为冲掉了。
+本书（《从零开始写大模型》）讲课程学习时的做法是**混采 + 低学习率**，不是硬切。
+
+用法：
+    python scripts/train_mixed_super.py --store data/stage_mixed --steps 300 --lr 0.002 --passage-cap 1200
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+import sys  # noqa: E402
+
+sys.path.insert(0, str(ROOT))
+
+from amika_ng.selfmodel import train as train_mod  # noqa: E402
+
+
+def load_passages(path: Path, limit: int) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    if not path.exists():
+        return out
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            text = row.get("text") or row.get("content") or row.get("abstract") or ""
+            if len(text) < 80:
+                continue
+            # 段落续写对：前半段当 prompt，后半段当回答；不引入任何外部标注
+            cut = max(40, len(text) // 2)
+            out.append((text[:cut], text[cut:]))
+            if limit and len(out) >= limit:
+                break
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src-store", default="data/supermodel")
+    ap.add_argument("--store", default="data/stage_mixed")
+    ap.add_argument("--passages", default="data/corpus_pt_medical/passages.jsonl")
+    ap.add_argument("--passage-cap", type=int, default=1200, help="正文/医学段落最多并入多少条（控制混采比例）")
+    ap.add_argument("--steps", type=int, default=300)
+    ap.add_argument("--lr", type=float, default=0.002)
+    ap.add_argument("--batch", type=int, default=8)
+    ap.add_argument("--seed", type=int, default=20261227)
+    ap.add_argument("--out", default="eval/reports/staged_mixed.json")
+    a = ap.parse_args()
+
+    src, dst = ROOT / a.src_store, ROOT / a.store
+    dst.mkdir(parents=True, exist_ok=True)
+    for name in ("model.npz", "tokenizer.json", "conversations.jsonl"):
+        f = src / name
+        if f.exists():
+            (dst / name).write_bytes(f.read_bytes())
+
+    pairs = load_passages(ROOT / a.passages, a.passage_cap)
+    conv = 0
+    cf = dst / "conversations.jsonl"
+    if cf.exists():
+        conv = sum(1 for line in cf.read_text(encoding="utf-8").splitlines() if line.strip())
+    print(f"[mixed] 对话 {conv} 条 + 段落 {len(pairs)} 条（上限 {a.passage_cap}）→ 混采比例 "
+          f"{len(pairs) / max(1, conv + len(pairs)):.0%}", flush=True)
+
+    cfg = {"selfmodel": {"store_dir": str(dst), "train": {"distill": {"required": True}}}}
+    root_cfg = ROOT / "config.json"
+    if root_cfg.exists():
+        try:
+            live = json.loads(root_cfg.read_text(encoding="utf-8")).get("selfmodel") or {}
+            for key in ("model", "arch"):
+                if key in live:
+                    cfg["selfmodel"][key] = live[key]
+        except Exception as exc:  # noqa: BLE001
+            print(f"[mixed] 读 config.json 失败，按默认结构继续：{exc}", flush=True)
+
+    t0 = time.time()
+    res = train_mod.train_from_config(cfg, steps=a.steps, lr=a.lr, batch=a.batch,
+                                      store_dir=str(dst), fresh=False, seed=a.seed,
+                                      extra_pairs=pairs)
+    dt = round(time.time() - t0, 1)
+    report = {"mode": "mixed_replay", "passages": len(pairs), "conversations": conv,
+              "steps": a.steps, "lr": a.lr, "sec": dt, "result": res}
+    out = ROOT / a.out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[mixed] 完成，用时 {dt}s → {out}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

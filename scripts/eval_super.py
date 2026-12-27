@@ -17,10 +17,15 @@ import json
 import re
 import statistics
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class _ServeError(RuntimeError):
+    """服务端明确报错（5xx/4xx）。当作一条失败记账，不中断整轮评测。"""
 
 
 def chat(base: str, model: str, prompt: str, *, max_tokens: int = 64, timeout: float = 120.0) -> tuple[str, float]:
@@ -29,8 +34,19 @@ def chat(base: str, model: str, prompt: str, *, max_tokens: int = 64, timeout: f
     req = urllib.request.Request(base.rstrip("/") + "/v1/chat/completions", data=body,
                                  headers={"Content-Type": "application/json"})
     t0 = time.time()
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        # 服务端如实报错（例如"自研模型生成了空回答"）也算一条失败，不能把整轮评测打断，
+        # 否则一次空回答会让 160 条只跑了前几条，评测结果就不可用了。
+        raw = ""
+        try:
+            raw = exc.read().decode("utf-8", "replace")
+        except Exception:
+            pass
+        dt = (time.time() - t0) * 1000
+        raise _ServeError(f"HTTP {exc.code}: {raw[:160]}") from None
     dt = (time.time() - t0) * 1000
     try:
         text = data["choices"][0]["message"]["content"]
@@ -103,8 +119,15 @@ def main() -> int:
     lat = []
     kinds: dict[str, int] = {}
     for c in cases:
-        text, dt = chat(args.base, args.model, c["input"])
-        ok, why, bucket = check(text, c["expect"])
+        try:
+            text, dt = chat(args.base, args.model, c["input"])
+        except _ServeError as exc:
+            text, dt = "", 0.0
+            ok = False
+            why = f"服务端报错：{exc}"
+            bucket = "serve_error"
+        else:
+            ok, why, bucket = check(text, c["expect"])
         lat.append(dt)
         kinds[bucket] = kinds.get(bucket, 0) + 1
         st = per_tag.setdefault(c["tag"], {"total": 0, "pass": 0, "fail_types": {}})

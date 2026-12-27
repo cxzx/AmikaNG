@@ -1,0 +1,190 @@
+{
+  "model": "amika-super-1",
+  "base": "http://127.0.0.1:5802",
+  "suite": "super_eval_v1.jsonl",
+  "cases": 20,
+  "pass": 0,
+  "pass_rate": 0.0,
+  "by_tag": {
+    "arith": {
+      "total": 20,
+      "pass": 0,
+      "fail_types": {
+        "serve_error": 12,
+        "no_number": 8
+      },
+      "pass_rate": 0.0
+    }
+  },
+  "failure_types": {
+    "serve_error": 12,
+    "no_number": 8
+  },
+  "latency_ms": {
+    "p50": 0.0,
+    "max": 112.2
+  },
+  "fails": [
+    {
+      "id": "arith_001",
+      "tag": "arith",
+      "input": "25×3等于多少？",
+      "got": "",
+      "why": "服务端报错：HTTP 500: {\"error\": {\"message\": \"推理失败：BackendError: 自研模型生成了空回答\", \"type\": \"server_error\"}}",
+      "type": "serve_error"
+    },
+    {
+      "id": "arith_002",
+      "tag": "arith",
+      "input": "84+57等于多少？",
+      "got": "这атри увоенасйь Зматаааататаааатаааааалаакатааааааатааааааааааа",
+      "why": "回答里没有数字",
+      "type": "no_number"
+    },
+    {
+      "id": "arith_003",
+      "tag": "arith",
+      "input": "25×5等于多少？",
+      "got": "",
+      "why": "服务端报错：HTTP 500: {\"error\": {\"message\": \"推理失败：BackendError: 自研模型生成了空回答\", \"type\": \"server_error\"}}",
+      "type": "serve_error"
+    },
+    {
+      "id": "arith_004",
+      "tag": "arith",
+      "input": "45+62等于多少？",
+      "got": "",
+      "why": "服务端报错：HTTP 500: {\"error\": {\"message\": \"推理失败：BackendError: 自研模型生成了空回答\", \"type\": \"server_error\"}}",
+      "type": "serve_error"
+    },
+    {
+      "id": "arith_005",
+      "tag": "arith",
+      "input": "42×3等于多少？",
+      "got": "",
+      "why": "服务端报错：HTTP 500: {\"error\": {\"message\": \"推理失败：BackendError: 自研模型生成了空回答\", \"type\": \"server_error\"}}",
+      "type": "serve_error"
+    },
+    {
+      "id": "arith_006",
+      "tag": "arith",
+      "input": "94+40等于多少？",
+      "got": "这天天天你我天天天天天天天天天天天天是，我天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天",
+      "why": "回答里没有数字",
+      "type": "no_number"
+    },
+    {
+      "id": "arith_007",
+      "tag": "arith",
+      "input": "93×6等于多少？",
+      "got": "",
+      "why": "服务端报错：HTTP 500: {\"error\": {\"message\": \"推理失败：BackendError: 自研模型生成了空回答\", \"type\": \"server_error\"}}",
+      "type": "serve_error"
+    },
+    {
+      "id": "arith_008",
+      "tag": "arith",
+      "input": "61+39等于多少？",
+      "got": "这天天天你我天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天天是，这天天天这这这这这这这�。",
+      "why": "回答里没有数字",
+      "type": "no_number"
+    },
+    {
+      "id": "arith_009",
+      "tag": "arith",
+      "input": "88×8等于多少？",
+      "got": "",
+      "why": "服务端报错：HTTP 500: {\"error\": {\"message\": \"推理失败：BackendError: 自研模型生成了空回答\", \"type\": \"server_error\"}}",
+      "type": "serve_error"
+    },
+    {
+      "id": "arith_010",
+      "tag": "arith",
+      "input": "24+43等于多少？",
+      "got": "Зеатови усранай Д См потакалататаааатаатататаатаатаааааааааа",
+      "why": "回答里没有数字",
+      "type": "no_number"
+    },
+    {
+      "id": "arith_011",
+      "tag": "arith",
+      "input": "94×5等于多少？",
+      "got": "",
+      "why": "服务端报错：HTTP 500: {\"error\": {\"message\": \"推理失败：BackendError: 自研模型生成了空回答\", \"type\": \"server_error\"}}",
+      "type": "serve_error"
+    },
+    {
+      "id": "arith_012",
+      "tag": "arith",
+      "input": "62+52等于多少？",
+      "got": "",
+      "why": "服务端报错：HTTP 500: {\"error\": {\"message\": \"推理失败：BackendError: 自研模型生成了空回答\", \"type\": \"server_error\"}}",
+      "type": "serve_error"
+    },
+    {
+      "id": "arith_013",
+      "tag": "arith",
+      "input": "67×9等于多少？",
+      "got": "",
+      "why": "服务端报错：HTTP 500: {\"error\": {\"message\": \"推理失败：BackendError: 自研模型生成了空回答\", \"type\": \"server_error\"}}",
+      "type": "serve_error"
+    },
+    {
+      "id": "arith_014",
+      "tag": "arith",
+      "input": "31+18等于多少？",
+      "got": "Зеатови урастанай утаатаааататакааалааааааааааааааааааааааааааа",
+      "why": "回答里没有数字",
+      "type": "no_number"
+    },
+    {
+      "id": "arith_015",
+      "tag": "arith",
+      "input": "72×3等于多少？",
+      "got": "",
+      "why": "服务端报错：HTTP 500: {\"error\": {\"message\": \"推理失败：BackendError: 自研模型生成了空回答\", \"type\": \"server_error\"}}",
+      "type": "serve_error"
+    },
+    {
+      "id": "arith_016",
+      "tag": "arith",
+      "input": "71+54等于多少？",
+      "got": "Зеатови урасайнатататаатаааатакааалааааатаааааааааааааааааааааа",
+      "why": "回答里没有数字",
+      "type": "no_number"
+    },
+    {
+      "id": "arith_017",
+      "tag": "arith",
+      "input": "77×2等于多少？",
+      "got": "",
+      "why": "服务端报错：HTTP 500: {\"error\": {\"message\": \"推理失败：BackendError: 自研模型生成了空回答\", \"type\": \"server_error\"}}",
+      "type": "serve_error"
+    },
+    {
+      "id": "arith_018",
+      "tag": "arith",
+      "input": "40+44等于多少？",
+      "got": "这天天天你我天天天天天天天天天天天我天天天天天天天天天天天天天天天天天天天天天天天是一天天天天天天这天天�。",
+      "why": "回答里没有数字",
+      "type": "no_number"
+    },
+    {
+      "id": "arith_019",
+      "tag": "arith",
+      "input": "81×8等于多少？",
+      "got": "",
+      "why": "服务端报错：HTTP 500: {\"error\": {\"message\": \"推理失败：BackendError: 自研模型生成了空回答\", \"type\": \"server_error\"}}",
+      "type": "serve_error"
+    },
+    {
+      "id": "arith_020",
+      "tag": "arith",
+      "input": "81+27等于多少？",
+      "got": "Зеатови устранай утааатаааататакаалааааамаааааааааааааааааааааа",
+      "why": "回答里没有数字",
+      "type": "no_number"
+    }
+  ],
+  "ts": "2026-12-27T20:54:35"
+}
