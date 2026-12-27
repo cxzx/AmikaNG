@@ -125,7 +125,7 @@ class PetAssistant:
 
     @property
     def brain(self):
-        """互补大脑（自研模型 ↔ 本地大模型）。仅在配置显式包含 selfmodel 段时启用；
+        """大脑（自研模型单核）。仅在配置显式包含 selfmodel 段时启用；
         没有配置该段（例如旧测试传入 {}）时返回 None，行为与旧版完全一致（直接走 router）。"""
         if not self._brain_checked:
             self._brain_checked = True
@@ -133,7 +133,7 @@ class PetAssistant:
             if isinstance(sc, dict) and sc.get("enabled", True) is not False:
                 try:
                     from .selfmodel.brain import AmikaBrain
-                    self._brain = AmikaBrain(self.config, router=self.router)
+                    self._brain = AmikaBrain(self.config)
                 except Exception as exc:
                     self.last_error = f"brain: {type(exc).__name__}: {exc}"
                     self._brain = None

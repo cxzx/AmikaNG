@@ -310,12 +310,10 @@ def form_from_config(cfg: dict) -> dict:
         "cad_repo_path": str((cfg.get("cad_viewer") or {}).get("repo_path") or ""),
         "cad_output_dir": str((cfg.get("cad_viewer") or {}).get("output_dir") or "data/cad_viewer"),
         "selfmodel_enabled": bool((cfg.get("selfmodel") or {}).get("enabled", True)),
-        "selfmodel_mode": str((cfg.get("selfmodel") or {}).get("mode") or "complement"),
         "selfmodel_collect": bool((cfg.get("selfmodel") or {}).get("collect_data", True)),
         "selfmodel_auto_evolve": bool((cfg.get("selfmodel") or {}).get("auto_evolve", True)),
         "selfmodel_auto_evolve_every": int((cfg.get("selfmodel") or {}).get("auto_evolve_every") or 10),
         "selfmodel_auto_evolve_steps": int((cfg.get("selfmodel") or {}).get("auto_evolve_steps") or 30),
-        "selfmodel_upgrade_logprob": float((cfg.get("selfmodel") or {}).get("upgrade_logprob") if (cfg.get("selfmodel") or {}).get("upgrade_logprob") is not None else -0.55),
         "selfmodel_store_dir": str((cfg.get("selfmodel") or {}).get("store_dir") or "data/selfmodel"),
         "research_enabled": bool((cfg.get("research") or {}).get("enabled", True)),
         "research_store_dir": str((cfg.get("research") or {}).get("store_dir") or "data/research"),
@@ -567,9 +565,6 @@ def apply_form(cfg: dict, form: dict) -> dict:
     sm = cfg.setdefault("selfmodel", {})
     if "selfmodel_enabled" in form:
         sm["enabled"] = bool(form.get("selfmodel_enabled"))
-    if "selfmodel_mode" in form:
-        sm["mode"] = (str(form.get("selfmodel_mode") or "complement").strip().lower()
-                      if str(form.get("selfmodel_mode") or "complement").strip().lower() in ("complement", "own", "remote") else "complement")
     if "selfmodel_collect" in form:
         sm["collect_data"] = bool(form.get("selfmodel_collect"))
     if "selfmodel_auto_evolve" in form:
@@ -581,11 +576,6 @@ def apply_form(cfg: dict, form: dict) -> dict:
                 sm[key] = max(lo, min(hi, int(float(form.get(form_key) or default))))
             except (TypeError, ValueError):
                 pass
-    if "selfmodel_upgrade_logprob" in form:
-        try:
-            sm["upgrade_logprob"] = max(-5.0, min(0.0, float(form.get("selfmodel_upgrade_logprob"))))
-        except (TypeError, ValueError):
-            pass
     if "selfmodel_store_dir" in form:
         sm["store_dir"] = str(form.get("selfmodel_store_dir") or "").strip() or "data/selfmodel"
     rs = cfg.setdefault("research", {})
@@ -1603,12 +1593,10 @@ class SettingsWindow:
         self.var_cs_skills = tk.StringVar(value=str(f.get("coding_skills_max_skills", 2)))
         self.var_cs_dirs = tk.StringVar(value=str(f.get("coding_skills_extra_dirs", "")).replace("\n", "; "))
         self.var_sm_enabled = tk.BooleanVar(value=bool(f.get("selfmodel_enabled", True)))
-        self.var_sm_mode = tk.StringVar(value=str(f.get("selfmodel_mode", "complement")))
         self.var_sm_collect = tk.BooleanVar(value=bool(f.get("selfmodel_collect", True)))
         self.var_sm_auto = tk.BooleanVar(value=bool(f.get("selfmodel_auto_evolve", True)))
         self.var_sm_every = tk.StringVar(value=str(f.get("selfmodel_auto_evolve_every", 10)))
         self.var_sm_steps = tk.StringVar(value=str(f.get("selfmodel_auto_evolve_steps", 30)))
-        self.var_sm_lp = tk.StringVar(value=str(f.get("selfmodel_upgrade_logprob", -0.55)))
         self.var_sm_dir = tk.StringVar(value=str(f.get("selfmodel_store_dir", "data/selfmodel")))
         self.var_rs_enabled = tk.BooleanVar(value=bool(f.get("research_enabled", True)))
         self.var_rs_online = tk.BooleanVar(value=bool(f.get("research_online_search", True)))
@@ -1706,17 +1694,11 @@ class SettingsWindow:
         ttk.Label(box5, text=self._T("命令行：python -m amika_ng skills list / show tdd / prompt \"任务\" / setup 项目目录；Agent：agent --skill tdd \"任务\""),
                   foreground="#555", wraplength=860).grid(row=6, column=0, columnspan=3, sticky="w", pady=(2, 0))
 
-        box6 = ttk.LabelFrame(self.tab_modules, text=self._T(" 自研 AI 模型（Amika 原创 Transformer · 进程内训练与推理 · 与大模型互补） "), padding=12)
+        box6 = ttk.LabelFrame(self.tab_modules, text=self._T(" 自研 AI 模型（Amika 原创 Transformer · 进程内训练与推理 · 单核作答（不接第三方）） "), padding=12)
         box6.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(12, 0), padx=4)
         box6.columnconfigure(1, weight=1)
-        ttk.Checkbutton(box6, text=self._T("启用自研模型（暂与本地大模型互补，质量不足自动升级，未来可切换为独立运行）"),
+        ttk.Checkbutton(box6, text=self._T("启用自研模型（只由自研模型作答，不接第三方、不升级、不改写身份）"),
                         variable=self.var_sm_enabled).grid(row=0, column=0, columnspan=2, sticky="w", pady=4)
-        ttk.Label(box6, text=self._T("工作模式")).grid(row=1, column=0, sticky="w", pady=4, padx=(0, 12))
-        self.cb_sm_mode = ttk.Combobox(box6, textvariable=self.var_sm_mode, values=["complement", "own", "remote"],
-                                       state="readonly", width=20)
-        self.cb_sm_mode.grid(row=1, column=1, sticky="w", pady=4)
-        ttk.Label(box6, text=self._T("complement=互补（推荐）  own=全部由自研模型回答  remote=只用外部大模型"),
-                  foreground="#555", wraplength=860).grid(row=2, column=0, columnspan=2, sticky="w")
         ttk.Checkbutton(box6, text=self._T("收集真实对话作为自我进化的训练语料"), variable=self.var_sm_collect).grid(row=3, column=0, columnspan=2, sticky="w", pady=4)
         ttk.Checkbutton(box6, text=self._T("自动进化：每 N 轮对话在后台续训一次，验证集变差自动回滚"), variable=self.var_sm_auto).grid(row=4, column=0, columnspan=2, sticky="w", pady=4)
         ttk.Label(box6, text=self._T("自动进化间隔（轮）/ 每次续训步数")).grid(row=5, column=0, sticky="w", pady=4, padx=(0, 12))
@@ -1724,8 +1706,6 @@ class SettingsWindow:
         ttk.Entry(row_sm, textvariable=self.var_sm_every, width=8).pack(side="left")
         ttk.Label(row_sm, text="  /  ").pack(side="left")
         ttk.Entry(row_sm, textvariable=self.var_sm_steps, width=8).pack(side="left", padx=(0, 18))
-        ttk.Label(row_sm, text=self._T("升级阈值 logprob（-5..0，越高越保守）")).pack(side="left")
-        ttk.Entry(row_sm, textvariable=self.var_sm_lp, width=8).pack(side="left")
         ttk.Label(box6, text=self._T("模型存储目录")).grid(row=6, column=0, sticky="w", pady=4, padx=(0, 12))
         ttk.Entry(box6, textvariable=self.var_sm_dir, width=40).grid(row=6, column=1, sticky="w", pady=4)
         ttk.Label(box6, text=self._T("命令行：python -m amika_ng selfmodel status / train / chat \"你好\" / evolve / evolve-code \"目标\""),
@@ -2043,12 +2023,10 @@ class SettingsWindow:
             "cad_repo_path": self.var_cad_repo.get().strip(),
             "cad_output_dir": self.var_cad_out.get().strip(),
             "selfmodel_enabled": bool(self.var_sm_enabled.get()),
-            "selfmodel_mode": self.var_sm_mode.get().strip(),
             "selfmodel_collect": bool(self.var_sm_collect.get()),
             "selfmodel_auto_evolve": bool(self.var_sm_auto.get()),
             "selfmodel_auto_evolve_every": self.var_sm_every.get().strip(),
             "selfmodel_auto_evolve_steps": self.var_sm_steps.get().strip(),
-            "selfmodel_upgrade_logprob": self.var_sm_lp.get().strip(),
             "selfmodel_store_dir": self.var_sm_dir.get().strip(),
             "research_enabled": bool(self.var_rs_enabled.get()),
             "research_online_search": bool(self.var_rs_online.get()),

@@ -116,9 +116,9 @@ class ProviderRouter:
                                           store_dir=sc.get("store_dir"), full_config=config))
             else:
                 log.warning("跳过未知类型的 provider: %s (%s)", name, ptype)
-        # 自研模型自动接线：配置里 selfmodel.enabled=true 且没有显式声明 amika_self provider 时自动追加/前置。
-        #   complement / remote 模式 → 追加在末尾兜底（优先本地大模型，失败或低置信度时才轮到它）；
-        #   own 模式 → 放到最前面（自研模型优先，逐步去除对本地大模型的依赖）。
+        # 自研模型自动接线：配置里 selfmodel.enabled=true 且没有显式声明 amika_self provider 时自动追加。
+        # 不再有 complement/own/remote 之分：自研模型固定排在链末（它只做测评与训练，
+        # 线上主链由第三方/本地算力承担，是否剔除见下方 product_line.self_serving）。
         sc = config.get("selfmodel") or {}
         sup = config.get("supermode") or {}
         has_super = any(str(getattr(b, "provider_type", "")) == "amika_super" for b in backends)
@@ -132,10 +132,7 @@ class ProviderRouter:
             if not has_self:
                 from .selfmodel.backend import SelfModelBackend
                 be = SelfModelBackend(str(sc.get("provider_name") or "amika"), sc, full_config=config)
-                if str(sc.get("mode") or "complement").strip().lower() == "own":
-                    backends.insert(0, be)
-                else:
-                    backends.append(be)
+                backends.append(be)
         if not backends:
             raise ValueError("配置里没有可用的推理后端（检查 providers 与 local.enabled）")
         # 自研模型只用于测评/训练，不当线上主脑：product_line.self_serving=false 时，

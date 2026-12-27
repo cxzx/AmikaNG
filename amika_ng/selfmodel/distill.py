@@ -4,7 +4,7 @@
       1) 本地导出文件：OpenAI messages JSON、JSONL、ShareGPT、{"instruction","output"}、
          {"user","assistant"}、CSV、纯文本「用户：… / 助手：…」对话记录；
       2) 目录批量导入（递归扫描 .jsonl/.json/.csv/.txt/.md）；
-      3) 通过 ProviderRouter 调用的教师模型（OpenAI 兼容接口 / 本地大模型 / 自研互补大脑）：
+      3) 通过 ProviderRouter 调用的教师模型（OpenAI 兼容接口 / 本地大模型 / 自研大脑）：
          围绕给定主题自动合成教师问答对（synthesize_pairs）。
   * 清洗：去空、去过短/过长、去拒答样本、规范化空白、去重（含与已有对话库去重）。
   * 训练：把新样本写入 conversations.jsonl（source=distill:*），复用自研模型续训；

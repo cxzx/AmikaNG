@@ -1,12 +1,12 @@
-"""Amika 自研 AI 模型（0.11.0）：原创实现的小型语言模型 + 互补大脑 + 自进化。
+"""Amika 自研 AI 模型（0.11.0）：原创实现的小型语言模型 + 自进化。
 
   * tokenizer  — 原创字节级 BPE 分词器（JSON 存取）
-  * model      — 原创 NumPy decoder-only Transformer（RMSNorm/RoPE/因果注意力/GELU/权重共享，
-                  手写反向传播 + AdamW + KV Cache 采样），不含任何开源模型代码
+  * model      — 原创 NumPy decoder-only Transformer（RMSNorm/RoPE/GQA 因果注意力/SwiGLU/权重共享、
+                  标签平滑+z-loss，手写反向传播 + AdamW + KV Cache 采样），不含任何开源模型代码
   * corpus     — 原创种子对话语料 + 运行时对话收集
   * train      — 从零训练 / 续训 / 固定验证集评估 / 早停
   * backend    — SelfModelBackend：接入 ProviderRouter 的自研模型后端（amika-tiny-1）
-  * brain      — AmikaBrain：自研模型 ↔ 本地大模型互补（complement / own / remote）
+  * brain      — AmikaBrain：只由自研模型作答（没有 mode 切换、没有第三方兜底）
   * evolve     — 自进化：数据续训转正/回滚、代码改进提案沙盒测试、自科研驱动
   * distill    — 教师蒸馏（0.13.0）：教师数据导入/清洗/主题合成 → 写入语料 → 续训 → 验证/回滚
 """

@@ -230,7 +230,7 @@ def cmd_selfmodel(args) -> int:
                   f"参数 {best.get('params')} | 报告 {((config.get('selfmodel') or {}).get('store_dir') or 'data/supermodel')}/supertrain_report.json")
         return 0
     if action == "status":
-        brain = sm.AmikaBrain(config, router=None)
+        brain = sm.AmikaBrain(config)
         st = brain.status()
         st["history"] = ev.read_history(tr.model_paths(config)["dir"], limit=10)
         if as_json:
@@ -238,7 +238,7 @@ def cmd_selfmodel(args) -> int:
             return 0
         be = st.get("backend") or {}
         print("【Amika 自研模型】")
-        print(f"  模式: {st.get('mode')}  enabled={st.get('enabled')}  已训练={st.get('self_ready')}")
+        print(f"  enabled={st.get('enabled')}  已训练={st.get('self_ready')}")
         print(f"  存储目录: {st.get('store_dir')}")
         if be.get("loaded"):
             print(f"  模型: {be.get('model_id')}  参数={be.get('params')}  词表={be.get('vocab_size')}  层数={be.get('n_layers')}  头数={be.get('n_heads')}  上下文={be.get('max_seq')}")
@@ -279,19 +279,11 @@ def cmd_selfmodel(args) -> int:
             print(out["text"])
             print(f"(raw) logprob={out['mean_logprob']:.3f} tokens={out['tokens']} latency={out['latency_ms']}ms finish={out['finish']}")
             return 0
-        router = _cli_router(config) if not args.no_router else None
-        brain = sm.AmikaBrain(config, router=router, backend=backend)
-        if args.mode:
-            brain.sc["mode"] = args.mode
+        brain = sm.AmikaBrain(config, backend=backend)
         res = brain.chat([{"role": "user", "content": text}], max_tokens=args.max_tokens, temperature=args.temperature)
         raw = getattr(res, "raw", None) or {}
         print(res.content)
-        print(f"[model={res.model} source={raw.get('source', 'router')} logprob={raw.get('mean_logprob')}]")
-        if router is not None:
-            try:
-                router.close()
-            except Exception:
-                pass
+        print(f"[model={res.model} source={raw.get('source', 'amika_self')} logprob={raw.get('mean_logprob')}]")
         return 0
     if action == "evolve":
         steps = args.steps
@@ -408,4 +400,5 @@ def cmd_selfmodel(args) -> int:
         return 0 if rec.get("status") in ("proposed", "applied", "no_change") else 1
     print("错误: 未知的 selfmodel 动作")
     return 1
+
 

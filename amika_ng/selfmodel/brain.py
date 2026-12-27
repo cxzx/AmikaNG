@@ -1,13 +1,9 @@
-"""Amika 互补大脑：自研小模型 ↔ 本地/远端大模型的调度与升级策略。
+"""Amika 大脑：只由自研模型作答。
 
-三种模式（config.selfmodel.mode）：
-  * complement（默认）：短句、寒暄、桌面人设类请求优先由自研模型回答；回答置信度不足或不合逻辑、
-    以及复杂任务（写代码、翻译、总结、检索、长文……）自动升级给本地大模型（router）；本地大模型不可用时
-    再由自研模型兜底，保证离线也有一句能回。
-  * own：自研模型优先（未来去除本地大模型依赖就切这个模式），只有自研回答不合格时才回退到大模型。
-  * remote：完全等价于原行为，只走 router（自研模型只作为可被显式指定的后端存在）。
-
-自研模型文件不存在时，通通透明回退到 router，因此旧的调用路径与测试不受影响。
+自研只做训练与测评：这里没有「自研答不好就换第三方」的分支，也没有 remote 模式——
+历史上那条 complement/own/remote 三段式升级路径（含 router 兜底、upgrade_logprob 阈值、
+「自研文件不存在就回退 router」）已整段删除。答不好就是答不好，记 degraded 与评测日志；
+自研权重缺失或没产出文本时直接抛 BackendUnavailable，绝不用第三方模型顶替。
 """
 from __future__ import annotations
 
@@ -100,7 +96,7 @@ def looks_coherent(text: str, lexicon: Optional[dict] = None) -> bool:
 
 
 def should_try_self(text: str) -> bool:
-    """complement 模式下：判断这句话是否适合先让自研小模型回答。"""
+    """判断这句话是否落在自研小模型的已知能力范围内（只用于评测分组与短句判定）。"""
     s = str(text or "").strip()
     if not s or len(s) > 160 or "\n" in s:
         return False
@@ -112,17 +108,20 @@ def should_try_self(text: str) -> bool:
     return True
 
 
+# 判「答得不好」的对数概率门槛：写死的常数，不做成配置项/开关
+_DEGRADED_LOGPROB = -0.55
+
+
 class AmikaBrain:
-    def __init__(self, config: Optional[dict] = None, *, router=None, backend: Optional[SelfModelBackend] = None,
+    def __init__(self, config: Optional[dict] = None, *, backend: Optional[SelfModelBackend] = None,
                  store_dir=None):
         self.config = config or {}
         self.sc: dict = dict(self.config.get("selfmodel") or {})
-        self.router = router
         self._store_dir = store_dir
         self.backend = backend or SelfModelBackend(
             str(self.sc.get("provider_name") or "amika"), self.sc, store_dir=store_dir, full_config=self.config)
         self._lock = threading.RLock()
-        self.stats = {"calls": 0, "self": 0, "escalated": 0, "remote": 0, "self_fallback": 0, "router_fail": 0}
+        self.stats = {"calls": 0, "self": 0, "degraded": 0, "not_ready": 0}
         self._lexicon: Optional[dict] = None
         try:
             from .corpus import build_lexicon
@@ -131,10 +130,6 @@ class AmikaBrain:
             self._lexicon = None
 
     # ------------------------------------------------------------------ 属性
-    @property
-    def mode(self) -> str:
-        return str(self.sc.get("mode") or "complement").strip().lower()
-
     @property
     def enabled(self) -> bool:
         return self.sc.get("enabled", True) is not False
@@ -157,23 +152,19 @@ class AmikaBrain:
         with self._lock:
             self.stats["calls"] += 1
         text = last_user_text(messages)
-        mode = self.mode
-        # 自研只做测评与训练：**没有**"自研答不好就换第三方顶上"的分支。
-        # 这里以前有 escalated 到 router 再把第三方文本当自研结果返回的路径（遮丑），已删除。
-        if (not self.enabled) or mode == "remote":
-            return self._router_chat(messages, max_tokens=max_tokens, temperature=temperature, **kw)
-        if not self.self_ready():
+        # 只有一条路：自研模型自己作答。既没有 remote 模式，也没有第三方兜底。
+        if not self.enabled or not self.self_ready():
             with self._lock:
-                self.stats["self_fallback"] += 1
+                self.stats["not_ready"] += 1
             raise BackendUnavailable(
-                "自研模型未就绪（权重没加载/文件缺失）。自研仅做测评与训练，不会用第三方模型代替它作答。")
+                "自研模型未就绪（权重没加载/文件缺失/未启用）。自研仅做测评与训练，不会用第三方模型代替它作答。")
 
         out = self._gen_self(text, max_tokens=max_tokens, temperature=temperature)
         ok = self._acceptable(out)
         with self._lock:
             self.stats["self"] += 1
             if not ok:
-                self.stats["self_degraded"] = self.stats.get("self_degraded", 0) + 1
+                self.stats["degraded"] += 1
         if not out.get("text"):
             raise BackendUnavailable("自研模型本次没有产出文本（真实能力缺口，未用第三方顶替）")
         res = self._to_result(out)
@@ -182,7 +173,7 @@ class AmikaBrain:
         except Exception:
             pass
         if not ok:
-            self._log_escalation(text, out, "degraded_no_fallback")
+            self._log_degraded(text, out, "degraded_no_fallback")
         return res
 
     def _gen_self(self, text: str, *, max_tokens=None, temperature=None) -> dict:
@@ -198,20 +189,9 @@ class AmikaBrain:
     def _acceptable(self, out: dict) -> bool:
         if not out.get("text"):
             return False
-        threshold = float(self.sc.get("upgrade_logprob", -0.55))
-        if float(out.get("mean_logprob", -99.0)) < threshold:
+        if float(out.get("mean_logprob", -99.0)) < _DEGRADED_LOGPROB:
             return False
         return looks_coherent(out["text"], self._lexicon)
-
-    def _router_chat(self, messages, *, max_tokens=None, temperature=None, **kw) -> ChatResult:
-        if self.router is None:
-            raise BackendUnavailable("没有可用的推理后端（router 未配置）")
-        kw2 = dict(kw)
-        if max_tokens is not None:
-            kw2["max_tokens"] = max_tokens
-        if temperature is not None:
-            kw2["temperature"] = temperature
-        return self.router.chat(messages, **kw2)
 
     def _to_result(self, out: dict) -> ChatResult:
         usage = {"prompt_tokens": out.get("prompt_tokens", 0), "completion_tokens": out.get("tokens", 0),
@@ -223,9 +203,7 @@ class AmikaBrain:
                                "latency_ms": out.get("latency_ms")})
 
     # ------------------------------------------------------------------ 记录（供自进化/自科研使用）
-    def _log_escalation(self, user_text: str, out: dict, reason: str) -> None:
-        if self.sc.get("log_escalations", True) is False:
-            return
+    def _log_degraded(self, user_text: str, out: dict, reason: str) -> None:
         try:
             paths = self._paths()
             paths["dir"].mkdir(parents=True, exist_ok=True)
@@ -238,8 +216,8 @@ class AmikaBrain:
 
     def status(self) -> dict:
         st = self.backend.status()
-        return {"enabled": self.enabled, "mode": self.mode, "self_ready": bool(st.get("loaded")),
-                "upgrade_logprob": self.sc.get("upgrade_logprob", -0.55), "stats": dict(self.stats),
+        return {"enabled": self.enabled, "self_ready": bool(st.get("loaded")),
+                "degraded_logprob": _DEGRADED_LOGPROB, "stats": dict(self.stats),
                 "backend": st, "store_dir": str(self._paths()["dir"])}
 
     def reload(self) -> bool:

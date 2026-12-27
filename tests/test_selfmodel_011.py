@@ -42,7 +42,7 @@ def _builtin_disabled():
 
 def _tiny_cfg(tmp, **sc_extra):
     sc = {
-        "enabled": True, "mode": "complement", "store_dir": str(Path(tmp) / "selfmodel"),
+        "enabled": True, "store_dir": str(Path(tmp) / "selfmodel"),
         "collect_data": True, "auto_evolve": True, "auto_evolve_every": 10, "auto_evolve_steps": 10,
         "model": dict(TINY_MODEL),
         "train": {"batch": 4, "lr": 0.01, "merges": 30, "steps": 24, "seed": 7, "log_every": 100},
@@ -278,32 +278,23 @@ class TrainedFixture(unittest.TestCase):
         self.assertIn("mean_logprob", out)
         be.close()
 
-    def test_brain_modes(self):
+    def test_brain_is_single_core(self):
+        """大脑只有一条路：自研模型自己作答。没有 mode、没有 router 参数。"""
         sc = self._cfg()["selfmodel"]
-        # remote：永远走 router
-        r = _FakeRouter()
-        b = AmikaBrain(self._cfg(), router=r, backend=SelfModelBackend("amika", sc, full_config=self._cfg()))
-        b.sc["mode"] = "remote"
-        res = b.chat([{"role": "user", "content": "你好"}])
-        self.assertEqual(res.content, r.content)
-        self.assertEqual(len(r.seen), 1)
-
-        # complement：复杂请求直接升级给 router
-        r2 = _FakeRouter("这是大模型的回答")
-        b2 = AmikaBrain(self._cfg(), router=r2, backend=SelfModelBackend("amika", sc, full_config=self._cfg()))
-        res2 = b2.chat([{"role": "user", "content": "帮我写一段排序算法代码"}])
-        self.assertEqual(res2.content, "这是大模型的回答")
-        self.assertEqual(len(r2.seen), 1)
-        self.assertGreaterEqual(b2.stats["calls"], 1)
-
-        st = b2.status()
-        self.assertEqual(st["mode"], "complement")
+        b = AmikaBrain(self._cfg(), backend=SelfModelBackend("amika", sc, full_config=self._cfg()))
+        self.assertFalse(hasattr(b, "mode"), "不再有工作模式")
+        self.assertFalse(hasattr(b, "router"), "不再持有 router（无第三方通路）")
+        res = b.chat([{"role": "user", "content": "帮我写一段排序算法代码"}])
+        self.assertEqual(res.raw.get("source"), "amika_self")
+        self.assertGreaterEqual(b.stats["calls"], 1)
+        st = b.status()
+        self.assertNotIn("mode", st)
+        self.assertNotIn("upgrade_logprob", st)
         self.assertTrue(st["self_ready"])
         self.assertIn("backend", st)
         b.backend.close()
-        b2.backend.close()
 
-    def test_brain_self_accept_and_escalate_with_stub(self):
+    def test_brain_self_never_falls_back_to_router(self):
         class _StubBackend(SelfModelBackend):
             def __init__(self, out):
                 super().__init__("stub", {"store_dir": self_dir})
@@ -320,33 +311,32 @@ class TrainedFixture(unittest.TestCase):
         good = {"text": "我是艾米卡，一条银色的中国龙女，很高兴见到你。", "mean_logprob": -0.1, "tokens": 12,
                 "latency_ms": 1, "finish": "stop"}
         cfg = {"_config_path": os.path.join(self_dir, "config.json"),
-               "selfmodel": {"enabled": True, "mode": "own", "store_dir": self_dir, "upgrade_logprob": -0.55}}
-        r = _FakeRouter("大模型兜底")
-        b = AmikaBrain(cfg, router=r, backend=_StubBackend(good))
+               "selfmodel": {"enabled": True, "store_dir": self_dir}}
+        b = AmikaBrain(cfg, backend=_StubBackend(good))
         res = b.chat([{"role": "user", "content": "你好呀"}])
         self.assertEqual(res.raw.get("source"), "amika_self")
-        self.assertEqual(len(r.seen), 0)
         self.assertIn("艾米卡", res.content)
 
         bad = dict(good, text="asdkjqwoeiruqwoeiruqwoeiru", mean_logprob=-2.0)
-        r2 = _FakeRouter("大模型兜底回答")
-        b2 = AmikaBrain(cfg, router=r2, backend=_StubBackend(bad))
+        b2 = AmikaBrain(cfg, backend=_StubBackend(bad))
         res2 = b2.chat([{"role": "user", "content": "你好呀"}])
-        self.assertEqual(res2.content, "大模型兜底回答")
-        self.assertEqual(len(r2.seen), 1)
-        self.assertGreaterEqual(b2.stats["escalated"], 1)
+        # 低置信度也照样返回自研文本，只打 degraded 标记；不换第三方顶替
+        self.assertEqual(res2.content, bad["text"])
+        self.assertEqual(res2.raw.get("source"), "amika_self")
+        self.assertTrue(res2.raw.get("degraded"))
+        self.assertGreaterEqual(b2.stats.get("degraded", 0), 1)
         logf = Path(self_dir) / "research_log.jsonl"
         self.assertTrue(logf.is_file())
         rec = json.loads(logf.read_text(encoding="utf-8").splitlines()[0])
         self.assertEqual(rec["user"], "你好呀")
 
-        # 没有 router 时，低置信度但仍有文本 → 用自研文本兜底，不抛异常
-        b3 = AmikaBrain(cfg, router=None, backend=_StubBackend(dict(good, mean_logprob=-3.0, text="嗯，我在呢，小主人。")))
+        # 低置信度但仍有文本 → 直接用自研文本，不抛异常
+        b3 = AmikaBrain(cfg, backend=_StubBackend(dict(good, mean_logprob=-3.0, text="嗯，我在呢，小主人。")))
         res3 = b3.chat([{"role": "user", "content": "在吗"}])
         self.assertEqual(res3.raw.get("source"), "amika_self")
 
-        # 无 router 且输出为空 → BackendUnavailable
-        b4 = AmikaBrain(cfg, router=None, backend=_StubBackend({"text": "", "mean_logprob": -9.0, "tokens": 0}))
+        # 输出为空 → BackendUnavailable（没有第三方顶替）
+        b4 = AmikaBrain(cfg, backend=_StubBackend({"text": "", "mean_logprob": -9.0, "tokens": 0}))
         with self.assertRaises(BackendUnavailable):
             b4.chat([{"role": "user", "content": "在吗"}])
 
@@ -750,10 +740,12 @@ class CliSettingsConfigTests(unittest.TestCase):
         self.assertIn("selfmodel", DEFAULT_CONFIG)
         self.assertIn("research", DEFAULT_CONFIG)
         sm = DEFAULT_CONFIG["selfmodel"]
-        for k in ("enabled", "mode", "store_dir", "collect_data", "auto_evolve", "auto_evolve_every",
-                  "auto_evolve_steps", "upgrade_logprob", "model", "train"):
+        for k in ("enabled", "store_dir", "collect_data", "auto_evolve", "auto_evolve_every",
+                  "auto_evolve_steps", "model", "train"):
             self.assertIn(k, sm)
-        self.assertEqual(sm["mode"], "complement")
+        # 升级/兜底开关必须不存在
+        for k in ("mode", "upgrade_logprob", "log_escalations"):
+            self.assertNotIn(k, sm)
         self.assertIn("steps", sm["train"])
         self.assertIn("n_layers", sm["model"])
         rs = DEFAULT_CONFIG["research"]
@@ -842,24 +834,24 @@ class CliSettingsConfigTests(unittest.TestCase):
         from amika_ng.settings_ui import form_from_config, apply_form
         cfg = {}
         form = form_from_config(cfg)
-        self.assertEqual(form["selfmodel_mode"], "complement")
+        self.assertNotIn("selfmodel_mode", form)          # 不再有工作模式
+        self.assertNotIn("selfmodel_upgrade_logprob", form)
         self.assertTrue(form["selfmodel_enabled"])
         self.assertTrue(form["research_enabled"])
         form.update({
-            "selfmodel_enabled": True, "selfmodel_mode": "own", "selfmodel_collect": False,
+            "selfmodel_enabled": True, "selfmodel_collect": False,
             "selfmodel_auto_evolve": False, "selfmodel_auto_evolve_every": "25",
-            "selfmodel_auto_evolve_steps": "77", "selfmodel_upgrade_logprob": "-0.4",
+            "selfmodel_auto_evolve_steps": "77",
             "selfmodel_store_dir": " data/sm2 ",
             "research_enabled": True, "research_online_search": False, "research_max_sources": "9",
             "research_alpha": "0.01", "research_power": "0.9", "research_store_dir": "data/rs2",
         })
         out = apply_form({}, form)
-        self.assertEqual(out["selfmodel"]["mode"], "own")
+        self.assertNotIn("mode", out["selfmodel"])
         self.assertFalse(out["selfmodel"]["collect_data"])
         self.assertFalse(out["selfmodel"]["auto_evolve"])
         self.assertEqual(out["selfmodel"]["auto_evolve_every"], 25)
         self.assertEqual(out["selfmodel"]["auto_evolve_steps"], 77)
-        self.assertAlmostEqual(out["selfmodel"]["upgrade_logprob"], -0.4)
         self.assertEqual(out["selfmodel"]["store_dir"], "data/sm2")
         self.assertFalse(out["research"]["online_search"])
         self.assertEqual(out["research"]["max_sources"], 9)
@@ -867,14 +859,13 @@ class CliSettingsConfigTests(unittest.TestCase):
         self.assertAlmostEqual(out["research"]["default_power"], 0.9)
         self.assertEqual(out["research"]["store_dir"], "data/rs2")
         form2 = form_from_config(out)
-        self.assertEqual(form2["selfmodel_mode"], "own")
         self.assertEqual(form2["selfmodel_auto_evolve_every"], 25)
         self.assertEqual(form2["research_max_sources"], 9)
         # 非法输入被收敛到合法范围
         out2 = apply_form({}, {"selfmodel_mode": "weird", "research_max_sources": "9999",
                                "research_alpha": "9", "research_power": "0.1",
                                "selfmodel_auto_evolve_every": "abc"})
-        self.assertEqual(out2["selfmodel"]["mode"], "complement")
+        self.assertNotIn("mode", out2["selfmodel"])   # 传了 mode 也不写进配置
         self.assertEqual(out2["research"]["max_sources"], 50)
         self.assertLessEqual(out2["research"]["default_alpha"], 0.2)
         self.assertGreaterEqual(out2["research"]["default_power"], 0.5)
@@ -889,13 +880,11 @@ class CliSettingsConfigTests(unittest.TestCase):
                                   {"name": "copilot", "type": "copilot", "enabled": True, "url": "https://copilot.com/"}]}
             r0 = ProviderRouter.from_config(dict(base), hardware=hw)
             self.assertEqual(len(r0.backends), 1)  # 没配 selfmodel 段 → 不自动追加
-            cfg = dict(base, selfmodel={"enabled": True, "mode": "complement", "store_dir": os.path.join(tmp, "sm")})
+            cfg = dict(base, selfmodel={"enabled": True, "store_dir": os.path.join(tmp, "sm")})
             r1 = ProviderRouter.from_config(cfg, hardware=hw)
+            # 自研模型固定追加在链末（只做测评与训练），没有 own/remote 之分
             self.assertEqual([getattr(b, "provider_type", "") for b in r1.backends],
                              ["copilot", "amika_self"])
-            cfg_own = dict(cfg, selfmodel={"enabled": True, "mode": "own", "store_dir": os.path.join(tmp, "sm")})
-            r2 = ProviderRouter.from_config(cfg_own, hardware=hw)
-            self.assertEqual(getattr(r2.backends[0], "provider_type", ""), "amika_self")
             cfg_explicit = dict(cfg, providers=base["providers"] + [{"name": "amika", "type": "amika_self"}])
             r3 = ProviderRouter.from_config(cfg_explicit, hardware=hw)
             self.assertEqual(sum(1 for b in r3.backends if getattr(b, "provider_type", "") == "amika_self"), 1)

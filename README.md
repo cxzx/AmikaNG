@@ -180,7 +180,7 @@
 ## 0.26.0 更新：超级多模态统一层（大脑 · 感官 · 记忆 · 语音 · 身体）
 
 - **`superbody.py`（`SuperMultimodal`，兼容别名 `SuperBody`）**：把分散能力收敛到同一“大脑-身体”编排层——
-  - **大脑**：`supermode.enabled=true` 时默认直接由 **Amika-Super 自研超模型**（`SuperModelBackend`）担任；否则按 互补大脑/路由器 顺序回退。
+  - **大脑**：`supermode.enabled=true` 时默认直接由 **Amika-Super 自研超模型**（`SuperModelBackend`）担任；否则按 自研大脑/路由器 顺序回退。
   - **感官（摄像头 / 屏幕 / 图片）**：`perceive()` 通过 `VisionModule.grab_camera()/grab_screen()` 采集画面 → 自研 `vision_engine.analyze_image()` → `[图像:...]` 条件 token → 超模型；`look(question, source="camera"|"screen")` 让超模型“看到外面”并回答。无摄像头/无权限时优雅返回失败，不崩溃。
   - **长期记忆**：每轮自动 `MemoryStore.search` 召回并注入超模型，同时 `add_message` 持久化对话（可在配置关闭）；`remember()`/`recall()` 可直接读写。
   - **语音（自研优先）**：`transcribe()` 先走自研 `AmikaSpeechAsr`（`data/speech_multi/pro_asr`），不可用或空结果才按配置回退 Whisper/VoiceStudio；`synthesize()/say()` 先走自研 `AmikaSpeechPro`/`SelfSpeechTts`，失败再回退本地 TTS。返回中如实标注 `backend=self|fallback`、`engine`、`fallback_reason`。
@@ -582,7 +582,7 @@ amika-ng attach remove att_xxxxxxxxxxxx
 
 - 三种数据来源可任意组合：
   - `load_teacher_file()` / `load_teacher_sources()`：读取本地合法导出的教师数据——OpenAI `messages` JSON / JSONL、ShareGPT（`conversations` + `from/value`）、Alpaca（`instruction/input/output`）、`{user,assistant}` / `{question,answer}` / `{prompt,response}` / `{q,a}`、CSV/TSV（带或不带表头）、纯文本「用户：… / 助手：…」「Q: / A:」多轮对话；支持整个目录递归批量导入；不支持的坏文件只记入报告不中断。
-  - `synthesize_pairs()`：把你配置的教师模型（`providers` 里的 OpenAI 兼容接口如 DeepSeek/OpenAI、本地大模型、自研互补大脑）当老师，围绕 `--topics "主题1,主题2"` 按 3 种风格（知识讲解 / 步骤实操 / 问答演练）自动合成问答对。
+  - `synthesize_pairs()`：把你配置的教师模型（`providers` 里的 OpenAI 兼容接口如 DeepSeek/OpenAI、本地大模型、自研大脑）当老师，围绕 `--topics "主题1,主题2"` 按 3 种风格（知识讲解 / 步骤实操 / 问答演练）自动合成问答对。
   - 直接传入 `pairs=` 列表（二次开发/测试）。
 - `clean_pairs()`：去空、去过短、丢弃极端超长样本、丢弃拒答模板（中英文）、规范化空白、去重，并与 `conversations.jsonl` 已有语料再次去重；`split_pairs()` 提供确定性训练/验证切分。
 - `distill_data()`：新样本以 `source=distill:*` 写入 `conversations.jsonl` → 续训自研模型 → 对比验证损失：更优 `promoted`，变差超过 `rollback_tolerance` 自动回滚为 `rolled_back`；训练异常自动还原备份并记 `train_error`；所有结果写入 `evolve_history.jsonl`。
@@ -666,7 +666,10 @@ python -m amika_ng research plot --file data.csv --group group --value score --k
 - `corpus.py`：原创种子对话语料（133 条中/俄/英对话，龙女「艾米卡」人设）+ 问法增强（每条对话合成多个问法变体，固定最后一条作验证集）+ 真实对话收集 `conversations.jsonl`。
 - `train.py`：从零训练 / 续训（复用 tokenizer 与权重）、线性预热 + 余弦退火、梯度裁剪、固定验证集、早停保存最佳权重；随包附带预训练模型 `amika_ng/selfmodel/builtin/`（1000 步，val_loss 0.0509，词表 680，440 KB 权重）；数据目录无模型时自动读取随包模型，首次续训复制到数据目录，不修改程序自带文件（环境变量 `AMIKA_SELFMODEL_BUILTIN` 可覆盖/禁用）。
 - `backend.py`：`SelfModelBackend`（类型 `amika_self`，模型 ID `amika-tiny-1`，别名 amika/amika-self/selfmodel）接入 `ProviderRouter`：chat / stream_chat / status / list_models / model_info / owns_model；模型文件缺失抛 `BackendUnavailable`。
-- `brain.py`：`AmikaBrain` 互补大脑——`complement`（默认：短句寒暄由自研模型回答，复杂任务或置信度低于阈值 `upgrade_logprob=-0.55`、或文本不合逻辑时自动升级给本地大模型；本地大模型不可用时由自研模型兜底）、`own`（自研模型优先，不合格才回退大模型；未来去除本地大模型依赖就切这个模式）、`remote`（完全走原有大模型路径）。升级记录写入 `research_log.jsonl` 供自科研使用。
+- `brain.py`：`AmikaBrain` 自研大脑——**只有一条路**：自研模型自己作答。没有 `complement/own/remote` 模式，
+  没有「置信度低就升级给本地大模型」的阈值（`upgrade_logprob` 已删除），也没有「自研文件不存在就回退 router」。
+  判「答得不好」的门槛是写死常数 `_DEGRADED_LOGPROB = -0.55`，答不好照样原样返回并打 `degraded` 标记，
+  记进 `research_log.jsonl` 供自科研使用；权重缺失或空输出直接抛 `BackendUnavailable`，不用第三方顶替。
 - `evolve.py`：自我进化——① 数据进化 `evolve_data`：收集真实对话 → 续训候选模型 → 验证集比较，变差则自动回滚（备份恢复）/ 变好才转正，历史写入 `evolve_history.jsonl`；② 代码进化 `evolve_code`：用 AmikaNG 自己的编程能力（路由器大模型 + 随包编程技能提示 + 仓库事实）生成精确替换式 JSON 提案，校验只允许改 `amika_ng/**.py`，可在源码沙盒副本中跑 pytest，`--apply` 时先备份再写回；③ `self_research_evolve`：先由独立科研模块研究失败样本、蒸馏新训练对话，再续训评估。
 - **自动进化**：桌宠助手每次收到大模型回答都会收集为训练语料；每 `auto_evolve_every`（默认 10）条在后台线程续训一次（`auto_evolve_steps` 默认 30 步），变差自动回滚，不阻塞界面。
 
@@ -684,11 +687,11 @@ python -m amika_ng research plot --file data.csv --group group --value score --k
 
 **接线（全部在同一进程内）**
 
-- 助手 `pet_assistant.py`：新增 `/evolve [code <目标>|research|status]`、`/research`、`/paper`、`/brain` 指令；对话优先经过互补大脑，大模型回答自动收集为训练语料；`pet_app.py` 在每条对话回答后调用 `maybe_auto_evolve()`。
+- 助手 `pet_assistant.py`：新增 `/evolve [code <目标>|research|status]`、`/research`、`/paper`、`/brain` 指令；对话优先经过自研大脑，大模型回答自动收集为训练语料；`pet_app.py` 在每条对话回答后调用 `maybe_auto_evolve()`。
 - 路由器 `router.py`：支持 provider 类型 `amika_self / amika / selfmodel`；配置里存在 `selfmodel` 段且启用时自动接线（complement/remote 追加在末尾兜底，own 放到最前）；未配置该段时不改变原有行为。
 - 命令行：`python -m amika_ng selfmodel status|train|chat|evolve|evolve-code`（`--raw --greedy` 直问自研模型、`--mode own|complement|remote`、`--json`、`evolve --research`、`evolve-code --test --apply`）；`python -m amika_ng research status|new|show|run|lit|paper|design|stats|analyze|write|review`（`stats` 支持 `--a/--b` 数值、`--test welch/anova/chi/corr/spearman/describe/power`、`--file` 数据文件）。
 - 设置中心：「模块」页新增「自研 AI 模型」区（启用、工作模式、语料收集、自动进化开关与间隔/步数、升级阈值、存储目录）和「独立学术 + 独立科研」区（启用、联网检索、每轮文献数、α、功效、台账目录）；`config.json` 新增 `selfmodel` 与 `research` 配置段。
-- **测试**：新增 `tests/test_selfmodel_011.py`（34 项：分词器往返、数值梯度校验、KV Cache 一致性、训练与加载、后端协议、内置模型回退、互补大脑三模式与升级/回退、自进化 promote/rollback、代码提案校验/应用、自科研、统计检验、项目台账、文献/论文/设计/数据/报告/同行评议、自主研究循环、CLI、设置表单往返、路由器自动接线、助手集成与自动进化），全量单测 **420 项通过**。
+- **测试**：`tests/test_selfmodel_011.py`（分词器往返、数值梯度校验、KV Cache 一致性、训练与加载、后端协议、内置模型回退、自研大脑单核作答（无 mode、无第三方通路）、自进化 promote/rollback、代码提案校验/应用、自科研、统计检验、项目台账、文献/论文/设计/数据/报告/同行评议、自主研究循环、CLI、设置表单往返、路由器自动接线、助手集成与自动进化）+ `tests/test_selflm_arch_core.py`（主核写死架构：SwiGLU/GQA 结构断言、有限差分梯度、KV 缓存等价与半量、平滑+z-loss 生效、贪心可复现）。
 
 ## 0.10.0 更新：3D 龙女桌宠成为主程序（单进程 · 单实例 · 全能力并入）
 

@@ -1,15 +1,17 @@
 """Amika 自研微型语言模型（纯 NumPy 手写，原创实现，不包含任何开源模型代码）。
 
-参考公开论文中的通用架构思想（decoder-only Transformer：RMSNorm、旋转位置编码、因果多头注意力、
-GELU 前馈、权重共享词表头、AdamW 优化），但**所有前向/反向/优化器/推理代码均为本工程原创手写**，
+架构（2026-12-27 起写死，不再有任何开关）：
+  * SwiGLU 门控前馈（`y = SiLU(xW1) ⊙ (xWg) · W2`）；
+  * GQA 分组查询注意力，KV 头数固定为 Q 头数的 1/2（`GQA_GROUP = 2`）；
+  * 词表头与输入嵌入共享同一张表（`logits = xf @ wte.T`）；
+  * 损失 = 交叉熵 + 标签平滑 0.02 + z-loss 1e-3（写进损失解析式，不是训练参数）。
+其余：RMSNorm、RoPE、因果掩码、KV 缓存增量解码、AdamW。所有前向/反向代码均为本工程原创手写，
 不依赖 PyTorch / TensorFlow / transformers / llama.cpp 等任何第三方模型代码。
 
 特性：
-  * 训练：手写反向传播（数值梯度校验通过），交叉熵损失，支持 prompt 掩码（-100 不计损失）；
-  * 推理：KV Cache 逐 token 解码，温度 / top-k / top-p / 重复惩罚采样，返回每个 token 的对数概率
-    （用于混合大脑的「置信度」判断，决定是否升级给本地大模型）；
-  * 序列化：自有格式 .npz（权重数组 + JSON 元信息），float32 存储；
-  * 规模：默认 tiny（d=64, 2 层, 4 头, ff=160, 上下文 128，约 12 万参数），可在低配 CPU 上从零训练。
+  * 训练：手写反向传播（有限差分梯度校验通过），支持 prompt 掩码（-100 不计损失）；
+  * 推理：KV Cache 逐 token 解码，温度 / top-k / top-p / 重复惩罚采样，返回每个 token 的对数概率；
+  * 序列化：自有格式 .npz（权重数组 + JSON 元信息），float32 存储。
 """
 from __future__ import annotations
 
@@ -22,6 +24,11 @@ import numpy as np
 
 IGNORE_INDEX = -100
 
+# ---- 写死的架构常数：改它们等于改架构，必须重训并重跑对照 ----
+GQA_GROUP = 2            # Q 头 : KV 头 = 2 : 1
+LABEL_SMOOTHING = 0.02
+Z_LOSS = 1e-3
+
 DEFAULT_MODEL_CONFIG = {
     "vocab_size": 800,     # 训练时按分词器实际词表写入
     "d_model": 64,
@@ -31,7 +38,7 @@ DEFAULT_MODEL_CONFIG = {
     "max_seq": 128,
     "rope_base": 10000.0,
     "eps": 1e-5,
-    "act_limit": 0.0,      # FFN 预激活限幅（clean-room 借鉴 gpt-oss SwiGLU clamp 思想，0=关闭）
+    "act_limit": 0.0,      # FFN 预激活限幅（0=关闭）；保留是为了兼容旧权重的读取路径
 }
 
 
@@ -54,6 +61,25 @@ def _gelu_backward(x: np.ndarray, dy: np.ndarray) -> np.ndarray:
     dt = 1.0 - t * t
     d_inner = c * (1.0 + 3.0 * 0.044715 * x * x)
     return dy * (0.5 * (1.0 + t) + 0.5 * x * dt * d_inner)
+
+
+def _sigmoid(x: np.ndarray) -> np.ndarray:
+    out = np.empty_like(x)
+    pos = x >= 0
+    out[pos] = 1.0 / (1.0 + np.exp(-x[pos]))
+    ex = np.exp(x[~pos])
+    out[~pos] = ex / (1.0 + ex)
+    return out
+
+
+def _silu(x: np.ndarray) -> np.ndarray:
+    """SiLU / swish：SwiGLU 门控单元用的激活。"""
+    return x * _sigmoid(x)
+
+
+def _silu_backward(x: np.ndarray, dy: np.ndarray) -> np.ndarray:
+    s = _sigmoid(x)
+    return dy * (s * (1.0 + x * (1.0 - s)))
 
 
 def _rmsnorm(x: np.ndarray, g: np.ndarray, eps: float):
@@ -110,6 +136,9 @@ class SelfLM:
         cfg["eps"] = float(cfg["eps"])
         if cfg["d_model"] % cfg["n_heads"] != 0:
             raise ValueError("d_model 必须能被 n_heads 整除")
+        cfg["n_kv_heads"] = max(1, cfg["n_heads"] // GQA_GROUP)
+        if cfg["n_heads"] % cfg["n_kv_heads"] != 0:
+            raise ValueError("Q 头数必须能被 KV 头数整除")
         self.cfg = cfg
         self.dtype = dtype
         self.dh = cfg["d_model"] // cfg["n_heads"]
@@ -126,17 +155,21 @@ class SelfLM:
         rng = np.random.default_rng(int(seed))
         c = self.cfg
         d, V, ff, L = c["d_model"], c["vocab_size"], c["d_ff"], c["n_layers"]
+        kv = c["n_kv_heads"] * self.dh
         out_std = 0.02 / math.sqrt(max(1, 2 * L))
         p: dict[str, np.ndarray] = {}
         p["wte"] = (rng.normal(0.0, 0.02, size=(V, d))).astype(self.dtype)
         for i in range(L):
             p[f"l{i}.ln1"] = np.ones(d, dtype=self.dtype)
             p[f"l{i}.wq"] = rng.normal(0.0, 0.02, size=(d, d)).astype(self.dtype)
-            p[f"l{i}.wk"] = rng.normal(0.0, 0.02, size=(d, d)).astype(self.dtype)
-            p[f"l{i}.wv"] = rng.normal(0.0, 0.02, size=(d, d)).astype(self.dtype)
+            # GQA：K/V 只投影到 kv 维（Q 头数的一半），KV 缓存随之减半
+            p[f"l{i}.wk"] = rng.normal(0.0, 0.02, size=(d, kv)).astype(self.dtype)
+            p[f"l{i}.wv"] = rng.normal(0.0, 0.02, size=(d, kv)).astype(self.dtype)
             p[f"l{i}.wo"] = rng.normal(0.0, out_std, size=(d, d)).astype(self.dtype)
             p[f"l{i}.ln2"] = np.ones(d, dtype=self.dtype)
+            # SwiGLU：门控支 wg + 值支 w1，两路逐元素相乘后过 w2
             p[f"l{i}.w1"] = rng.normal(0.0, 0.02, size=(d, ff)).astype(self.dtype)
+            p[f"l{i}.wg"] = rng.normal(0.0, 0.02, size=(d, ff)).astype(self.dtype)
             p[f"l{i}.w2"] = rng.normal(0.0, out_std, size=(ff, d)).astype(self.dtype)
         p["ln_f"] = np.ones(d, dtype=self.dtype)
         self.params = p
@@ -162,6 +195,8 @@ class SelfLM:
             ids = ids[None, :]
         B, T = ids.shape
         d, H, Dh, eps = c["d_model"], c["n_heads"], self.dh, c["eps"]
+        Hkv = c["n_kv_heads"]
+        rep = H // Hkv
         P = self.params
         x = P["wte"][ids]                                  # (B,T,d)
         scale = 1.0 / math.sqrt(Dh)
@@ -169,11 +204,11 @@ class SelfLM:
             pre = f"l{li}."
             h, ln1_cache = _rmsnorm(x, P[pre + "ln1"], eps)
             q = h @ P[pre + "wq"]
-            k = h @ P[pre + "wk"]
+            k = h @ P[pre + "wk"]                              # (B,T,Hkv*Dh)
             v = h @ P[pre + "wv"]
             q = q.reshape(B, T, H, Dh).transpose(0, 2, 1, 3)   # (B,H,T,Dh)
-            k = k.reshape(B, T, H, Dh).transpose(0, 2, 1, 3)
-            v = v.reshape(B, T, H, Dh).transpose(0, 2, 1, 3)
+            k = k.reshape(B, T, Hkv, Dh).transpose(0, 2, 1, 3)  # (B,Hkv,T,Dh)
+            v = v.reshape(B, T, Hkv, Dh).transpose(0, 2, 1, 3)
             q = _rope(q, self.cos, self.sin, start_pos)
             k = _rope(k, self.cos, self.sin, start_pos)
             if cache is not None:
@@ -185,27 +220,32 @@ class SelfLM:
             else:
                 k_all, v_all = k, v
             Tk = k_all.shape[2]
-            scores = np.einsum("bhtd,bhsd->bhts", q, k_all) * scale
+            # GQA：KV 头按组广播到 Q 头（只在算分时扩展，缓存与参数始终是 kv 份）
+            k_rep = np.repeat(k_all, rep, axis=1)
+            v_rep = np.repeat(v_all, rep, axis=1)
+            scores = np.einsum("bhtd,bhsd->bhts", q, k_rep) * scale
             qpos = start_pos + np.arange(T)[:, None]
             kpos = np.arange(Tk)[None, :]
             mask = kpos > qpos                                       # (T,Tk)
             scores = np.where(mask[None, None, :, :], -1e9, scores)
             p = _softmax(scores, axis=-1)
-            ctx = np.einsum("bhts,bhsd->bthd", p, v_all)             # (B,T,H,Dh)
+            ctx = np.einsum("bhts,bhsd->bthd", p, v_rep)             # (B,T,H,Dh)
             attn_in = ctx.reshape(B, T, d)
             x_mid = x + attn_in @ P[pre + "wo"]
             h2, ln2_cache = _rmsnorm(x_mid, P[pre + "ln2"], eps)
             a_raw = h2 @ P[pre + "w1"]
             lim = float(c.get("act_limit") or 0.0)
             a = np.clip(a_raw, -lim, lim) if lim > 0 else a_raw
-            u = _gelu(a)
+            g_raw = h2 @ P[pre + "wg"]
+            u = _silu(a) * g_raw                                     # SwiGLU 门控
             x = x_mid + u @ P[pre + "w2"]
             if tape is not None:
                 tape.append({
-                    "x_in": x_mid - (attn_in @ P[pre + "wo"]) if False else None,  # 占位，下面写入真实值
+                    "x_in": None,
                     "ln1_cache": ln1_cache, "h": h, "q": q, "k_all": k_all, "v_all": v_all, "p": p,
+                    "k_rep": k_rep, "v_rep": v_rep,
                     "attn_in": attn_in, "x_mid": x_mid, "ln2_cache": ln2_cache, "h2": h2,
-                    "a": a, "a_raw": a_raw, "u": u,
+                    "a": a, "a_raw": a_raw, "g_raw": g_raw, "u": u,
                 })
                 tape[-1]["x_prev"] = ln1_cache[0]
         xf, lnf_cache = _rmsnorm(x, P["ln_f"], eps)
@@ -239,10 +279,20 @@ class SelfLM:
             return 0.0, {k: np.zeros_like(v) for k, v in P.items()}
         probs = _softmax(logits2[valid], axis=-1)
         rows = np.arange(n_valid)
-        loss = float(-np.mean(np.log(np.maximum(probs[rows, tg[valid]], 1e-12))))
+        tgv = tg[valid]
+        # 损失写死为：交叉熵 + 标签平滑(LABEL_SMOOTHING) + z-loss(Z_LOSS * lse^2)
+        lse = np.log(np.sum(np.exp(logits2[valid] - logits2[valid].max(axis=1, keepdims=True)),
+                            axis=1)) + logits2[valid].max(axis=1)
+        nll = -np.log(np.maximum(probs[rows, tgv], 1e-12))
+        smooth = -np.mean(np.log(np.maximum(probs, 1e-12)), axis=1)
+        loss_vec = (1.0 - LABEL_SMOOTHING) * nll + LABEL_SMOOTHING * smooth
+        z_vec = Z_LOSS * (lse ** 2)
+        loss = float(np.mean(loss_vec + z_vec))
         dlogits = np.zeros_like(logits2)
-        dl = probs
-        dl[rows, tg[valid]] -= 1.0
+        dl = probs.copy()
+        dl[rows, tgv] -= 1.0
+        dl = (1.0 - LABEL_SMOOTHING) * dl + LABEL_SMOOTHING * (probs - 1.0 / V)
+        dl += (2.0 * Z_LOSS * lse)[:, None] * probs
         dl /= n_valid
         dlogits[valid] = dl
         dlogits = dlogits.reshape(B, T, V).astype(self.dtype)
@@ -255,6 +305,8 @@ class SelfLM:
         grads["ln_f"] += dlnf
 
         scale = 1.0 / math.sqrt(Dh)
+        Hkv = c["n_kv_heads"]
+        rep = H // Hkv
         for li in range(c["n_layers"] - 1, -1, -1):
             pre = f"l{li}."
             t = tape[li]
@@ -265,38 +317,48 @@ class SelfLM:
             attn_in = t["attn_in"]
             p = t["p"]
             q, k_all, v_all = t["q"], t["k_all"], t["v_all"]
-            # ---- MLP 残差 ----
-            d_w2 = u.reshape(-1, c["d_ff"]).T @ dx.reshape(-1, d)
-            grads[pre + "w2"] += d_w2.astype(self.dtype)
-            du = dx @ P[pre + "w2"].T
-            da = _gelu_backward(a, du)
+            k_rep = t["k_rep"]
+            v_rep = t["v_rep"]
+            # ---- MLP 残差（SwiGLU）----
+            grads[pre + "w2"] += u.reshape(-1, c["d_ff"]).T @ dx.reshape(-1, d)
+            du = dx @ P[pre + "w2"].T                          # (B,T,ff)
+            d_act = du * t["g_raw"]                            # 对 SiLU(a) 的梯度
+            d_g = du * _silu(a)                                # 对门控支 wg 的梯度
+            da = _silu_backward(a, d_act)
             lim = float(c.get("act_limit") or 0.0)
             if lim > 0:
                 da = da * (np.abs(t["a_raw"]) < lim)   # 限幅区外梯度为 0
             grads[pre + "w1"] += h2.reshape(-1, d).T @ da.reshape(-1, c["d_ff"])
-            dh2 = da @ P[pre + "w1"].T
+            grads[pre + "wg"] += h2.reshape(-1, d).T @ d_g.reshape(-1, c["d_ff"])
+            dh2 = da @ P[pre + "w1"].T + d_g @ P[pre + "wg"].T
             dx_mid_from_mlp, dln2 = _rmsnorm_backward(dh2, t["ln2_cache"])
             grads[pre + "ln2"] += dln2
             dx_mid = dx + dx_mid_from_mlp                    # 对 x_mid 的总梯度
-            # ---- 注意力残差 ----
+            # ---- 注意力残差（GQA）----
             grads[pre + "wo"] += attn_in.reshape(-1, d).T @ dx_mid.reshape(-1, d)
             d_attn_in = dx_mid @ P[pre + "wo"].T               # (B,T,d)
             dctx = d_attn_in.reshape(B, T, H, Dh).transpose(0, 2, 1, 3)   # (B,H,T,Dh)
-            dp = np.einsum("bhtd,bhsd->bhts", dctx, v_all)     # (B,H,T,Tk)
+            dp = np.einsum("bhtd,bhsd->bhts", dctx, v_rep)     # (B,H,T,Tk)
             dot = np.sum(dp * p, axis=-1, keepdims=True)
             dsc = p * (dp - dot)                               # softmax 反向
             dscores = dsc * scale
-            dq = np.einsum("bhts,bhsd->bhtd", dscores, k_all)              # (B,H,T,Dh)
-            dk = np.einsum("bhts,bhtd->bhsd", dscores, q)                  # (B,H,Tk,Dh)
-            dv = np.einsum("bhts,bhtd->bhsd", p, dctx)                     # (B,H,Tk,Dh)
+            dq = np.einsum("bhts,bhsd->bhtd", dscores, k_rep)              # (B,H,T,Dh)
+            dk_rep = np.einsum("bhts,bhtd->bhsd", dscores, q)              # (B,H,Tk,Dh)
+            dv_rep = np.einsum("bhts,bhtd->bhsd", p, dctx)                 # (B,H,Tk,Dh)
+            if rep > 1:  # 同一 KV 头被 rep 个 Q 头共享 → 梯度按组求和
+                shp = dk_rep.shape
+                dk_all = dk_rep.reshape(shp[0], Hkv, rep, shp[2], shp[3]).sum(axis=2)
+                dv_all = dv_rep.reshape(shp[0], Hkv, rep, shp[2], shp[3]).sum(axis=2)
+            else:
+                dk_all, dv_all = dk_rep, dv_rep
             dq = _rope_backward(dq, self.cos, self.sin, 0)
-            dk = _rope_backward(dk, self.cos, self.sin, 0)
+            dk_all = _rope_backward(dk_all, self.cos, self.sin, 0)
             dq_flat = dq.transpose(0, 2, 1, 3).reshape(B, T, d)
-            dk_flat = dk.transpose(0, 2, 1, 3).reshape(B, T, d)
-            dv_flat = dv.transpose(0, 2, 1, 3).reshape(B, T, d)
+            dk_flat = dk_all.transpose(0, 2, 1, 3).reshape(B, T, Hkv * Dh)
+            dv_flat = dv_all.transpose(0, 2, 1, 3).reshape(B, T, Hkv * Dh)
             grads[pre + "wq"] += h.reshape(-1, d).T @ dq_flat.reshape(-1, d)
-            grads[pre + "wk"] += h.reshape(-1, d).T @ dk_flat.reshape(-1, d)
-            grads[pre + "wv"] += h.reshape(-1, d).T @ dv_flat.reshape(-1, d)
+            grads[pre + "wk"] += h.reshape(-1, d).T @ dk_flat.reshape(-1, Hkv * Dh)
+            grads[pre + "wv"] += h.reshape(-1, d).T @ dv_flat.reshape(-1, Hkv * Dh)
             dh = dq_flat @ P[pre + "wq"].T + dk_flat @ P[pre + "wk"].T + dv_flat @ P[pre + "wv"].T
             dx_prev_from_ln1, dln1 = _rmsnorm_backward(dh, t["ln1_cache"])
             grads[pre + "ln1"] += dln1
@@ -308,8 +370,9 @@ class SelfLM:
     # ------------------------------------------------------------------ 推理采样
     def _new_cache(self, batch: int = 1):
         c = self.cfg
-        return [[np.zeros((batch, c["n_heads"], c["max_seq"], self.dh), dtype=self.dtype),
-                 np.zeros((batch, c["n_heads"], c["max_seq"], self.dh), dtype=self.dtype)]
+        kv_heads = c.get("n_kv_heads") or c["n_heads"]
+        return [[np.zeros((batch, kv_heads, c["max_seq"], self.dh), dtype=self.dtype),
+                 np.zeros((batch, kv_heads, c["max_seq"], self.dh), dtype=self.dtype)]
                 for _ in range(c["n_layers"])]
 
     def generate(self, prompt_ids, *, max_new_tokens: int = 64, temperature: float = 0.8,

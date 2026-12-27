@@ -562,7 +562,6 @@ def _build_handler():
                 "tts_enabled": bool(form.get("tts_enabled")),
                 "tts_rate": int(form.get("tts_rate") or 0),
                 "selfmodel_enabled": bool(form.get("selfmodel_enabled", True)),
-                "selfmodel_mode": form.get("selfmodel_mode") or "complement",
                 "agent_shell": bool(form.get("agent_shell")),
                 "dragon_girl": dg_out,
                 "config_path": str(path),
@@ -576,7 +575,7 @@ def _build_handler():
             cfg = srv.config if isinstance(srv.config, dict) else {}
             form = su.form_from_config(cfg)
             for k in ("mode", "base_url", "api_model", "timeout_s", "copilot_model", "copilot_account",
-                      "tts_enabled", "tts_rate", "language", "selfmodel_enabled", "selfmodel_mode", "agent_shell"):
+                      "tts_enabled", "tts_rate", "language", "selfmodel_enabled", "agent_shell"):
                 if k in data:
                     form[k] = data[k]
             if data.get("clear_api_key"):

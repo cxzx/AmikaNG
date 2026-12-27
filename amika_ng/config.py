@@ -368,7 +368,8 @@ DEFAULT_CONFIG = {
     },
     "selfmodel": {
         "enabled": True,                      # Amika 自研小语言模型（原创手写 NumPy Transformer，进程内）
-        "mode": "complement",                 # complement（短句走自研，复杂/低置信升级本地大模型）/ own（自研优先）/ remote（只走大模型）
+        # 没有 mode / upgrade_logprob / log_escalations：自研模型只由自己作答，不升级给第三方，
+        # 判「答得不好」的门槛是 amika_ng/selfmodel/brain.py 里的写死常数 _DEGRADED_LOGPROB。
         "provider_name": "amika",
         "model_id": "amika-tiny-1",
         "store_dir": "data/selfmodel",        # 权重 model.npz / 分词器 / 收集到的对话 / 进化历史
@@ -379,8 +380,6 @@ DEFAULT_CONFIG = {
         "evolve_steps": 40,                   # `/selfmodel evolve` 每次续训步数
         "distill_steps": 60,                  # `selfmodel distill` 教师蒸馏续训步数
         "rollback_tolerance": 0.001,          # 新验证损失比旧值差超过该值就回滚
-        "upgrade_logprob": -0.55,             # 自研回答平均对数概率低于该值 → 升级给本地大模型
-        "log_escalations": True,              # 把升级/失败样本记进 research_log.jsonl 供自我科研使用
         "max_new_tokens": 96,
         "temperature": 0.75,
         "top_k": 40,

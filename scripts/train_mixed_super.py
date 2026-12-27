@@ -54,6 +54,8 @@ def main() -> int:
     ap.add_argument("--lr", type=float, default=0.002)
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--seed", type=int, default=20261227)
+    ap.add_argument("--fresh", action="store_true",
+                    help="从零初始化（换架构后旧权重形状不兼容，必须用这个）")
     ap.add_argument("--out", default="eval/reports/staged_mixed.json")
     a = ap.parse_args()
 
@@ -85,11 +87,11 @@ def main() -> int:
 
     t0 = time.time()
     res = train_mod.train_from_config(cfg, steps=a.steps, lr=a.lr, batch=a.batch,
-                                      store_dir=str(dst), fresh=False, seed=a.seed,
+                                      store_dir=str(dst), fresh=a.fresh, seed=a.seed,
                                       extra_pairs=pairs)
     dt = round(time.time() - t0, 1)
-    report = {"mode": "mixed_replay", "passages": len(pairs), "conversations": conv,
-              "steps": a.steps, "lr": a.lr, "sec": dt, "result": res}
+    report = {"mode": "mixed_replay" + ("_fresh" if a.fresh else ""), "passages": len(pairs),
+              "conversations": conv, "steps": a.steps, "lr": a.lr, "sec": dt, "result": res}
     out = ROOT / a.out
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")

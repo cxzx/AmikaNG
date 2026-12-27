@@ -156,13 +156,12 @@ def test_brain_never_calls_router_when_self_answers(monkeypatch):
         def chat(self, *a, **k):
             raise AssertionError("自研回答路径不许调用 router（本地/云端模型）")
 
-    br = B.AmikaBrain({"selfmodel": {"mode": "own"}},
-                      router=BoomRouter(), backend=FakeBackend())
+    br = B.AmikaBrain({"selfmodel": {}}, backend=FakeBackend())
     monkeypatch.setattr(br, "_acceptable", lambda out: False)
-    monkeypatch.setattr(br, "_log_escalation", lambda *a, **k: None)
     res = br.chat([{"role": "user", "content": "你好"}])
     assert res.content == "乱码答案"
     assert res.raw.get("degraded") is True
+    assert not hasattr(br, "router"), "大脑不该再持有任何第三方通路"
 
 
 def test_amika_only_service_rejects_third_party_models():

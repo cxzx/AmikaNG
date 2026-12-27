@@ -39,10 +39,10 @@
         CreateMutexW 单实例互斥（重复启动唤起已有龙女窗口），`run` 即桌宠主程序。
 
 0.11.0：自研 AI 模型 + 独立学术 / 独立科研能力并入同一进程——原创手写 NumPy 微型 Transformer
-       （amika_ng.selfmodel：自创字节级 BPE 分词器、RMSNorm+RoPE 因果注意力、手写反向传播与 AdamW、
-       KV cache 采样、进程内训练/续训/存取），与大模型互补的 AmikaBrain（三种模式 complement/own/remote、
-       质量阈值升级、升级日志），自我进化（对话语料自动收集、验证集比较 promote/rollback、自科研蒸馏
-       失败样本、代码进化提案+沙盒测试+备份回滚）；独立科研包（amika_ng.research：自写统计检验
+       （amika_ng.selfmodel：自创字节级 BPE 分词器、RMSNorm+RoPE+GQA 因果注意力 + SwiGLU、手写反向传播
+       与 AdamW、KV cache 采样、进程内训练/续训/存取），单核作答的 AmikaBrain（无模式切换、无第三方
+       兜底，答不好就如实记 degraded），自我进化（对话语料自动收集、验证集比较 promote/rollback、自科研
+       蒸馏失败样本、代码进化提案+沙盒测试+备份回滚）；独立科研包（amika_ng.research：自写统计检验
        t/ANOVA/卡方/相关/回归/功效/CI、台账式项目 store、文献检索、论文精读、实验设计、数据分析、
        报告撰写、同行评议、自主研究循环、自科研）；CLI 新增 `selfmodel` 与 `research` 子命令，
        助手新增 /evolve /research /paper /brain 指令，设置中心新增两套配置区。
@@ -56,7 +56,7 @@
        latex/rebuttal/screen/prisma/grade/agenda/plot；助手新增 /draft /agenda 指令。
 
 0.13.0：教师蒸馏 + 5000 本书级本地书库——selfmodel.distill：把更强教师模型（OpenAI 兼容接口 / 本地大模型 /
-       自研互补大脑）的输出或用户合法导出的教师对话（OpenAI messages JSON/JSONL、ShareGPT、Alpaca、
+       自研大脑）的输出或用户合法导出的教师对话（OpenAI messages JSON/JSONL、ShareGPT、Alpaca、
        {user,assistant}、CSV、纯文本「用户：/助手：」对话、目录批量）解析 → 清洗（空/过短/过长/拒答/去重，
        并与已有语料去重）→ 写入 conversations.jsonl → 续训自研模型（备份权重，验证损失变差自动回滚，结果
        记入 evolve_history.jsonl）；也支持按主题自动向教师模型合成问答对（synthesize_pairs）。
