@@ -291,7 +291,7 @@ def distill_stage_pairs(cfg=None, paths=None, *, min_pairs: int = 40,
     """
     pairs: list = []
     seen = set()
-    counts = {"conversations": 0, "files": 0, "teacher_pairs": 0}
+    counts = {"conversations": 0, "files": 0, "teacher_pairs": 0, "selfmade": 0}
 
     def _add(u, a, bucket):
         u = str(u or "").strip()
@@ -347,6 +347,13 @@ def distill_stage_pairs(cfg=None, paths=None, *, min_pairs: int = 40,
         from ..supertrain import TEACHER_PAIRS  # 延迟导入，避免循环依赖
         for u, a in TEACHER_PAIRS:
             _add(u, a, "teacher_pairs")
+    except Exception:
+        pass
+
+    try:
+        from . import selfmade_corpus  # 自造语料：规则生成，可复现、不含第三方内容
+        for u, a in selfmade_corpus.all_pairs():
+            _add(u, a, "selfmade")
     except Exception:
         pass
 

@@ -44,3 +44,15 @@ def test_distill_stage_explicitly_optional(tmp_path):
     pairs, meta = T.distill_stage_pairs({}, _paths(tmp_path), min_pairs=10_000, required=False)
     assert meta["required"] is False
     assert meta["pairs"] == len(pairs)
+
+def test_selfmade_corpus_feeds_distill_stage(tmp_path):
+    """自造语料（规则生成，不抄第三方）要进蒸馏阶段，并带正确答案。"""
+    from amika_ng.selfmodel import selfmade_corpus as SC
+
+    pairs = SC.all_pairs()
+    assert len(pairs) >= 100
+    table = dict(pairs)
+    for a, b in SC.CHECK_PRODUCTS:
+        assert table[f"{a} 乘以 {b} 等于多少？"] == f"{a} × {b} = {a * b}"
+    _, meta = T.distill_stage_pairs({}, _paths(tmp_path))
+    assert meta["sources"].get("selfmade", 0) >= 100
