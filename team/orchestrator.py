@@ -2944,6 +2944,20 @@ def cmd_files(a) -> None:
 
 
 def cmd_meeting(_a) -> None:
+    # 站会前先自检：老板 2026-12-27 要求"这类问题让团队自己查自己修"。
+    # 自检放在站会之前，日报里才有"机器先查到了什么、修了什么"，而不是等人追问。
+    selfcheck_md = ""
+    try:
+        sc = HERE / "ops" / "selfcheck.py"
+        if sc.exists():
+            r = subprocess.run([sys.executable, str(sc), "--fix", "--quiet"],
+                               cwd=str(HERE), capture_output=True, text=True, timeout=600)
+            rep = Path(r"D:\AmikaNG\docs\team") / f"自检-{datetime.now():%Y-%m-%d}.md"
+            if rep.exists():
+                selfcheck_md = rep.read_text(encoding="utf-8", errors="ignore")
+            journal("selfcheck_in_meeting", rc=r.returncode, md=str(rep) if rep.exists() else "")
+    except Exception as exc:  # noqa: BLE001  自检坏了不能挡站会
+        journal("selfcheck_in_meeting_fail", err=repr(exc)[:160])
     parts = []
     for m in CFG["members"]:
         q = ("今天站会：用 3 条汇报——① 昨天/上轮做了什么（有产出就给路径）② 现在卡在哪 "
@@ -2983,7 +2997,8 @@ def cmd_meeting(_a) -> None:
                             f"| {slot['tokens']:,} | ¥{slot['yuan']:.4f} |")
     usage_body = "\n".join(usage_md)
     path = DAILY / f"{datetime.now():%Y-%m-%d}-站会.md"
-    path.write_text(f"# {CFG['team_name']} 站会 {now()}\n\n{body}\n\n---\n\n## PMO 汇总\n\n{pmo}\n\n---\n\n{usage_body}\n",
+    path.write_text(f"# {CFG['team_name']} 站会 {now()}\n\n{body}\n\n---\n\n## PMO 汇总\n\n{pmo}\n\n---\n\n{usage_body}"
+                    + (f"\n\n---\n\n{selfcheck_md}" if selfcheck_md else "") + "\n",
                     encoding="utf-8")
     print(f"日报：{path}")
 
