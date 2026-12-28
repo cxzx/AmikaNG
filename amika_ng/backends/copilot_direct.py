@@ -1074,6 +1074,127 @@ _EMPTY_ACK_RE = re.compile(
 )
 
 
+def _tool_specs(tools: Optional[list]) -> tuple[list[dict], set[str]]:
+    """把 OpenAI tools 列表收敛成提示词用的简洁工具清单。"""
+    specs: list[dict] = []
+    names: set[str] = set()
+    for item in tools or []:
+        if not isinstance(item, dict):
+            continue
+        fn = item.get("function") if isinstance(item.get("function"), dict) else item
+        name = str(fn.get("name") or item.get("name") or "").strip()
+        if not name or name in names:
+            continue
+        params = fn.get("parameters") or fn.get("input_schema") or item.get("parameters") or {}
+        if not isinstance(params, dict):
+            params = {}
+        spec = {
+            "name": name,
+            "description": str(fn.get("description") or item.get("description") or "").strip()[:1200],
+            "parameters": params,
+        }
+        specs.append(spec)
+        names.add(name)
+    return specs, names
+
+
+def _inject_tool_prompt(prompt: str, tools: Optional[list]) -> tuple[str, set[str]]:
+    """Copilot 直连聊天通道没有原生 tools 参数，用严格的 JSON 协议在提示层桥接。"""
+    specs, names = _tool_specs(tools)
+    if not specs:
+        return prompt, names
+    rules = [
+        "【工具调用规则·必须遵守】",
+        "你可以使用以下工具（JSON Schema）：",
+        json.dumps(specs, ensure_ascii=False),
+        "需要调用工具时，只输出一个 JSON 对象，不要 markdown 代码块、不要额外解释，格式：",
+        '{"tool_calls":[{"name":"工具名","arguments":{参数对象}}]}',
+        "可以一次调用多个工具；不需要调用工具时直接正常回答，不要输出工具 JSON。",
+        "收到【工具结果】后，根据结果继续回答；若还需要下一步操作，可继续按上述格式调用下一个工具。",
+    ]
+    return prompt + "\n\n" + "\n".join(rules), names
+
+
+def _iter_json_objects(text: str):
+    """从模型回复中尽量稳地提取 JSON 对象（容忍代码块和前后解释文字）。"""
+    raw = (text or "").strip()
+    if not raw:
+        return
+    try:
+        obj = json.loads(raw)
+        yield obj
+        return
+    except Exception:
+        pass
+    for m in re.finditer(r"```(?:json)?\s*([\s\S]*?)```", raw, re.IGNORECASE):
+        try:
+            yield json.loads(m.group(1).strip())
+        except Exception:
+            continue
+    decoder = json.JSONDecoder()
+    idx = 0
+    seen = 0
+    while idx < len(raw) and seen < 8:
+        pos = raw.find("{", idx)
+        if pos < 0:
+            break
+        try:
+            obj, end = decoder.raw_decode(raw[pos:])
+            yield obj
+            seen += 1
+            idx = pos + max(1, end)
+        except Exception:
+            idx = pos + 1
+
+
+def parse_tool_calls(text: str, tools: Optional[list]) -> list[dict]:
+    """解析 Copilot 回复里的工具调用 JSON，转成 OpenAI tool_calls；非法/未知工具一律忽略。"""
+    specs, names = _tool_specs(tools)
+    if not specs:
+        return []
+    entries: list = []
+    for obj in _iter_json_objects(text):
+        if isinstance(obj, list):
+            entries.extend(obj)
+            continue
+        if not isinstance(obj, dict):
+            continue
+        calls = obj.get("tool_calls")
+        if isinstance(calls, list):
+            entries.extend(calls)
+            continue
+        if obj.get("name") and any(k in obj for k in ("arguments", "parameters", "input", "args")):
+            entries.append(obj)
+    out: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for entry in entries:
+        if len(out) >= 12 or not isinstance(entry, dict):
+            continue
+        fn = entry.get("function") if isinstance(entry.get("function"), dict) else entry
+        name = str(fn.get("name") or entry.get("name") or "").strip()
+        if not name or name not in names:
+            continue
+        args = fn.get("arguments", fn.get("parameters", fn.get("input", fn.get("args", {}))))
+        if isinstance(args, str):
+            try:
+                args = json.loads(args) if args.strip() else {}
+            except Exception:
+                args = {"value": args}
+        if not isinstance(args, dict):
+            args = {"value": args}
+        args_json = json.dumps(args, ensure_ascii=False, sort_keys=True)
+        key = (name, args_json)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({
+            "id": "call_" + uuid.uuid4().hex[:24],
+            "type": "function",
+            "function": {"name": name, "arguments": args_json},
+        })
+    return out
+
+
 def flatten_messages(messages: list, *, max_chars: int = 12000) -> str:
     """把 OpenAI 风格的 messages 列表压平成一段发给 Copilot 的文本。"""
     system_parts: list[str] = []
@@ -1086,15 +1207,34 @@ def flatten_messages(messages: list, *, max_chars: int = 12000) -> str:
         if isinstance(content, list):
             content = "\n".join(str(p.get("text") if isinstance(p, dict) else p) for p in content if p is not None)
         text = str(content or "").strip()
-        if not text:
-            continue
+        tc_text = ""
+        if role == "assistant" and isinstance(m.get("tool_calls"), list):
+            bits = []
+            for tc in m.get("tool_calls") or []:
+                if not isinstance(tc, dict):
+                    continue
+                fn = tc.get("function") if isinstance(tc.get("function"), dict) else tc
+                nm = str(fn.get("name") or "").strip()
+                if nm:
+                    bits.append(f"{nm}({fn.get('arguments') or '{}'})")
+            if bits:
+                tc_text = "（调用工具：" + "；".join(bits) + "）"
+        if not text and not tc_text:
+            if role == "tool":
+                text = "（空工具结果）"
+            else:
+                continue
         if role == "system":
             system_parts.append(text)
         elif role == "assistant":
+            full = (text + ("\n" if text and tc_text else "") + tc_text).strip()
             # 丢掉"明白/已了解…请发送具体任务"这类空确认：它们会把模型带进复读循环
-            if _EMPTY_ACK_RE.search(text) and len(text) <= 400:
+            if _EMPTY_ACK_RE.search(full) and len(full) <= 400:
                 continue
-            turns.append(("助手", text))
+            turns.append(("助手", full))
+        elif role == "tool":
+            nm = str(m.get("name") or m.get("tool_call_id") or "").strip()
+            turns.append(("工具结果", (f"[{nm}] " if nm else "") + (text or "{}")))
         else:
             turns.append(("用户", text))
     if not turns:
@@ -1358,22 +1498,30 @@ class CopilotDirectBackend:
     def chat(self, messages, *, max_tokens: Optional[int] = None, temperature: Optional[float] = None,
              tools: Optional[list] = None, **kwargs: object) -> ChatResult:
         prompt = flatten_messages(messages)
+        prompt, _ = _inject_tool_prompt(prompt, tools)
         override_model = self._call_model_choice(kwargs.get("model"))
         use_model = override_model or self.model_choice
         override_thinking = kwargs.get("thinking_level")
         use_thinking = (str(override_thinking).strip() if override_thinking else self.thinking_level)
         text = clean_citations(self._run(prompt, model_choice=use_model, thinking_level=use_thinking) or "")
+        tool_calls = parse_tool_calls(text, tools)
         usage = {"prompt_tokens": max(1, len(prompt) // 3), "completion_tokens": max(1, len(text) // 3),
                  "total_tokens": max(1, len(prompt) // 3) + max(1, len(text) // 3)}
         routing = resolve_model_routing(use_model, scenario=self.scenario_override,
                                         license_type=self.license_override,
                                         thinking_level=use_thinking)
         model_id = "copilot" if use_model == AUTO_MODEL else use_model
-        return ChatResult(content=text, finish_reason="stop", usage=usage, model=model_id,
-                          raw={"provider": "copilot", "transport": "direct_ws",
-                               "model": use_model, "tone": routing["tone"],
-                               "scenario": routing["scenario"], "license_type": routing["license_type"],
-                               "thinking_level": routing.get("thinking_level") or ""})
+        raw = {"provider": "copilot", "transport": "direct_ws",
+               "model": use_model, "tone": routing["tone"],
+               "scenario": routing["scenario"], "license_type": routing["license_type"],
+               "thinking_level": routing.get("thinking_level") or ""}
+        if tool_calls:
+            raw["choices"] = [{"index": 0, "finish_reason": "tool_calls",
+                               "message": {"role": "assistant", "content": None,
+                                           "tool_calls": tool_calls}}]
+            return ChatResult(content="", finish_reason="tool_calls", usage=usage,
+                              model=model_id, raw=raw)
+        return ChatResult(content=text, finish_reason="stop", usage=usage, model=model_id, raw=raw)
 
     def stream_chat(self, messages, *, max_tokens: Optional[int] = None, temperature: Optional[float] = None,
                     tools: Optional[list] = None, **kwargs: object) -> Iterator[StreamChunk]:
@@ -1383,6 +1531,24 @@ class CopilotDirectBackend:
         override_thinking = kwargs.get("thinking_level")
         use_thinking = (str(override_thinking).strip() if override_thinking else self.thinking_level)
         out_model = "copilot" if use_model == AUTO_MODEL else use_model
+        if tools:
+            # 工具请求需要先看完整 JSON 才能判断是否 tool_calls，整段生成后再按协议吐出
+            res = self.chat(messages, max_tokens=max_tokens, temperature=temperature,
+                            tools=tools, **kwargs)
+            raw = res.raw if isinstance(res.raw, dict) else {}
+            choice = (raw.get("choices") or [{}])[0] or {}
+            calls = ((choice.get("message") or {}).get("tool_calls")
+                     if isinstance(choice, dict) else None) or []
+            if calls:
+                yield StreamChunk(tool_calls=calls, model=out_model)
+                yield StreamChunk(done=True, finish_reason="tool_calls", usage=res.usage,
+                                  model=out_model)
+                return
+            text = res.content or ""
+            if text:
+                yield StreamChunk(delta=text, model=out_model)
+            yield StreamChunk(done=True, finish_reason="stop", usage=res.usage, model=out_model)
+            return
         queue: list[str] = []
         done_evt = threading.Event()
         state: dict = {"err": None}
