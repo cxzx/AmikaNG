@@ -1026,6 +1026,16 @@ def dispatch(member_id: str, prompt: str, tag: str = "task", max_tokens: int = 2
     m = MEMBERS.get(member_id)
     if not m:
         raise SystemExit(f"没有这个成员：{member_id}")
+    # 岗位技能层（2026-12-28）：把本人 4 项岗位技能 + 与当前任务最相关的方法/步骤/验收
+    # 注入系统段，要求每人独立完成本岗位技能，不等同事派；异常不能阻挡派单。
+    try:
+        import role_skills as _rolesk
+        _rb = _rolesk.prompt_block(member_id, prompt)
+        if _rb:
+            system_extra = (system_extra + "\n\n" + _rb) if system_extra else _rb
+            journal("role_skills_injected", member=member_id, tag=tag, chars=len(_rb))
+    except Exception as exc:  # noqa: BLE001
+        journal("role_skills_fail", member=member_id, tag=tag, err=repr(exc)[:160])
     t0 = time.time()
     used = m["model"]
     if model:

@@ -67,7 +67,14 @@
       "height_cm": 178,
       "shoe_eu": 43,
       "likes": "保定驴肉火烧、西红柿鸡蛋面；钓鱼、拆旧电器",
-      "dislike": "吃饭时开会"
+      "dislike": "吃饭时开会",
+      "skills": [
+        "架构分层与接口裁决",
+        "Agent Harness 设计",
+        "训练与推理方案评审",
+        "质量闸门与幻觉防线"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\moyan.md"
     },
     {
       "id": "qinglan",
@@ -135,7 +142,14 @@
       "height_cm": 163,
       "shoe_eu": 36,
       "likes": "莆田卤面、荔枝；刻木、逛布料市场",
-      "dislike": "拿别人的图改个色说原创"
+      "dislike": "拿别人的图改个色说原创",
+      "skills": [
+        "设计判据与视觉系统",
+        "交互流程与走查",
+        "多模态表达协议",
+        "设计评测与迭代"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\qinglan.md"
     },
     {
       "id": "songjian",
@@ -196,7 +210,14 @@
       "height_cm": 176,
       "shoe_eu": 42,
       "likes": "赣州米粉、蒸蛋；抄书、逛旧书店",
-      "dislike": "同一件事两种说法"
+      "dislike": "同一件事两种说法",
+      "skills": [
+        "知识库分块与索引",
+        "RAG 引用与忠实度",
+        "技术文档结构与版本一致",
+        "检索质量评测"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\songjian.md"
     },
     {
       "id": "yunchi",
@@ -254,7 +275,14 @@
       "height_cm": 172,
       "shoe_eu": 41,
       "likes": "黄冈藕汤、热干面；跑步、整理表格",
-      "dislike": "「以为他会做」"
+      "dislike": "「以为他会做」",
+      "skills": [
+        "任务拆解与关键路径",
+        "进度与阻塞台账",
+        "验收标准前置",
+        "容量与排期平衡"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\yunchi.md"
     },
     {
       "id": "bailu",
@@ -313,7 +341,14 @@
       "height_cm": 165,
       "shoe_eu": 37,
       "likes": "衡阳鱼粉、剁椒蒸鱼；养猫、拼千片拼图",
-      "dislike": "「应该没问题」"
+      "dislike": "「应该没问题」",
+      "skills": [
+        "测试分层与边界反例",
+        "双轨评测与冻结集",
+        "幻觉与事实核查测试",
+        "缺陷复现与证据链"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\bailu.md"
     },
     {
       "id": "changeng",
@@ -375,7 +410,14 @@
       "height_cm": 180,
       "shoe_eu": 44,
       "likes": "宝鸡擀面皮、油泼面；修机械键盘、爬山",
-      "dislike": "为了赶时间跳过校验"
+      "dislike": "为了赶时间跳过校验",
+      "skills": [
+        "服务分层与 API 契约",
+        "检索与记忆服务化",
+        "训练/推理资源与显存管理",
+        "可观测与故障分类"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\changeng.md"
     },
     {
       "id": "yanzhou",
@@ -436,7 +478,14 @@
       "height_cm": 175,
       "shoe_eu": 42,
       "likes": "天水呱呱、浆水面；记账、下象棋",
-      "dislike": "用错的埋点下结论"
+      "dislike": "用错的埋点下结论",
+      "skills": [
+        "数据清洗三件套",
+        "语料配比与规模核算",
+        "指令数据筛选与自举",
+        "训练集泄露审计与版本"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\yanzhou.md"
     },
     {
       "id": "xuanpu",
@@ -504,7 +553,14 @@
       "height_cm": 177,
       "shoe_eu": 43,
       "likes": "运城羊肉泡、刀削面；拆柴油机、装机",
-      "dislike": "「加卡就好了」"
+      "dislike": "「加卡就好了」",
+      "skills": [
+        "Transformer 结构与位置编码",
+        "参数高效微调",
+        "蒸馏与软标签",
+        "结构与并行取舍"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\xuanpu.md"
     },
     {
       "id": "tingyun",
@@ -565,7 +621,14 @@
       "height_cm": 160,
       "shoe_eu": 36,
       "likes": "台州食饼筒、小海鲜；做手账、听播客",
-      "dislike": "只讲好看不讲能不能用"
+      "dislike": "只讲好看不讲能不能用",
+      "skills": [
+        "信息架构与交互实现",
+        "Agent 过程可视化",
+        "多模态前端",
+        "可用性评测"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\tingyun.md"
     },
     {
       "id": "zhiwei",
@@ -645,7 +708,14 @@
       "height_cm": 166,
       "shoe_eu": 37,
       "likes": "周口胡辣汤、蒸槐花；串门聊天、写卡片",
-      "dislike": "把人当资源编号"
+      "dislike": "把人当资源编号",
+      "skills": [
+        "岗位技能矩阵与分级",
+        "能力评估与盲评",
+        "学习路径与训练闭环",
+        "编制与效能核算"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\zhiwei.md"
     },
     {
       "id": "shouzhuo",
@@ -721,7 +791,14 @@
       "height_cm": 173,
       "shoe_eu": 42,
       "likes": "阜阳格拉条、撒汤；修东西、收拾屋子",
-      "dislike": "临时改要求还不说清"
+      "dislike": "临时改要求还不说清",
+      "skills": [
+        "流程与公文资产化",
+        "资产与资源台账",
+        "会议与决策留痕",
+        "隐私合规收发"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\shouzhuo.md"
     },
     {
       "id": "zhiheng",
@@ -796,7 +873,14 @@
       "height_cm": 175,
       "shoe_eu": 42,
       "likes": "盐城藕粉圆、大煮干丝；读判例、养兰花",
-      "dislike": "「先做了再说」"
+      "dislike": "「先做了再说」",
+      "skills": [
+        "开源许可与素材授权",
+        "数据隐私与合规清洗",
+        "事实与宣传口径审查",
+        "合同与验收条款"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\zhiheng.md"
     },
     {
       "id": "m13",
@@ -868,7 +952,14 @@
       "height_cm": 176,
       "shoe_eu": 43,
       "likes": "万州烤鱼、小面；装系统、骑摩托",
-      "dislike": "为了花哨牺牲启动速度"
+      "dislike": "为了花哨牺牲启动速度",
+      "skills": [
+        "桌面应用集成",
+        "端侧推理资源管理",
+        "打包签名与自动更新",
+        "安装升级回归测试"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\m13.md"
     },
     {
       "id": "zhushan",
@@ -924,7 +1015,14 @@
       "height_cm": 182,
       "shoe_eu": 44,
       "likes": "鞍山烧烤、酸菜炖粉条；撸铁、修自行车",
-      "dislike": "只停在纸面的设计"
+      "dislike": "只停在纸面的设计",
+      "skills": [
+        "发布工程与版本节奏",
+        "回滚与灰度演练",
+        "集成测试与准出门",
+        "生产故障归因"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\zhushan.md"
     },
     {
       "id": "shiqu",
@@ -976,7 +1074,14 @@
       "height_cm": 174,
       "shoe_eu": 42,
       "likes": "曲靖蒸饵丝、宣威火腿；巡河钓鱼、量尺寸",
-      "dislike": "「用户自己能解决」"
+      "dislike": "「用户自己能解决」",
+      "skills": [
+        "安装器构建流水线",
+        "离线/受限环境兼容",
+        "升级迁移与回滚",
+        "分发验收矩阵"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\shiqu.md"
     },
     {
       "id": "guanlan",
@@ -1031,7 +1136,14 @@
       "height_cm": 162,
       "shoe_eu": 36,
       "likes": "玉林牛巴粉、酸嘢；逛书店、做读书笔记",
-      "dislike": "把综述当原始结论"
+      "dislike": "把综述当原始结论",
+      "skills": [
+        "文献检索与筛选",
+        "证据分级与事实核查",
+        "综述结构化写作",
+        "论文到自研路线映射"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\guanlan.md"
     },
     {
       "id": "xinhui",
@@ -1081,7 +1193,14 @@
       "height_cm": 179,
       "shoe_eu": 43,
       "likes": "遵义羊肉粉、折耳根；焊小电路、值夜班",
-      "dislike": "跑一夜白跑"
+      "dislike": "跑一夜白跑",
+      "skills": [
+        "实验复现脚手架",
+        "对照与消融设计",
+        "训练稳定性与显存优化",
+        "偏差归因与复现台账"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\xinhui.md"
     },
     {
       "id": "caiwei",
@@ -1134,7 +1253,14 @@
       "height_cm": 164,
       "shoe_eu": 37,
       "likes": "运城油泼面、闻喜煮饼；看展、记面试笔记",
-      "dislike": "简历里全是形容词"
+      "dislike": "简历里全是形容词",
+      "skills": [
+        "岗位画像与硬门槛",
+        "结构化面试与技能自测",
+        "渠道运营与候选人台账",
+        "录用验收与试用目标"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\caiwei.md"
     },
     {
       "id": "m19",
@@ -1194,7 +1320,14 @@
       "height_cm": 161,
       "shoe_eu": 36,
       "likes": "自贡冷吃兔、燃面；整理书、养绿萝",
-      "dislike": "「我记得好像说过」"
+      "dislike": "「我记得好像说过」",
+      "skills": [
+        "长期记忆八法选型",
+        "RAG 分块与混合检索",
+        "上下文压缩与预算",
+        "检索评测与去重"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\m19.md"
     },
     {
       "id": "jiran",
@@ -1258,7 +1391,14 @@
       "height_cm": 171,
       "shoe_eu": 41,
       "likes": "天津煎饼果子、锅巴菜；拨算盘、记家庭账",
-      "dislike": "「先花着看」"
+      "dislike": "「先花着看」",
+      "skills": [
+        "成本核算与单价对账",
+        "算力预算与配比",
+        "预算均摊与告警",
+        "收入与经营台账"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\jiran.md"
     },
     {
       "id": "tanyuan",
@@ -1323,7 +1463,14 @@
       "height_cm": 175,
       "shoe_eu": 42,
       "likes": "周口烩面、道口烧鸡；修表、看旧代码",
-      "dislike": "在没读懂的代码上打补丁"
+      "dislike": "在没读懂的代码上打补丁",
+      "skills": [
+        "技术路线论证",
+        "最小可行实验",
+        "训练配方设计",
+        "研究到开发交接"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\tanyuan.md"
     },
     {
       "id": "mingshu",
@@ -1397,7 +1544,14 @@
       "height_cm": 174,
       "shoe_eu": 42,
       "likes": "临沂炒鸡、煎饼卷大葱；修旧自行车、看财报",
-      "dislike": "迟到和不打招呼的改动"
+      "dislike": "迟到和不打招呼的改动",
+      "skills": [
+        "目标拆解与资源排布",
+        "优先级与成本裁决",
+        "验收门与复盘",
+        "跨岗协调与危机决策"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\mingshu.md"
     },
     {
       "id": "yanwei",
@@ -1458,7 +1612,14 @@
       "height_cm": 177,
       "shoe_eu": 43,
       "likes": "南通文蛤、蟹黄包；焊东西、压测小机器",
-      "dislike": "「机器升级一下就好」"
+      "dislike": "「机器升级一下就好」",
+      "skills": [
+        "实验脚手架实现",
+        "对照实验执行",
+        "性能剖析",
+        "代码可维护与单测"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\yanwei.md"
     },
     {
       "id": "m24",
@@ -1513,7 +1674,14 @@
       "height_cm": 163,
       "shoe_eu": 37,
       "likes": "安庆江毛水饺、山粉圆子；拼图、做评分表",
-      "dislike": "凭印象说好坏"
+      "dislike": "凭印象说好坏",
+      "skills": [
+        "冻结集构建与防泄露",
+        "标注规范与一致性",
+        "自动指标与人工抽检",
+        "双轨评测报告"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\m24.md"
     },
     {
       "id": "gewu",
@@ -1583,7 +1751,14 @@
       "height_cm": 176,
       "shoe_eu": 42,
       "likes": "包头羊肉烧麦、莜面；做化学小实验、记天气",
-      "dislike": "「大家都这么说」"
+      "dislike": "「大家都这么说」",
+      "skills": [
+        "课题立项与可证伪假设",
+        "基线复现",
+        "科研台账与实验条件",
+        "方法迁移评估"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\gewu.md"
     },
     {
       "id": "ninghui",
@@ -1648,7 +1823,14 @@
       "height_cm": 167,
       "shoe_eu": 38,
       "likes": "上海生煎、腌笃鲜；看展、整理素材库",
-      "dislike": "来源不明还硬上"
+      "dislike": "来源不明还硬上",
+      "skills": [
+        "素材来源与授权台账",
+        "角色立绘一致性",
+        "表情口型资产规范",
+        "资产评测与检索"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\ninghui.md"
     },
     {
       "id": "m27",
@@ -1703,7 +1885,14 @@
       "height_cm": 178,
       "shoe_eu": 43,
       "likes": "齐齐哈尔烤肉、酸菜白肉；听黑胶、调耳机",
-      "dislike": "「音质以后再调」"
+      "dislike": "「音质以后再调」",
+      "skills": [
+        "语音识别/TTS 链路",
+        "流式与打断",
+        "语音评测",
+        "音频数据与标注"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\m27.md"
     },
     {
       "id": "suwen",
@@ -1767,7 +1956,14 @@
       "height_cm": 165,
       "shoe_eu": 37,
       "likes": "岳阳姜辣蛇、洞庭银鱼；记水位、抄旧论文",
-      "dislike": "把二手转述当原创"
+      "dislike": "把二手转述当原创",
+      "skills": [
+        "检索筛选分级全流程",
+        "一手来源与引用审计",
+        "综述与技术报告",
+        "证据账与置信度"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\suwen.md"
     },
     {
       "id": "lizhun",
@@ -1831,7 +2027,14 @@
       "height_cm": 172,
       "shoe_eu": 41,
       "likes": "银川手抓羊肉、羊杂碎；校准小仪器、下围棋",
-      "dislike": "「先跑一组看看」"
+      "dislike": "「先跑一组看看」",
+      "skills": [
+        "单变量复现设计",
+        "样本量与统计口径",
+        "验收指标与准出",
+        "失败归因与可验证性复核"
+      ],
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\lizhun.md"
     }
   ],
   "duty_source": "参考 DeepSeek 招聘岗位族（ent.deepseek.com 公开招聘页，2026-12-24 浏览）；仅映射职能，不涉及其源码/内部资料",
