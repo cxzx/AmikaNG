@@ -1,0 +1,115 @@
+{
+  "model_path": "D:\\AmikaNG\\data\\supermodel\\model.npz",
+  "tokenizer_path": "D:\\AmikaNG\\data\\supermodel\\tokenizer.json",
+  "params": 1327680,
+  "vocab_size": 860,
+  "steps": 160,
+  "steps_total": 800,
+  "train_loss": 3.9039148330688476,
+  "val_loss": 3.920369113634344,
+  "val_loss_before": 4.472141670987033,
+  "pairs": 3512,
+  "train_pairs": 5336,
+  "val_pairs": 2078,
+  "collected_pairs": 2276,
+  "paper_pairs": 35,
+  "fulltext_pairs": 0,
+  "extended_pairs": 301,
+  "multimodal": true,
+  "modalities": [
+    "text",
+    "image_condition"
+  ],
+  "corpus_stats": {
+    "seed_pairs": 133,
+    "multilingual_pairs": 160,
+    "multimodal_pairs": 98,
+    "domain_pairs": 43,
+    "extended_total": 301,
+    "languages": [
+      "ar",
+      "de",
+      "en",
+      "es",
+      "fr",
+      "hi",
+      "ja",
+      "ko",
+      "pt",
+      "ru",
+      "th",
+      "tr",
+      "uk",
+      "vi",
+      "zh"
+    ],
+    "multimodal_kinds": [
+      "blank",
+      "text",
+      "drawing",
+      "photo"
+    ]
+  },
+  "distill": {
+    "stage": "distill",
+    "required": true,
+    "pairs": 767,
+    "sources": {
+      "conversations": 759,
+      "files": 0,
+      "teacher_pairs": 8,
+      "selfmade": 0
+    },
+    "min_pairs": 40
+  },
+  "elapsed_s": 477.4,
+  "config": {
+    "vocab_size": 860,
+    "d_model": 192,
+    "n_layers": 3,
+    "n_heads": 6,
+    "d_ff": 480,
+    "max_seq": 192,
+    "rope_base": 10000.0,
+    "eps": 1e-05,
+    "act_limit": 0.0
+  },
+  "curriculum": {
+    "stages": 0,
+    "replay_ratio": 0.0,
+    "replay_batches": 0,
+    "snapshot_steps": []
+  },
+  "snapshots": [],
+  "retention_pairs": 2078,
+  "retention_source": "holdout_val",
+  "optimizer": {
+    "file": "optimizer.npz",
+    "step": 160,
+    "betas": [
+      0.9,
+      0.95
+    ],
+    "weight_decay": 0.01,
+    "lr0": 0.006
+  },
+  "rng_state": {
+    "bit_generator": "PCG64",
+    "state": {
+      "state": 267479373903347164359937356444959910420,
+      "inc": 301371109908055674388184283192069895893
+    },
+    "has_uint32": 0,
+    "uinteger": 2237136876
+  },
+  "resumed_from": 0,
+  "train_config": {
+    "steps": 160,
+    "batch": 8,
+    "lr0": 0.006,
+    "warmup": 30,
+    "grad_clip": 1.0,
+    "arch": "selflm",
+    "seed": 20261220
+  }
+}
