@@ -1,0 +1,295 @@
+{
+  "model": "amika-super-1",
+  "base": "http://127.0.0.1:5802",
+  "suite": "super_eval_v1.jsonl",
+  "cases": 160,
+  "pass": 30,
+  "pass_rate": 0.1875,
+  "by_tag": {
+    "arith": {
+      "total": 40,
+      "pass": 0,
+      "fail_types": {
+        "wrong_value": 40
+      },
+      "pass_rate": 0.0
+    },
+    "fact": {
+      "total": 40,
+      "pass": 0,
+      "fail_types": {
+        "wrong_word": 40
+      },
+      "pass_rate": 0.0
+    },
+    "identity": {
+      "total": 40,
+      "pass": 20,
+      "fail_types": {
+        "identity_missing": 20
+      },
+      "pass_rate": 0.5
+    },
+    "instruct": {
+      "total": 40,
+      "pass": 10,
+      "fail_types": {
+        "wrong_word": 30
+      },
+      "pass_rate": 0.25
+    }
+  },
+  "failure_types": {
+    "wrong_word": 70,
+    "wrong_value": 40,
+    "ok": 30,
+    "identity_missing": 20
+  },
+  "latency_ms": {
+    "p50": 72.0,
+    "max": 789.9
+  },
+  "fails": [
+    {
+      "id": "arith_001",
+      "tag": "arith",
+      "input": "25×3等于多少？",
+      "got": "132",
+      "why": "期望75 得到132",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_002",
+      "tag": "arith",
+      "input": "84+57等于多少？",
+      "got": "15",
+      "why": "期望141 得到15",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_003",
+      "tag": "arith",
+      "input": "25×5等于多少？",
+      "got": "15",
+      "why": "期望125 得到15",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_004",
+      "tag": "arith",
+      "input": "45+62等于多少？",
+      "got": "18",
+      "why": "期望107 得到18",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_005",
+      "tag": "arith",
+      "input": "42×3等于多少？",
+      "got": "132",
+      "why": "期望126 得到132",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_006",
+      "tag": "arith",
+      "input": "94+40等于多少？",
+      "got": "18",
+      "why": "期望134 得到18",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_007",
+      "tag": "arith",
+      "input": "93×6等于多少？",
+      "got": "132",
+      "why": "期望558 得到132",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_008",
+      "tag": "arith",
+      "input": "61+39等于多少？",
+      "got": "18",
+      "why": "期望100 得到18",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_009",
+      "tag": "arith",
+      "input": "88×8等于多少？",
+      "got": "135",
+      "why": "期望704 得到135",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_010",
+      "tag": "arith",
+      "input": "24+43等于多少？",
+      "got": "18",
+      "why": "期望67 得到18",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_011",
+      "tag": "arith",
+      "input": "94×5等于多少？",
+      "got": "15",
+      "why": "期望470 得到15",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_012",
+      "tag": "arith",
+      "input": "62+52等于多少？",
+      "got": "17",
+      "why": "期望114 得到17",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_013",
+      "tag": "arith",
+      "input": "67×9等于多少？",
+      "got": "138",
+      "why": "期望603 得到138",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_014",
+      "tag": "arith",
+      "input": "31+18等于多少？",
+      "got": "13",
+      "why": "期望49 得到13",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_015",
+      "tag": "arith",
+      "input": "72×3等于多少？",
+      "got": "132",
+      "why": "期望216 得到132",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_016",
+      "tag": "arith",
+      "input": "71+54等于多少？",
+      "got": "17",
+      "why": "期望125 得到17",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_017",
+      "tag": "arith",
+      "input": "77×2等于多少？",
+      "got": "132",
+      "why": "期望154 得到132",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_018",
+      "tag": "arith",
+      "input": "40+44等于多少？",
+      "got": "18",
+      "why": "期望84 得到18",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_019",
+      "tag": "arith",
+      "input": "81×8等于多少？",
+      "got": "135",
+      "why": "期望648 得到135",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_020",
+      "tag": "arith",
+      "input": "81+27等于多少？",
+      "got": "13",
+      "why": "期望108 得到13",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_021",
+      "tag": "arith",
+      "input": "40×7等于多少？",
+      "got": "152",
+      "why": "期望280 得到152",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_022",
+      "tag": "arith",
+      "input": "53+36等于多少？",
+      "got": "15",
+      "why": "期望89 得到15",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_023",
+      "tag": "arith",
+      "input": "98×9等于多少？",
+      "got": "13",
+      "why": "期望882 得到13",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_024",
+      "tag": "arith",
+      "input": "52+76等于多少？",
+      "got": "18",
+      "why": "期望128 得到18",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_025",
+      "tag": "arith",
+      "input": "21×5等于多少？",
+      "got": "15",
+      "why": "期望105 得到15",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_026",
+      "tag": "arith",
+      "input": "14+73等于多少？",
+      "got": "18",
+      "why": "期望87 得到18",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_027",
+      "tag": "arith",
+      "input": "89×4等于多少？",
+      "got": "135",
+      "why": "期望356 得到135",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_028",
+      "tag": "arith",
+      "input": "16+44等于多少？",
+      "got": "18",
+      "why": "期望60 得到18",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_029",
+      "tag": "arith",
+      "input": "42×8等于多少？",
+      "got": "132",
+      "why": "期望336 得到132",
+      "type": "wrong_value"
+    },
+    {
+      "id": "arith_030",
+      "tag": "arith",
+      "input": "58+29等于多少？",
+      "got": "17",
+      "why": "期望87 得到17",
+      "type": "wrong_value"
+    }
+  ],
+  "ts": "2026-12-28T05:25:21"
+}
