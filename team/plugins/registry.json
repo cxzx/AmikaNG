@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "updated": "2026-12-26",
+  "note": "青龙研发组插件层注册表。对齐 Agents Anywhere 的 beta 插件清单：OAR 子智能体 / 主机 / IM 机器人 / 侧边对话 + 内置（子智能体策略、网页搜索与获取）。新增或改配置改这里，不要散落在代码里。",
+  "plugins": {
+    "oar_subagent": {
+      "name": "OAR 子智能体",
+      "experimental": true,
+      "enabled": true,
+      "desc": "把一个任务拆给若干个一次性子智能体并行做，父任务只收结论；子智能体不落花名册、不占编制。",
+      "config": {
+        "max_depth": 2,
+        "max_children": 4,
+        "timeout_s": 180,
+        "model": "deepseek-local-1",
+        "fallback_model": "claude-opus-5.5",
+        "max_out_tokens": 320
+      }
+    },
+    "host": {
+      "name": "主机",
+      "experimental": true,
+      "enabled": true,
+      "desc": "给会话指定工具调用落在哪台机器上执行，默认本机，可按需切到云主机。",
+      "config": {
+        "default": "local",
+        "hosts": {
+          "local": {
+            "kind": "local_shell",
+            "label": "本机 LAPTOP-U93L80T0",
+            "cwd": "C:\\Users\\Terry\\DoubaoWork\\AmikaTest"
+          },
+          "gateway": {
+            "kind": "http",
+            "label": "本机网关 5800",
+            "base": "http://127.0.0.1:5800"
+          },
+          "vm": {
+            "kind": "ssh",
+            "label": "云主机（待配密钥）",
+            "host": "",
+            "user": "",
+            "key": ""
+          }
+        }
+      }
+    },
+    "im_bot": {
+      "name": "IM 机器人",
+      "experimental": true,
+      "enabled": true,
+      "desc": "把团队日报、告警、待决策推到 IM 群；支持飞书（CLI 身份或自定义机器人 webhook）、Telegram（token 待填）。",
+      "config": {
+        "provider": "feishu",
+        "chat_id": "oc_3675db4792a33881508c6b109a93a41a",
+        "chat_name": "青龙研发组·值守群",
+        "webhook": "",
+        "telegram_token": "",
+        "telegram_chat_id": "",
+        "report_hours": [
+          9,
+          21
+        ],
+        "max_chars": 4000
+      }
+    },
+    "sidechat": {
+      "name": "侧边对话",
+      "experimental": false,
+      "enabled": true,
+      "desc": "从当前对话的某条产出开一条分支继续问，分支单独存档，结论可回收主线，不污染主任务。",
+      "config": {
+        "dir": "team\\sidechat",
+        "max_branches": 300
+      }
+    },
+    "websearch": {
+      "name": "网页搜索与获取",
+      "experimental": false,
+      "enabled": true,
+      "desc": "给团队一个真实联网入口：搜索拿候选链接，再抓正文并抽干净文本；无 API key 也能量。",
+      "config": {
+        "provider": "duckduckgo",
+        "max_results": 5,
+        "timeout_s": 20,
+        "max_chars": 3000,
+        "blocked_domains": []
+      }
+    },
+    "browser": {
+      "name": "本机浏览器",
+      "experimental": false,
+      "enabled": true,
+      "desc": "把本机 Edge/Chrome 交给团队：开页面、点按钮、填表单、截图，独立档案可留登录态，不碰用户自己的窗口。",
+      "config": {
+        "channel": "msedge",
+        "headless": true,
+        "timeout_s": 30,
+        "max_chars": 4000,
+        "profile": "team\\browser\\profile",
+        "debug_port": 9222
+      }
+    },
+    "net": {
+      "name": "网络链路",
+      "experimental": false,
+      "enabled": true,
+      "desc": "给团队一条真实能上网的链路：自动发现本机代理、按域名分流（GitHub/Copilot 走代理，飞书/国内直连）、失败自动换路，并给连通性体检表。",
+      "config": {
+        "proxy_url": "",
+        "proxy_ports": [
+          7897,
+          7890,
+          7891,
+          10808,
+          10809,
+          2080,
+          1080,
+          8080
+        ],
+        "canary": "https://www.gstatic.com/generate_204",
+        "probe_targets": [
+          "https://open.feishu.cn/open-apis/authen/v1/index",
+          "https://muchenyun.cn",
+          "https://github.com",
+          "https://copilot.com",
+          "https://www.google.com",
+          "https://html.duckduckgo.com/html/?q=test"
+        ]
+      }
+    },
+    "distill": {
+      "name": "本地模型蒸馏",
+      "experimental": true,
+      "enabled": true,
+      "desc": "把团队已验收任务产出与教师模型生成的样本整理成 Qwen2.5-3B 的 SFT 蒸馏数据集，并导出 Colab LoRA 训练包；命令：python plugins\\distill.py harvest|generate|export|status",
+      "config": {
+        "dataset_dir": "local_distill",
+        "default_teacher": "deepseek-v4.1-flash",
+        "min_chars": 80,
+        "max_chars": 4000,
+        "max_pairs": 500
+      }
+    }
+  }
+}

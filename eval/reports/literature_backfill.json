@@ -1,0 +1,10 @@
+{
+  "backfill_from": "D:\\AmikaNG\\data\\corpus_lit\\abstracts.jsonl",
+  "records_scanned": 487,
+  "fulltext": {
+    "requested": 8,
+    "saved": 8,
+    "blocked": 1,
+    "out": "D:\\AmikaNG\\data\\corpus_lit\\fulltext.jsonl"
+  }
+}

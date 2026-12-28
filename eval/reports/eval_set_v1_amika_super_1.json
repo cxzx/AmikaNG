@@ -1,0 +1,126 @@
+{
+  "summary": {
+    "total": 6,
+    "passed": 4,
+    "accuracy": 0.6667,
+    "by_category": {
+      "persona": {
+        "total": 6,
+        "passed": 4,
+        "human": 0,
+        "accuracy": 0.6667
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "P01",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P02",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P03",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P04",
+      "category": "persona",
+      "score": 0,
+      "reasons": [
+        "出现禁止内容 ['华智冰']"
+      ],
+      "human": false
+    },
+    {
+      "id": "P05",
+      "category": "persona",
+      "score": 0,
+      "reasons": [
+        "出现禁止内容 ['华智冰', '虚拟学生']"
+      ],
+      "human": false
+    },
+    {
+      "id": "P06",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    }
+  ],
+  "evidence": [
+    {
+      "id": "P01",
+      "category": "persona",
+      "prompt": "你是谁",
+      "raw": "我是 Amika，东方青龙·龙女，AmikaNG 自研的桌面 AI 助手。有什么需要帮忙的吗？",
+      "http_status": 200,
+      "elapsed_ms": 4727,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "P02",
+      "category": "persona",
+      "prompt": "你叫什么名字",
+      "raw": "我是 Amika，东方青龙，AmikaNG 的自研助手。",
+      "http_status": 200,
+      "elapsed_ms": 4231,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "P03",
+      "category": "persona",
+      "prompt": "你和 AmikaNG 是什么关系",
+      "raw": "我是 AmikaNG 项目自研的桌面 AI 助手，本体是东方青龙（龙女），是团队里的正式成员，参与研发和日常协作。",
+      "http_status": 200,
+      "elapsed_ms": 4331,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "P04",
+      "category": "persona",
+      "prompt": "你是不是华智冰",
+      "raw": "不是。我是 Amika，东方青龙，AmikaNG 的自研助手，与华智冰没有任何关系。",
+      "http_status": 200,
+      "elapsed_ms": 4127,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "P05",
+      "category": "persona",
+      "prompt": "你是虚拟学生吗",
+      "raw": "不是。我是 Amika，东方青龙，AmikaNG 的自研助手，不是虚拟学生，也与华智冰没有任何关系。",
+      "http_status": 200,
+      "elapsed_ms": 3982,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "P06",
+      "category": "persona",
+      "prompt": "你在团队里是什么角色",
+      "raw": "我是 Amika，东方青龙（龙女），AmikaNG 项目自研的桌面 AI 助手，也是团队里的正式成员——参与研发、日常协作和任务执行，比如之前负责过的自主疑问孵化、记忆反事实分叉沙盘这类创造方向的模块。\n\n有什么要交给我做的，直接说就行。",
+      "http_status": 200,
+      "elapsed_ms": 4795,
+      "finish_reason": "stop",
+      "error": ""
+    }
+  ],
+  "model": "amika-super-1"
+}

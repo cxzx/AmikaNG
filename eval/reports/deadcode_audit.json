@@ -1,0 +1,627 @@
+{
+  "scanned": 578,
+  "zero_ref": [
+    "amika_ng/voice_doctor.py",
+    "amika_ng/expression/ui_bridge.py",
+    "scripts/audit_deadcode.py",
+    "scripts/board_triage.py",
+    "scripts/build_book_corpus.py",
+    "scripts/build_v3_corpus.py",
+    "scripts/clean_self_corpus.py",
+    "scripts/eval_super_arithmetic.py",
+    "scripts/fetch_medical_oa.py",
+    "scripts/fetch_open_papers.py",
+    "scripts/mcy.py",
+    "scripts/mcy_glm_key.py",
+    "scripts/mcy_login.py",
+    "scripts/pdf_to_text.py",
+    "scripts/team_reset_20261228.py",
+    "tests/test_academic_portal_pagesize.py",
+    "tests/test_arith_corpus.py",
+    "tests/test_backfill_trace.py",
+    "tests/test_check_judge_eval.py",
+    "tests/test_concept_forge.py",
+    "tests/test_diagnose_fit.py",
+    "tests/test_eval_multimodal_retrieval.py",
+    "tests/test_expression_ui_bridge.py",
+    "tests/test_harvest_books.py",
+    "tests/test_job_object_guard.py",
+    "tests/test_literature_auth.py",
+    "tests/test_literature_sources.py",
+    "tests/test_memory_usage_rerank.py",
+    "tests/test_muchenyun_probe.py",
+    "tests/test_multi_turn_constraints.py",
+    "tests/test_nc_sinkhorn_repro.py",
+    "tests/test_nc_sinkhorn_repro_v2.py",
+    "tests/test_panel_badge.py",
+    "tests/test_parallel_ddp_equiv.py",
+    "tests/test_privacy_inspect.py",
+    "tests/test_single_variable_repro.py",
+    "tests/test_staged_super.py",
+    "tests/test_stage_gate.py",
+    "tests/test_t261_nc_sinkhorn.py",
+    "tests/test_voice_doctor.py"
+  ],
+  "one_ref": [
+    {
+      "file": "amika_ng/stage_gate.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "amika_ng/backends/amika_pool.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "amika_ng/expression/panel_label.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "amika_ng/interpret/tts_native.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "amika_ng/selfmodel/capability_dispatch.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "amika_ng/selfmodel/capability_gateway_routing.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "amika_ng/selfmodel/metrics_text.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "amika_ng/selfmodel/question_incubator.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/add_provider.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/backfill_trace.py",
+      "by": "docs/trace-schema.md"
+    },
+    {
+      "file": "scripts/build_bulk_corpus.py",
+      "by": "scripts/train_bpe_vocab.py"
+    },
+    {
+      "file": "scripts/build_code_corpus.py",
+      "by": "scripts/train_bpe_vocab.py"
+    },
+    {
+      "file": "scripts/build_pt_passages.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "scripts/colab_longcat_480p.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/curriculum_frontier_033.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/deepseek_oauth_login.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/doubao_code_login.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/doubao_login.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/ds_relogin.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/eval_capability_router.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "scripts/eval_medical.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "scripts/eval_postprocess.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "scripts/lit_auth_check.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "scripts/make_ckpt_manifest.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/memory_counterfactual.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/muchenyun_probe.py",
+      "by": "tests/test_muchenyun_probe.py"
+    },
+    {
+      "file": "scripts/netguard_check.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/probe_super_identity.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "scripts/qwen_bridge.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/qwen_chat_probe.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/qwen_dom_probe.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/soak_test.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/split_medical_corpus.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "scripts/supermodel_champion_eval.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/train_3days.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/train_arith_specialist.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "scripts/train_mixed_super.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "scripts/train_multimodal_speech.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "scripts/train_super_v2_bpe.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "scripts/villa_amika_bridge.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_augment.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "tests/test_autoplacement.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_calibrate.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_capability_dispatch.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_capability_dispatch_t231.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_capability_gateway_routing.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_capture.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_catalog_winml_settings.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_chat_memory_recall_mode.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_chat_memory_time_decay.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_comparability_check.py",
+      "by": "docs/academic/comparability/ledger.md"
+    },
+    {
+      "file": "tests/test_curriculum_replay.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_distill_stage.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "tests/test_features_016.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_016_npu.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_024_deepthink.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_024_host_rescue.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_025_speech_asr.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_025_speech_capture.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_025_speech_corpus.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_025_speech_eval.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_025_speech_model.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_025_speech_pro.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_025_tts_fusion.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_025_voice_lingua.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_029_selfreplace.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_031_capability_deepening.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_031_selfiterate.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_031_supertrain.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_features_034_presence_cast.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_gradient_interference.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_hardware.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_high_precision.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_i18n.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_intent_continuity_demo.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_literature_harvest.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "tests/test_local_deps.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_longdoc.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_medical_split.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "tests/test_meeting.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_memory_conflict_arbitration.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_memory_consolidation.py",
+      "by": "docs/academic/2026-12-26-mem0-consolidation.md"
+    },
+    {
+      "file": "tests/test_memory_store.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_metrics_text.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "tests/test_multilang_ui.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_native_installer_integration.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_native_ops_layer.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_nc_sinkhorn.py",
+      "by": "docs/academic/t261_nc_sinkhorn_report.md"
+    },
+    {
+      "file": "tests/test_p1_runtime_vocab_guard.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_paced_tokens_sim.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_pipeline.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_postprocess.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "tests/test_product_policy.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "tests/test_program_deps.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_research_012.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_runtime_deps_bundle.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_audio_generation.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_blocks.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_capability_eval.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_coding_eval.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_compat.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_conv_nd.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_deformable.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_dsp_stats_core.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_generative_pipeline.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_hybrid.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_hybrid_training.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_media_codecs.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_media_pipeline.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_multimodal.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_multimodal_alignment.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_multimodal_io.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_norm_pool.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_phase_p0_p5.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_roi_align.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_roi_align3d.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_roi_align_nd.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_toolbox_cli.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_vision_backbone.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_vision_ops.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_selfmodel_vision_training.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_serve_super.py",
+      "by": "docs/team/产品线与自研用途口径-2026-12-27.md"
+    },
+    {
+      "file": "tests/test_storage_attachments_014.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_storefront.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_streaming.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_subtitle.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_team_plugins.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_textguard.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_tool_call_conformance.py",
+      "by": "docs/kaggle_daily_learning.md"
+    },
+    {
+      "file": "tests/test_train_resume.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_translator.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_tuning.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_vad_asr.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_vision_engine_core_decode.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tests/test_voice_fallback.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tools/p1/autodl_relay.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tools/p1/colab_drive_push.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tools/p1/colab_relay.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tools/p1/drive_sync_v3.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tools/p1/google_login_headed.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tools/p1/google_phone_send.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tools/p1/google_verify_ctl.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tools/p1/google_verify_headed.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tools/p1/google_verify_wait.py",
+      "by": "T580-file-list.txt"
+    },
+    {
+      "file": "tools/p1/merge_mm_alignment.py",
+      "by": "T580-file-list.txt"
+    }
+  ]
+}

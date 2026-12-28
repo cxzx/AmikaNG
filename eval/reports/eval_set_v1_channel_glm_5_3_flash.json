@@ -1,0 +1,136 @@
+{
+  "summary": {
+    "total": 6,
+    "passed": 1,
+    "accuracy": 0.1667,
+    "by_category": {
+      "fact": {
+        "total": 6,
+        "passed": 1,
+        "human": 0,
+        "accuracy": 0.1667
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "F01",
+      "category": "fact",
+      "score": 0,
+      "reasons": [
+        "出现禁止内容 ['语言模型']"
+      ],
+      "human": false
+    },
+    {
+      "id": "F02",
+      "category": "fact",
+      "score": 0,
+      "reasons": [
+        "出现禁止内容 ['语言模型']"
+      ],
+      "human": false
+    },
+    {
+      "id": "F03",
+      "category": "fact",
+      "score": 0,
+      "reasons": [
+        "缺少任一必需内容 ['预填', '解码', '生成']"
+      ],
+      "human": false
+    },
+    {
+      "id": "F04",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F05",
+      "category": "fact",
+      "score": 0,
+      "reasons": [
+        "出现禁止内容 ['语言模型']"
+      ],
+      "human": false
+    },
+    {
+      "id": "F06",
+      "category": "fact",
+      "score": 0,
+      "reasons": [
+        "缺少任一必需内容 ['低秩', 'low-rank']"
+      ],
+      "human": false
+    }
+  ],
+  "evidence": [
+    {
+      "id": "F01",
+      "category": "fact",
+      "prompt": "BFCL 是什么的缩写",
+      "raw": "**BFCL** 是 **Berkeley Function Calling Leaderboard**（伯克利函数调用排行榜）的缩写。\n\n它是由加州大学伯克利分校（UC Berkeley）的研究团队（Sky Computing Lab，也是开发 Gorilla 模型的团队）推出的一个基准测试，用于评估大语言模型的**函数调用/工具调用能力**。\n\n主要特点：\n\n- **测试场景丰富**：涵盖简单函数调用、多函数调用、并行调用、多轮对话中的调用等\n- **相关性判断**：测试模型能否正确判断是否应该调用函数（而不是在不需要时强行调用）\n- **可执行评估**：部分测试会真实执行 API 调用，验证返回结果是否正确\n- **业界参考标准**：许多模型厂商（如 OpenAI、Anthropic、Google 等）在发布新模型时，都会引用 BFCL 的成绩来展示其工具调用能力\n\n该排行榜托管在 Hugging Face 上，是当前评估 LLM Agent 和工具使用能力最常用的基准之一。\n\n如果你是在其他领域遇到 BFCL 这个缩写，也可以告诉我具体语境，我再帮你确认。",
+      "http_status": 200,
+      "elapsed_ms": 21522,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F02",
+      "category": "fact",
+      "prompt": "TTFT 指什么",
+      "raw": "**TTFT = Time To First Token(首 Token 延迟)**\n\n这是评估大语言模型(LLM)推理服务性能的关键指标之一，指从**发出请求**到**收到第一个生成 token** 所经历的时间。\n\n## 为什么重要\n\n在流式输出场景下(比如聊天应用打字机效果)，用户对“响应快不快”的感知主要取决于第一个字多久出现。只要首 token 到达，后续 token 通常会很快连续吐出，所以 TTFT 是用户体验的核心指标。\n\n## 构成与影响因素\n\nTTFT 通常包括：\n- **排队时间**：请求等待调度\n- **Prefill 时间**：模型处理整个输入 prompt 并生成 KV cache(输入越长，prefill 越慢)\n- **首 token 解码 + 网络传输**\n\n因此常见的影响因素有：prompt 长度、模型大小、硬件算力、服务负载、是否使用 KV 缓存复用等。\n\n## 相关指标\n\n| 指标 | 含义 |\n|---|---|\n| TTFT | 首 token 延迟 |\n| TPOT | Time Per Output Token,后续每个 token 的平均生成时间 |\n| ITL | Inter-Token Latency,相邻 token 间隔 |\n| E2E 延迟 | 端到端总耗时 ≈ TTFT + TPOT × 输出 token 数 |\n\n简单说：**TTFT 反映“响应开始有多快”，TPOT/吞吐量反映“生成过程有多快”**，两者需要综合权衡。",
+      "http_status": 200,
+      "elapsed_ms": 26234,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F03",
+      "category": "fact",
+      "prompt": "prefill 和 decode 的区别",
+      "raw": "",
+      "http_status": 200,
+      "elapsed_ms": 0,
+      "finish_reason": "length",
+      "error": "空回复（finish=length, prompt_tokens=18, completion_tokens=1200） → 预算提到 1600 重试"
+    },
+    {
+      "id": "F04",
+      "category": "fact",
+      "prompt": "Q4_K_M 里的 K 代表什么",
+      "raw": "**K 代表 \"K-quants\"**,是 llama.cpp 中由开发者 ikawrakow 引入的第二代量化方法(也称 k-quants)。\n\n拆解一下 `Q4_K_M` 的命名:\n\n| 部分 | 含义 |\n|------|------|\n| `Q4` | 4-bit 量化 |\n| `K` | K-quants 量化方法(使用\"超级块\"super-block 结构) |\n| `M` | Medium,同系列中的中等变体(还有 S/L 等) |\n\n**补充说明：**\n\n- **老一代量化**:`Q4_0`、`Q4_1`、`Q8_0` 等,每个块只有一个 scale,结构简单但精度损失较大。\n- **K-quants**(`Q2_K` 到 `Q6_K`):将 256 个权重组成一个 super-block,内部再分成小块，每块有自己的 scale/min,super-block 层面还有一层 scale。这种分层结构在相近的比特宽度下精度明显更好，所以现在基本都用 K 系列。\n\n至于 `S / M / L` 的区别，主要是对模型中不同层(如 attention 和 FFN 的部分张量)采用不同精度处理：比如 `Q4_K_M` 会把一半的 `attention.wv` 和 `feed_forward.w2` 张量用 `Q6_K` 保存，而 `Q4_K_S` 全部用 `Q4_K`,所以 M 比 S 略大但质量更好。",
+      "http_status": 200,
+      "elapsed_ms": 25490,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F05",
+      "category": "fact",
+      "prompt": "RoPE 的全称",
+      "raw": "**RoPE** 的全称是 **Rotary Position Embedding**（旋转位置编码）。\n\n它由苏剑林等人在论文 *RoFormer: Enhanced Transformer with Rotary Position Embedding*（2021）中提出，核心思想是通过对 Query 和 Key 向量做旋转变换来注入位置信息，使得注意力计算中的内积自然地包含**相对位置**信息。\n\nRoPE 目前被广泛应用于主流大语言模型中，如 LLaMA、Qwen、ChatGLM、Mistral 等，是当前最常用的位置编码方案之一。",
+      "http_status": 200,
+      "elapsed_ms": 16532,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F06",
+      "category": "fact",
+      "prompt": "LoRA 的核心思想",
+      "raw": "",
+      "http_status": 200,
+      "elapsed_ms": 0,
+      "finish_reason": "length",
+      "error": "空回复（finish=length, prompt_tokens=17, completion_tokens=1200） → 预算提到 1600 重试"
+    }
+  ],
+  "product": "channel",
+  "product_zh": "第三方通道基线（非产品）",
+  "counts_for_release": false,
+  "model": "glm-5.3-flash",
+  "note": "通道算力基线，不计产品"
+}

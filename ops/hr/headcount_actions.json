@@ -1,0 +1,31 @@
+{
+ "schema_version": "1.0",
+ "owner": "zhiwei",
+ "actions": [
+  {
+   "action_id": "HC-AUDIT-001",
+   "action_type": "headcount_source_verification",
+   "initiator": "zhiwei",
+   "recipient": null,
+   "recipient_status": "pending_identification",
+   "subject": "核验19人花名册、岗位职责及核定编制依据",
+   "requested_evidence": [
+    "完整成员花名册",
+    "岗位职责清单",
+    "正式核定编制文件",
+    "实际履职记录",
+    "岗位空缺起始时间证据"
+   ],
+   "dispatch_status": "not_dispatched",
+   "dispatch_time": null,
+   "actual_feedback": null,
+   "feedback_time": null,
+   "execution_result": "pending",
+   "evidence_files": [
+    "D:\\AmikaNG\\team\\ideas.json"
+   ],
+   "evidence_scope": "仅证明任务要求，不证明已派单或缺编事实",
+   "verification_status": "pending"
+  }
+ ]
+}

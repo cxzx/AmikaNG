@@ -51,6 +51,28 @@ def build_config(model_path: str, *, model_id: str, ctx_size: int,
     return cfg, sc
 
 
+def read_train_meta(model_path: str) -> dict:
+    """从模型目录的 meta.json 读训练事实（步数/验证损失/语料），供 /health 与 /v1/models 如实上报。
+
+    只读不推断：文件里没有的字段就不出现，绝不用默认值假装训练过。
+    """
+    p = Path(model_path).expanduser().resolve() / "meta.json"
+    if not p.is_file():
+        return {}
+    try:
+        meta = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+    if not isinstance(meta, dict):
+        return {}
+    out: dict = {}
+    for key in ("steps", "steps_total", "val_loss", "train_loss", "corpus_pairs", "pairs",
+                "trained_at", "exact_match", "corpus", "arch", "distill"):
+        if key in meta and meta[key] is not None:
+            out[key] = meta[key]
+    return out
+
+
 def metrics_line(m: dict) -> str:
     """Prometheus 文本格式（够用即可，不引第三方库）。"""
     rows = [
@@ -138,6 +160,7 @@ class _Handler(BaseHTTPRequestHandler):
                 "model": self.model_id,
                 "params": st.get("params"),
                 "ctx_size": self.ctx_size,
+                "training": dict(self.model_info.get("training") or {}),
                 "uptime_s": round(time.time() - self.model_info.get("started_at", time.time()), 1),
             })
             return
@@ -148,6 +171,7 @@ class _Handler(BaseHTTPRequestHandler):
                 "params": self.model_info.get("params"),
                 "vocab_size": self.model_info.get("vocab_size"),
                 "quantization": "fp32",
+                "training": dict(self.model_info.get("training") or {}),
                 "description": "Amika 自研超模（单一模型，纯 NumPy 推理）",
             }]})
             return
@@ -333,6 +357,7 @@ def serve(argv: Optional[list] = None) -> int:
     info = {"params": st.get("params"), "vocab_size": st.get("vocab_size"),
             "n_layers": st.get("n_layers"), "n_heads": st.get("n_heads"),
             "started_at": time.time(), "created": int(time.time()),
+            "training": read_train_meta(sc["store_dir"]),
             "max_seq": st.get("max_seq") or args.ctx_size}
     _Handler.backend = backend
     _Handler.model_id = args.model_id

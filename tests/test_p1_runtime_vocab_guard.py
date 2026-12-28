@@ -56,7 +56,7 @@ def make_params(seed: int = 0) -> dict:
         p[pre + "ff1.weight"] = (rng.normal(size=(D_FF, D_MODEL)) * 0.05).astype(np.float32)
         p[pre + "ff1.bias"] = np.zeros(D_FF, dtype=np.float32)
         p[pre + "ff2.weight"] = (rng.normal(size=(D_MODEL, D_FF)) * 0.05).astype(np.float32)
-        p[pre + "ff2.bias"] = np.zeros(D_MODEL, dtype=np.float32)
+        p[pre + "ff2.bias"] = np.zeros(D_FF, dtype=np.float32)
     return p
 
 

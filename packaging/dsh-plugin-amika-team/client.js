@@ -104,8 +104,23 @@ window.__ModuleLoader__.load({
         };
       }, [load]);
 
-      const counts = data?.counts || { done: 0, doing: 0, pending: 0, total: 0 };
+      const counts = data?.counts || { done: 0, doing: 0, pending: 0, blocked: 0, total: 0 };
       const members = data?.members || [];
+      const org = data?.org || { chain: [], managers: [], lines: [], gaps: [] };
+      const finance = data?.finance || {};
+      const channelRows = (data?.channels?.rows || []).slice(0, 8);
+      const blockedTasks = (data?.blocked || []).slice(0, 10);
+      const idleMembers = data?.idle || [];
+      const health = data?.health || {};
+
+      const SimpleRow = (key, left, mid, right) =>
+        h(
+          "div",
+          { key, style: C.row },
+          h("span", { style: C.id }, left),
+          h("span", { style: C.rowTitle, title: mid }, mid),
+          h("span", { style: C.owner }, right || ""),
+        );
 
       return h(
         "div",
@@ -130,6 +145,59 @@ window.__ModuleLoader__.load({
           h("div", { style: C.kpi }, h("span", { style: C.kpiNum }, counts.doing), h("span", { style: C.kpiLabel }, "进行中")),
           h("div", { style: C.kpi }, h("span", { style: C.kpiNum }, counts.done), h("span", { style: C.kpiLabel }, "已完成")),
           h("div", { style: C.kpi }, h("span", { style: C.kpiNum }, counts.pending), h("span", { style: C.kpiLabel }, "待办")),
+          h("div", { style: C.kpi }, h("span", { style: C.kpiNum }, counts.blocked || 0), h("span", { style: C.kpiLabel }, "受阻")),
+          h("div", { style: C.kpi }, h("span", { style: C.kpiNum }, idleMembers.length), h("span", { style: C.kpiLabel }, "手上 0 活")),
+          h("div", { style: C.kpi }, h("span", { style: C.kpiNum }, `￥${finance.yuan ?? 0}`), h("span", { style: C.kpiLabel }, "今日花费")),
+        ),
+        h("div", { style: { ...C.sub, color: "#8fd6a6" } }, `值守状态：${health.verdict || "—"} · 板面更新 ${health.boardAge == null ? "—" : `${health.boardAge}s 前`} · 最后派发 ${health.lastDispatch || "—"}`),
+        h(
+          "div",
+          { style: C.section },
+          h("div", { style: C.h2 }, "组织与汇报"),
+          (org.chain || []).length
+            ? org.chain.map((c, i) => SimpleRow(`chain-${i}`, "顶层", `${c.name} · ${c.post}`, `直属 ${c.span} 人`))
+            : h("div", { style: C.empty }, "（无层级信息）"),
+          (org.managers || []).map((m, i) => SimpleRow(`mgr-${i}`, "带人", `${m.name} · ${m.post}`, `${m.span} 人 → ${m.to}`)),
+        ),
+        h(
+          "div",
+          { style: C.section },
+          h("div", { style: C.h2 }, "编制线与缺口"),
+          (org.lines || []).map((line, i) => SimpleRow(`line-${i}`, line.line, line.members.map((m) => m.name).join("、"), `${line.members.length} 人`)),
+          (org.gaps || []).filter((g) => g.gap > 0).map((g, i) =>
+            SimpleRow(`gap-${i}`, g.line, `缺 ${g.gap} 人（现有 ${g.have} / 编制 ${g.need}）`, ""),
+          ),
+        ),
+        h(
+          "div",
+          { style: C.section },
+          h("div", { style: C.h2 }, "成本与台账"),
+          SimpleRow("fin-day", finance.day || "—", `调用 ${finance.calls || 0} 次 · ${finance.tokens || 0} tokens · 零成本占比 ${finance.freeRatio || 0}%`, `￥${finance.yuan ?? 0}`),
+          SimpleRow("fin-ledger", "台账", finance.ledgerFile || "（还没生成台账）", finance.ledgerAt || "—"),
+        ),
+        h(
+          "div",
+          { style: C.section },
+          h("div", { style: C.h2 }, "通道健康"),
+          channelRows.length
+            ? channelRows.map((c, i) => SimpleRow(`ch-${i}`, c.ok ? "✅" : "⛔", `${c.model}${c.suspect ? "（探针可疑）" : ""}${c.error ? ` · ${c.error}` : ""}`, `失败 ${c.fails} · ${c.latency == null ? "—" : `${c.latency}s`}`))
+            : h("div", { style: C.empty }, "（通道看守未运行）"),
+        ),
+        h(
+          "div",
+          { style: C.section },
+          h("div", { style: C.h2 }, `阻塞（${counts.blocked || 0}）`),
+          blockedTasks.length
+            ? blockedTasks.map((t, i) => SimpleRow(`blk-${i}`, `#${t.id}`, `${t.title}${t.reason ? ` · ${t.reason}` : ""}`, `${t.owner}｜驳回 ${t.rejects}`))
+            : h("div", { style: C.empty }, "（无阻塞）"),
+        ),
+        h(
+          "div",
+          { style: C.section },
+          h("div", { style: C.h2 }, `手上 0 活（${idleMembers.length}）`),
+          idleMembers.length
+            ? idleMembers.map((m, i) => SimpleRow(`idle-${i}`, m.id, `${m.name} · ${m.post}`, `完成 ${m.done}`))
+            : h("div", { style: C.empty }, "（全员有活）"),
         ),
         h(
           "div",
@@ -149,14 +217,33 @@ window.__ModuleLoader__.load({
                       h("span", { style: C.name }, member.name),
                       h("span", { style: C.post }, member.post),
                     ),
-                    h("div", { style: C.model }, member.model || "—"),
+                    h("div", { style: C.model }, `主用 ${member.model || "—"}`),
+                    h("div", { style: { fontSize: 10.5, color: "#c9a86a" } }, `${member.line || ""}${member.reportsTo ? ` · 汇报 ${member.reportsTo}` : ""}`),
                     h(
                       "div",
                       { style: C.chips },
-                      member.fallbacks && member.fallbacks.length
-                        ? member.fallbacks.map((item) => h("span", { key: item, style: C.chip }, item))
-                        : h("span", { style: { ...C.chip, opacity: 0.5 } }, "无兜底"),
+                      (member.freeFallbacks || []).map((item) =>
+                        h("span", { key: "f-" + item, style: { ...C.chip, background: "#16281c", color: "#8fd6a6" } }, item),
+                      ),
+                      (member.paidFallbacks || []).map((item) =>
+                        h("span", { key: "p-" + item, style: { ...C.chip, background: "#2b1d18", color: "#d6a077", opacity: 0.85 } }, item),
+                      ),
+                      !(member.fallbacks || []).length
+                        ? h("span", { style: { ...C.chip, opacity: 0.5 } }, "无兜底")
+                        : null,
                     ),
+                    h(
+                      "div",
+                      { style: { fontSize: 10.5, color: "#6b7488" } },
+                      `免费备用 ${(member.freeFallbacks || []).length} · 付费兜底 ${(member.paidFallbacks || []).length}`,
+                    ),
+                    (member.keyPerms || []).length
+                      ? h(
+                          "div",
+                          { style: C.chips },
+                          member.keyPerms.map((p) => h("span", { key: "k-" + p, style: { ...C.chip, background: "#1c2130", color: "#9db0e0" } }, p)),
+                        )
+                      : null,
                     h(
                       "div",
                       { style: C.stat },

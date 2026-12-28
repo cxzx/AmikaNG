@@ -1,0 +1,19 @@
+{
+  "topics": 10,
+  "added": 250,
+  "skipped_short": 46,
+  "per_source": {
+    "europepmc": 23,
+    "pubmed": 114,
+    "openalex": 113
+  },
+  "out": "D:\\AmikaNG\\data\\corpus_lit\\abstracts.jsonl",
+  "total_lines": 487,
+  "sec": 173.6,
+  "fulltext": {
+    "requested": 8,
+    "saved": 8,
+    "blocked": 1,
+    "out": "D:\\AmikaNG\\data\\corpus_lit\\fulltext.jsonl"
+  }
+}

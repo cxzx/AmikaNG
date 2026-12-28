@@ -120,7 +120,7 @@ class OpenAICompatBackend:
             payload["tool_choice"] = "auto"
         return payload
 
-    def _request(self, payload: dict):
+    def _request(self, payload: dict, *, timeout_s: Optional[float] = None):
         if not self._api_key and self.cfg.get("require_api_key", True) and not self.cfg.get("api_key_env") is None:
             # 本地兼容服务可能不要求 key：只有显式配置了 api_key_env 但环境变量缺失时才提示
             env_name = str(self.cfg.get("api_key_env") or "")
@@ -128,11 +128,17 @@ class OpenAICompatBackend:
                 raise BackendUnavailable(f"未配置 API Key（环境变量 {env_name} 为空）")
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         attempts = max(1, int(self.cfg.get("retries", 3) or 1))
+        # 调用方（路由器的 auto 总预算）可以收紧单次超时：取两者更小值。
+        try:
+            timeout = float(timeout_s) if timeout_s else float(self.timeout)
+        except (TypeError, ValueError):
+            timeout = float(self.timeout)
+        timeout = min(timeout, float(self.timeout)) if timeout > 0 else float(self.timeout)
         last_exc: Optional[BaseException] = None
         for i in range(attempts):
             req = urllib.request.Request(self.endpoint, data=data, headers=self._headers(), method="POST")
             try:
-                return self._opener(req, timeout=self.timeout)
+                return self._opener(req, timeout=timeout)
             except urllib.error.HTTPError as exc:
                 detail = ""
                 try:
@@ -163,10 +169,11 @@ class OpenAICompatBackend:
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         tools: Optional[list] = None,
+        deadline_s: Optional[float] = None,
         **_: object,
     ) -> ChatResult:
         payload = self._payload(messages, max_tokens, temperature, tools, stream=False, model=model)
-        resp = self._request(payload)
+        resp = self._request(payload, timeout_s=deadline_s)
         try:
             with resp:
                 raw_bytes = resp.read()
@@ -203,10 +210,11 @@ class OpenAICompatBackend:
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         tools: Optional[list] = None,
+        deadline_s: Optional[float] = None,
         **_: object,
     ) -> Iterator[StreamChunk]:
         payload = self._payload(messages, max_tokens, temperature, tools, stream=True, model=model)
-        resp = self._request(payload)
+        resp = self._request(payload, timeout_s=deadline_s)
         finish_reason = None
         usage = None
         model_name = self._eff_model(model)
@@ -234,6 +242,10 @@ class OpenAICompatBackend:
                 if choice.get("finish_reason"):
                     finish_reason = str(choice["finish_reason"])
                 text = delta.get("content")
+                calls = delta.get("tool_calls")
+                if isinstance(calls, list) and calls:
+                    # 工具调用单独成块送出（先给了，客户端才能开始执行工具）
+                    yield StreamChunk(delta="", model=model_name, tool_calls=calls)
                 if isinstance(text, str) and text:
                     yield StreamChunk(delta=text, model=model_name)
         self._last_error = None

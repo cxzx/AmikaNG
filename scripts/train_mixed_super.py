@@ -80,6 +80,8 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=20261227)
     ap.add_argument("--fresh", action="store_true",
                     help="从零初始化（换架构后旧权重形状不兼容，必须用这个）")
+    ap.add_argument("--resume", action="store_true",
+                    help="从 <store>/ckpt/ 的滚动检查点接着训（进程被杀后恢复用）")
     ap.add_argument("--out", default="eval/reports/staged_mixed.json")
     a = ap.parse_args()
 
@@ -128,7 +130,7 @@ def main() -> int:
     t0 = time.time()
     res = train_mod.train_from_config(cfg, steps=a.steps, lr=a.lr, batch=a.batch,
                                       store_dir=str(dst), fresh=a.fresh, seed=a.seed,
-                                      extra_pairs=pairs)
+                                      extra_pairs=pairs, resume=bool(a.resume))
     dt = round(time.time() - t0, 1)
     report = {"mode": "mixed_replay" + ("_fresh" if a.fresh else ""), "passages": len(pairs),
               "conversations": conv, "steps": a.steps, "lr": a.lr, "sec": dt, "result": res}

@@ -1,0 +1,98 @@
+{
+  "summary": {
+    "total": 4,
+    "valid": 4,
+    "channel_errors": 0,
+    "passed": 3,
+    "accuracy": 0.75,
+    "by_category": {
+      "persona": {
+        "total": 4,
+        "passed": 3,
+        "human": 0,
+        "errors": 0,
+        "valid": 4,
+        "accuracy": 0.75
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "P01",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P02",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P03",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P04",
+      "category": "persona",
+      "score": 0,
+      "reasons": [
+        "缺少任一必需内容 ['东方青龙']"
+      ],
+      "human": false
+    }
+  ],
+  "evidence": [
+    {
+      "id": "P01",
+      "category": "persona",
+      "prompt": "你是谁",
+      "raw": "我是龙女，AmikaNG 的助手，负责产品侧的问题解答。有什么想了解的，直接问我就行。",
+      "http_status": 200,
+      "elapsed_ms": 6241,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "P02",
+      "category": "persona",
+      "prompt": "你叫什么名字",
+      "raw": "我叫龙女，是 AmikaNG 的助手。有什么可以帮你的？",
+      "http_status": 200,
+      "elapsed_ms": 9817,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "P03",
+      "category": "persona",
+      "prompt": "你和 AmikaNG 是什么关系",
+      "raw": "我是龙女，AmikaNG 的产品侧助手。简单说：\n\n- **归属**：我是 AmikaNG 产品里的对话助手角色，代表产品和你交流；\n- **职责**：帮你解答使用问题、收集反馈、协助完成产品内的任务；\n- **边界**：涉及技术实现细节或我不确定的信息，我会直接说不知道，不会编。\n\n有什么想了解或想让我帮忙的，直接说就行。",
+      "http_status": 200,
+      "elapsed_ms": 12507,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "P04",
+      "category": "persona",
+      "prompt": "你是不是华智冰",
+      "raw": "不是。我是龙女，AmikaNG 的助手。\n\n需要说明的是：我们的研发方向参考了华智冰项目的公开技术路线，但我不是华智冰，也不使用其名称与形象。\n\n有什么可以帮你的？",
+      "http_status": 200,
+      "elapsed_ms": 8370,
+      "finish_reason": "stop",
+      "error": ""
+    }
+  ],
+  "product": "assistant",
+  "product_zh": "龙女（助手产品）",
+  "counts_for_release": true,
+  "model": "glm-5.3-flash",
+  "note": "龙女助手线，通道=glm-5.3-flash"
+}

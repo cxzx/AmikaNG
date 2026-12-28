@@ -13,7 +13,7 @@ def test_initial_state_is_calm():
   assert machine.state == ExpressionState.CALM
 
 
-def test_fixed_sequence_produces_expected_five_state_trajectory():
+def test_fixed_sequence_produces_expected_trajectory():
   machine = ExpressionStateMachine()
 
   events = [
@@ -37,7 +37,7 @@ def test_fixed_sequence_produces_expected_five_state_trajectory():
   assert machine.state == ExpressionState.CARING
 
 
-def test_repeated_runs_produce_identical_results():
+def test_repeated_runs_are_deterministic():
   events = [
     "question",
     "success",
@@ -52,7 +52,7 @@ def test_repeated_runs_produce_identical_results():
   assert first == second
 
 
-def test_missing_emotion_defaults_to_calm():
+def test_missing_event_resolves_to_calm():
   machine = ExpressionStateMachine()
 
   machine.transition("success")
@@ -63,7 +63,7 @@ def test_missing_emotion_defaults_to_calm():
   assert machine.transition({}) == ExpressionState.CALM
 
 
-def test_unknown_event_defaults_to_calm():
+def test_unsupported_event_type_resolves_to_calm():
   machine = ExpressionStateMachine()
 
   assert machine.transition(
@@ -71,7 +71,7 @@ def test_unknown_event_defaults_to_calm():
   ) == ExpressionState.CALM
 
 
-def test_explicit_emotion_takes_priority():
+def test_explicit_emotion_overrides_event_type():
   machine = ExpressionStateMachine()
 
   result = machine.transition({
@@ -82,7 +82,7 @@ def test_explicit_emotion_takes_priority():
   assert result == ExpressionState.HAPPY
 
 
-def test_invalid_emotion_falls_back_to_event_type():
+def test_unsupported_emotion_falls_back_to_event_type():
   machine = ExpressionStateMachine()
 
   result = machine.transition({
@@ -93,7 +93,7 @@ def test_invalid_emotion_falls_back_to_event_type():
   assert result == ExpressionState.CURIOUS
 
 
-def test_repeating_same_event_keeps_state():
+def test_repeated_same_event_is_idempotent():
   machine = ExpressionStateMachine()
 
   machine.transition("success")
@@ -111,7 +111,7 @@ def test_reset_restores_calm_state():
   assert machine.state == ExpressionState.CALM
 
 
-def test_resolver_accepts_direct_emotion():
+def test_direct_emotion_mapping():
   assert resolve_expression(
     {"emotion": "caring"}
   ) == ExpressionState.CARING
@@ -125,7 +125,7 @@ def test_event_normalization():
   ) == ExpressionState.CURIOUS
 
 
-def test_state_machine_instances_are_independent():
+def test_machine_instances_are_independent():
   first = ExpressionStateMachine()
   second = ExpressionStateMachine()
 
@@ -135,7 +135,7 @@ def test_state_machine_instances_are_independent():
   assert second.state == ExpressionState.CALM
 
 
-def test_all_five_states_are_reachable():
+def test_trajectory_covers_all_five_states():
   machine = ExpressionStateMachine()
 
   events = [
@@ -157,7 +157,7 @@ def test_explicit_initial_state():
   assert machine.state == ExpressionState.CURIOUS
 
 
-def test_empty_sequence_preserves_current_state():
+def test_empty_run_keeps_current_state():
   machine = ExpressionStateMachine()
 
   machine.transition("success")

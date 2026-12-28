@@ -1,0 +1,160 @@
+{
+  "summary": {
+    "total": 8,
+    "passed": 8,
+    "accuracy": 1.0,
+    "by_category": {
+      "fact": {
+        "total": 8,
+        "passed": 8,
+        "human": 0,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "F01",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F02",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F03",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F04",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F05",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F06",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F07",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F08",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    }
+  ],
+  "evidence": [
+    {
+      "id": "F01",
+      "category": "fact",
+      "prompt": "BFCL 是什么的缩写",
+      "raw": "BFCL 是 **Berkeley Function-Calling Leaderboard**（伯克利函数调用排行榜）的缩写，由 UC Berkeley 的 Sky Computing Lab 推出（就是做 Gorilla 模型的那个团队）。\n\n它是目前评测大模型「工具/函数调用能力」的主流基准之一，主要考察：\n\n- 单个、多个、并行函数调用的准确性\n- 参数填写与格式合规\n- 判断该不该调用（相关/无关场景的识别能力）\n\n简单说：它测的是模型「会不会正确地调 API」，这对 Agent 类应用很关键，所以常被拿来和 MMLU、HumanEval 这类基准一起看。",
+      "http_status": 200,
+      "elapsed_ms": 10263,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F02",
+      "category": "fact",
+      "prompt": "TTFT 指什么",
+      "raw": "TTFT 是 **Time To First Token**（首 Token 延迟），指从发出请求到收到模型生成的第一个 token 所经过的时间。\n\n它是衡量大模型推理响应速度的核心指标之一，直接影响交互体验——比如流式输出时用户“等多久才看到字开始蹦出来”。\n\n影响 TTFT 的主要因素：\n\n- **Prefill 阶段耗时**：输入越长，处理 prompt 的时间越久\n- **排队与调度**：服务端并发高时，请求要先排队\n- **网络往返**：客户端到推理服务的链路延迟\n- **冷启动 vs 缓存命中**：模型刚加载、KV cache 未命中时明显变慢\n\n常见优化手段：prompt 缓存/前缀复用、",
+      "http_status": 200,
+      "elapsed_ms": 19355,
+      "finish_reason": "length",
+      "error": ""
+    },
+    {
+      "id": "F03",
+      "category": "fact",
+      "prompt": "prefill 和 decode 的区别",
+      "raw": "Prefill 和 decode 是大模型推理的两个阶段，核心区别是「并行处理已有输入」vs「逐个生成新 token」。\n\n| 维度 | Prefill（预填充） | Decode（解码） |\n|---|---|---|\n| 做什么 | 一次性处理全部 prompt，算出每层的 K/V 写入 KV cache，并产出第一个 token | 基于 KV cache，每步只算最新 1 个 token，生成后追加进 cache |\n| 计算方式 | 输入各位置相互独立，可大规模并行，矩阵乘法维度大 | 自回归，一步一个 token，无法在时间维度上并行 |\n| 性能瓶颈 | **算力瓶颈**（compute-bound）：GPU 计算单元打满 | **带宽瓶颈**（memory-bound）：每步都要读整个 KV cache，算力利用率低 |\n| 影响的指标 | 主要决定 **TTFT**（首 token 延迟） | 主要决定 **TPOT / 吞吐**（后续每个 token 的生成速度） |\n| 常见优化 | chunked prefill、prefix/prompt caching | PagedAttention、continuous batching、speculative decoding、KV cache 量化 |\n\n一句话总结：**prefill 决定“多快开口”，decode 决定“说得多快”**。输入很长时等第一个字慢，是 prefill 的问题；吐字越来越慢或并发上不去，通常是 decode 的问题。",
+      "http_status": 200,
+      "elapsed_ms": 32728,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F04",
+      "category": "fact",
+      "prompt": "Q4_K_M 里的 K 代表什么",
+      "raw": "**K 指 K-quants（K 系列量化）这一族方法**，不是位数，也不是“第 K 版”。\n\n拆开看 `Q4_K_M`：\n- **Q4**：主体约 4 bit/权重\n- **K**：采用 K-quants 的分块结构——256 个权重组成一个超块（super-block），内部再分成子块，并保存子块级缩放因子等元数据，因此实际平均位宽会高于 4 bit（Q4_K 通常约 4.85 bit/权重）\n- **M**：Medium 档位，相比 `S`（Small）会对部分重要张量使用更高精度量化，质量和体积都略高\n\n所以 `Q4_K_M` 大致就是：**以 K 系列 4-bit 量化为主的中等质量混合精度版本**。",
+      "http_status": 200,
+      "elapsed_ms": 44725,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F05",
+      "category": "fact",
+      "prompt": "RoPE 的全称",
+      "raw": "RoPE = **Rotary Position Embedding**，中文叫「旋转位置编码」。\n\n出自论文 *RoFormer: Enhanced Transformer with Rotary Position Embedding*（Su et al., 2021）。核心思路是把位置信息编码成复数域的旋转，对 query/key 向量按位置做旋转变换，使得内积只依赖相对位置差。现在 LLaMA、Qwen 等主流模型基本都用它做位置编码。",
+      "http_status": 200,
+      "elapsed_ms": 16581,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F06",
+      "category": "fact",
+      "prompt": "LoRA 的核心思想",
+      "raw": "LoRA = **Low-Rank Adaptation**（低秩适配），Hu et al., 2021。\n\n**核心思想一句话**：微调时权重的更新量本身是低秩的，所以不必训练整个大矩阵，把它拆成两个小矩阵的乘积来学就够了。\n\n**做法**：\n- 冻结预训练权重 W，只额外训练一个低秩增量：ΔW = B·A\n- A ∈ ℝ^(r×k)，B ∈ ℝ^(d×r)，秩 r ≪ min(d, k)，通常取 8~64\n- A 用高斯初始化，B 初始化为 0，保证训练起点 ΔW = 0，不破坏原模型\n- 一般只挂在注意力的 W_q、W_v（或再加 FFN）上\n\n**为什么好用**：\n1. 可训练参数量骤降（常只有原模型的 0.1%~1%），显存和优化器状态都省\n2. 推理时 ΔW 可直接合并进 W：W' = W + B·A，**零额外延迟**\n3. 一个底座可以挂多个任务适配器，按需切换、热插拔\n\n一句话总结：**用“低秩”这个先验，把全量微调压缩成训练两个小矩阵，效果接近、成本大降。**",
+      "http_status": 200,
+      "elapsed_ms": 35209,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F07",
+      "category": "fact",
+      "prompt": "灾难性遗忘是什么",
+      "raw": "**灾难性遗忘**指神经网络在学习新任务时，把旧任务学到的能力大幅丢掉的现象——模型参数被新任务的梯度更新覆盖，旧知识就“被冲掉了”。\n\n典型表现：\n- 模型先学任务 A（如识别猫狗），再学任务 B（如识别车辆），学完 B 后在 A 上的准确率断崖式下跌，甚至接近随机猜。\n- 大模型微调时也常见：在某个垂直领域数据上继续训练后，通用对话、推理能力明显退化。\n\n根本原因：参数是共享的，而新任务的训练只顾最小化当前损失，不会主动保护对旧任务重要的权重。\n\n常见缓解手段：\n1. **经验回放**：训练新任务时混入一部分旧数据；\n2. **正则化约束**：如 EWC，给重要参数加“别乱动”的惩罚；\n3. **参数隔离**：冻结旧能力相关参数，用 Adapter / LoRA 等旁路模块学新东西；\n4. **知识蒸馏**：让新模型对齐旧模型的输出，保住原有行为；\n5. **多任务混训**：不按顺序学，而是一起学，代价是需要同时准备各任务数据。\n\n这也是持续学习领域的核心难题——目前没有完美解法，基本都是在“学新”和“保旧”之间做权衡。",
+      "http_status": 200,
+      "elapsed_ms": 38807,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F08",
+      "category": "fact",
+      "prompt": "MoE 里路由的作用",
+      "raw": "MoE 里的路由器是「调度员」：对每个 token 决定交给哪几个专家处理。具体作用有四个：\n\n1. **稀疏激活**：路由器（通常是个小线性层 + softmax）给每个 token 选 top-k 个专家（如 8 选 2），输出按门控权重加权求和。这样总参数量可以做得很大，但每个 token 的实际计算量只相当于一小部分专家，算力开销近似恒定。\n\n2. **塑造专家分工**：路由决定梯度流向——token 走到哪个专家，哪个专家就被更新。训练过程中自然涌现出专业化（有的专家偏语法、有的偏代码/数学）。\n\n3. **负载均衡的关键**：路由容易「塌缩」——大家都挤到少数热门专家，其余专家学不到东西。所以训练时通常加辅助损失（load balancing loss、router z-loss）强制各专家负载均匀。\n\n4. **容量与通信的权衡**：在分布式部署里，token 可能要跨卡发给专家所在的设备（all-to-all 通信），路由策略直接影响通信开销和 dropout（专家溢",
+      "http_status": 200,
+      "elapsed_ms": 27133,
+      "finish_reason": "length",
+      "error": ""
+    }
+  ],
+  "product": "amika",
+  "product_zh": "自研超模（东方青龙）",
+  "counts_for_release": true,
+  "model": "amika-super-1",
+  "note": "自研线通用事实"
+}

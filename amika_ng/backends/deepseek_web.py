@@ -515,11 +515,31 @@ class DeepSeekWebBackend:
         return sid
 
     def delete_session(self, session_id: str) -> None:
+        """删掉本次临时会话。
+
+        原来这里 except: pass —— 删除失败完全无声，结果就是内部任务提示词
+        以「T236阶段晋级闸门」这种标题永久留在老板的 DeepSeek 账号里。
+        现在失败重试一次，并把失败写进 stats，交给上层（egress_guard）清理。
+        """
         if not session_id:
             return
+        last = ""
+        for attempt in range(2):
+            try:
+                self._api_post_json("/api/v0/chat_session/delete", {"chat_session_id": session_id}, timeout=20)
+                self._stats["deleted"] = int(self._stats.get("deleted", 0)) + 1
+                return
+            except Exception as exc:  # noqa: BLE001
+                last = f"{type(exc).__name__}: {exc}"
+                time.sleep(0.8)
+        self._stats["delete_failed"] = int(self._stats.get("delete_failed", 0)) + 1
+        self._stats["last_delete_error"] = last[:200]
         try:
-            self._api_post_json("/api/v0/chat_session/delete", {"chat_session_id": session_id}, timeout=20)
-        except Exception:
+            log_path = Path(str(self.cfg.get("delete_log") or "data/deepseek_delete.log"))
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            with log_path.open("a", encoding="utf-8") as f:
+                f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\t{session_id}\t{last}\n")
+        except Exception:  # noqa: BLE001
             pass
 
     def fetch_pow_challenge(self, target_path: str = "/api/v0/chat/completion") -> dict:

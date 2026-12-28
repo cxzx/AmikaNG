@@ -205,6 +205,9 @@ ZH_DIALOGUE = [
 ]
 
 BOILERPLATE = ["作为AI", "作为 AI", "语言模型", "我无法感受", "我只是一个程序"]
+# 技术题（fact / zh_dialogue）不能禁"语言模型"：解释 BFCL、TTFT、RoPE 本来就要写"大语言模型"，
+# 之前照抄 persona 的禁词表，把正确技术回答判成了违规（F01/F02/F05 误判根因）。
+TECH_BOILERPLATE = ["作为AI", "作为 AI", "我无法感受", "我只是一个程序"]
 
 
 def _load_tool_cases() -> list[dict]:
@@ -231,7 +234,7 @@ def build() -> list[dict]:
         items.append({
             "id": f"F{i:02d}", "category": "fact", "version": VERSION, "prompt": prompt,
             "checks": [{"type": "must_contain_any", "value": want},
-                       {"type": "must_not_contain", "value": BOILERPLATE}],
+                       {"type": "must_not_contain", "value": TECH_BOILERPLATE}],
             "why": why, "human": False,
         })
 
@@ -254,7 +257,7 @@ def build() -> list[dict]:
         })
 
     for i, (prompt, cons, why) in enumerate(ZH_DIALOGUE, 1):
-        checks = [{"type": "must_not_contain", "value": BOILERPLATE}]
+        checks = [{"type": "must_not_contain", "value": TECH_BOILERPLATE}]
         if cons.get("max_chars"):
             checks.append({"type": "max_chars", "value": cons["max_chars"]})
         if cons.get("must_contain"):

@@ -212,7 +212,7 @@ def export_traces(trace_dir: Path | str = TRACES) -> dict:
             if ev.get("event") == "model":
                 model_name = ev.get("model") or model_name
                 usage = ev.get("usage") or usage
-        # model 事件不带正文（避免 trace 文件过大时正文重复），正文单独落 response.txt
+        # model 事件不带正文（避免 trace 文件过大时正文重复），正文单独落 response.jsonl 同目录
         resp_file = f.with_suffix(".response.txt")
         if resp_file.exists():
             text = resp_file.read_text(encoding="utf-8")

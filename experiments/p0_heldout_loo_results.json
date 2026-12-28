@@ -1,0 +1,399 @@
+{
+  "ok": true,
+  "kind": "p0_leave_capabilities_out",
+  "generated_at": "2026-12-25 03:21:52",
+  "setup": {
+    "capabilities_total": 165,
+    "holdout_ratio": 0.2,
+    "seed": 42,
+    "train_capabilities": 132,
+    "holdout_capabilities": 33,
+    "holdout_names": [
+      "agent.openfuse",
+      "agent.run",
+      "body.emotion",
+      "business.calc",
+      "business.canvas",
+      "business.daily_plan",
+      "code.generate",
+      "design.lint",
+      "design.tokens",
+      "doc.make_spec",
+      "expert.route",
+      "growth.status",
+      "home.control",
+      "image.generate",
+      "input.type",
+      "model3d.demo",
+      "native.ocr_image",
+      "persona.switch",
+      "repair.propose",
+      "research.power",
+      "research.stats",
+      "research.studio",
+      "reverse.profile",
+      "storage.inspect",
+      "storage.status",
+      "sys.volume",
+      "think.deep",
+      "ui.surfaces",
+      "vision.camera",
+      "vision.screen",
+      "voice.voicebank_status",
+      "write.rewrite",
+      "write.scan"
+    ],
+    "train_examples": 792,
+    "train_templates": 6,
+    "eval_templates": 4,
+    "epochs": 240,
+    "elapsed_sec": 7.7,
+    "train_info": {
+      "epochs": 240,
+      "loss": 0.0262,
+      "train_acc": 0.0,
+      "history": [
+        {
+          "epoch": 1,
+          "loss": 4.8807,
+          "train_acc": 0.0
+        },
+        {
+          "epoch": 40,
+          "loss": 1.9443,
+          "train_acc": 0.0
+        },
+        {
+          "epoch": 80,
+          "loss": 0.0716,
+          "train_acc": 0.0
+        },
+        {
+          "epoch": 120,
+          "loss": 0.0344,
+          "train_acc": 0.0
+        },
+        {
+          "epoch": 160,
+          "loss": 0.0304,
+          "train_acc": 0.0
+        },
+        {
+          "epoch": 200,
+          "loss": 0.028,
+          "train_acc": 0.0
+        },
+        {
+          "epoch": 240,
+          "loss": 0.0262,
+          "train_acc": 0.0
+        }
+      ]
+    }
+  },
+  "layer1_seen_cap_seen_tpl": {
+    "n": 792,
+    "top1": 1.0,
+    "top3": 1.0,
+    "by_category": {
+      "三维与设计": {
+        "n": 30,
+        "top1": 1.0
+      },
+      "全球行业专家": {
+        "n": 18,
+        "top1": 1.0
+      },
+      "写作与设计": {
+        "n": 66,
+        "top1": 1.0
+      },
+      "前沿Agent": {
+        "n": 42,
+        "top1": 1.0
+      },
+      "办公与转换": {
+        "n": 36,
+        "top1": 1.0
+      },
+      "存储与压缩": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "安全与自维护": {
+        "n": 18,
+        "top1": 1.0
+      },
+      "工作室": {
+        "n": 54,
+        "top1": 1.0
+      },
+      "成长与课程": {
+        "n": 12,
+        "top1": 1.0
+      },
+      "拟人化": {
+        "n": 6,
+        "top1": 1.0
+      },
+      "推理与规划": {
+        "n": 12,
+        "top1": 1.0
+      },
+      "文档与知识": {
+        "n": 54,
+        "top1": 1.0
+      },
+      "生成与创作": {
+        "n": 30,
+        "top1": 1.0
+      },
+      "电脑与智能家居": {
+        "n": 90,
+        "top1": 1.0
+      },
+      "科研与商业": {
+        "n": 42,
+        "top1": 1.0
+      },
+      "编程与自修复": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "自我搬家": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "自研媒体与聊天": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "自研替代": {
+        "n": 18,
+        "top1": 1.0
+      },
+      "视觉": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "评测与红线": {
+        "n": 18,
+        "top1": 1.0
+      },
+      "语音": {
+        "n": 48,
+        "top1": 1.0
+      },
+      "身体与数字人": {
+        "n": 30,
+        "top1": 1.0
+      },
+      "身体投屏": {
+        "n": 30,
+        "top1": 1.0
+      },
+      "长期记忆": {
+        "n": 18,
+        "top1": 1.0
+      }
+    }
+  },
+  "layer2_seen_cap_unseen_tpl": {
+    "n": 528,
+    "top1": 1.0,
+    "top3": 1.0,
+    "by_category": {
+      "三维与设计": {
+        "n": 20,
+        "top1": 1.0
+      },
+      "全球行业专家": {
+        "n": 12,
+        "top1": 1.0
+      },
+      "写作与设计": {
+        "n": 44,
+        "top1": 1.0
+      },
+      "前沿Agent": {
+        "n": 28,
+        "top1": 1.0
+      },
+      "办公与转换": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "存储与压缩": {
+        "n": 16,
+        "top1": 1.0
+      },
+      "安全与自维护": {
+        "n": 12,
+        "top1": 1.0
+      },
+      "工作室": {
+        "n": 36,
+        "top1": 1.0
+      },
+      "成长与课程": {
+        "n": 8,
+        "top1": 1.0
+      },
+      "拟人化": {
+        "n": 4,
+        "top1": 1.0
+      },
+      "推理与规划": {
+        "n": 8,
+        "top1": 1.0
+      },
+      "文档与知识": {
+        "n": 36,
+        "top1": 1.0
+      },
+      "生成与创作": {
+        "n": 20,
+        "top1": 1.0
+      },
+      "电脑与智能家居": {
+        "n": 60,
+        "top1": 1.0
+      },
+      "科研与商业": {
+        "n": 28,
+        "top1": 1.0
+      },
+      "编程与自修复": {
+        "n": 16,
+        "top1": 1.0
+      },
+      "自我搬家": {
+        "n": 16,
+        "top1": 1.0
+      },
+      "自研媒体与聊天": {
+        "n": 16,
+        "top1": 1.0
+      },
+      "自研替代": {
+        "n": 12,
+        "top1": 1.0
+      },
+      "视觉": {
+        "n": 16,
+        "top1": 1.0
+      },
+      "评测与红线": {
+        "n": 12,
+        "top1": 1.0
+      },
+      "语音": {
+        "n": 32,
+        "top1": 1.0
+      },
+      "身体与数字人": {
+        "n": 20,
+        "top1": 1.0
+      },
+      "身体投屏": {
+        "n": 20,
+        "top1": 1.0
+      },
+      "长期记忆": {
+        "n": 12,
+        "top1": 1.0
+      }
+    }
+  },
+  "layer3_unseen_cap_unseen_tpl": {
+    "n": 132,
+    "top1": 0.0,
+    "top3": 0.0,
+    "by_category": {
+      "三维与设计": {
+        "n": 4,
+        "top1": 0.0
+      },
+      "全球行业专家": {
+        "n": 4,
+        "top1": 0.0
+      },
+      "写作与设计": {
+        "n": 12,
+        "top1": 0.0
+      },
+      "前沿Agent": {
+        "n": 4,
+        "top1": 0.0
+      },
+      "多端交互": {
+        "n": 4,
+        "top1": 0.0
+      },
+      "存储与压缩": {
+        "n": 8,
+        "top1": 0.0
+      },
+      "工作室": {
+        "n": 8,
+        "top1": 0.0
+      },
+      "成长与课程": {
+        "n": 4,
+        "top1": 0.0
+      },
+      "拟人化": {
+        "n": 4,
+        "top1": 0.0
+      },
+      "推理与规划": {
+        "n": 8,
+        "top1": 0.0
+      },
+      "文档与知识": {
+        "n": 4,
+        "top1": 0.0
+      },
+      "生成与创作": {
+        "n": 8,
+        "top1": 0.0
+      },
+      "电脑与智能家居": {
+        "n": 12,
+        "top1": 0.0
+      },
+      "科研与商业": {
+        "n": 20,
+        "top1": 0.0
+      },
+      "编程与自修复": {
+        "n": 8,
+        "top1": 0.0
+      },
+      "自研替代": {
+        "n": 4,
+        "top1": 0.0
+      },
+      "视觉": {
+        "n": 8,
+        "top1": 0.0
+      },
+      "语音": {
+        "n": 4,
+        "top1": 0.0
+      },
+      "身体与数字人": {
+        "n": 4,
+        "top1": 0.0
+      }
+    }
+  },
+  "layer3_category_hit_rate": 0.0,
+  "verdict": {
+    "memory_ok": true,
+    "template_generalization_ok": true,
+    "true_generalization_ok": false,
+    "reportable_top1": 0.0,
+    "note": "对外口径只认 layer3：训练时完全没出现的能力，换问法后还能认出来多少。layer1 高只说明背下来了；layer2 高只说明模板族泛化。"
+  }
+}

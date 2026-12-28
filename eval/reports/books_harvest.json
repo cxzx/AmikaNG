@@ -1,0 +1,206 @@
+{
+  "books": 39,
+  "passages": 2241,
+  "skipped": 1,
+  "per_book": [
+    {
+      "id": 27119,
+      "passages": 27,
+      "chars": 23479
+    },
+    {
+      "id": 12479,
+      "passages": 2,
+      "chars": 1504
+    },
+    {
+      "id": 25146,
+      "passages": 89,
+      "chars": 78437
+    },
+    {
+      "id": 25288,
+      "passages": 47,
+      "chars": 41659
+    },
+    {
+      "id": 25393,
+      "passages": 88,
+      "chars": 77948
+    },
+    {
+      "id": 23825,
+      "passages": 88,
+      "chars": 77996
+    },
+    {
+      "id": 25501,
+      "passages": 34,
+      "chars": 30310
+    },
+    {
+      "id": 23938,
+      "passages": 89,
+      "chars": 78089
+    },
+    {
+      "id": 54494,
+      "passages": 87,
+      "chars": 76627
+    },
+    {
+      "id": 24068,
+      "passages": 4,
+      "chars": 3545
+    },
+    {
+      "id": 27686,
+      "passages": 90,
+      "chars": 78900
+    },
+    {
+      "id": 25196,
+      "passages": 1,
+      "chars": 801
+    },
+    {
+      "id": 24048,
+      "passages": 88,
+      "chars": 77588
+    },
+    {
+      "id": 27330,
+      "passages": 90,
+      "chars": 79112
+    },
+    {
+      "id": 23873,
+      "passages": 45,
+      "chars": 40196
+    },
+    {
+      "id": 27399,
+      "passages": 89,
+      "chars": 78305
+    },
+    {
+      "id": 27059,
+      "passages": 90,
+      "chars": 78680
+    },
+    {
+      "id": 27060,
+      "passages": 88,
+      "chars": 77236
+    },
+    {
+      "id": 26904,
+      "passages": 90,
+      "chars": 78816
+    },
+    {
+      "id": 26886,
+      "passages": 5,
+      "chars": 4422
+    },
+    {
+      "id": 25352,
+      "passages": 1,
+      "chars": 879
+    },
+    {
+      "id": 24051,
+      "passages": 6,
+      "chars": 4702
+    },
+    {
+      "id": 25422,
+      "passages": 90,
+      "chars": 79228
+    },
+    {
+      "id": 23841,
+      "passages": 83,
+      "chars": 73660
+    },
+    {
+      "id": 26921,
+      "passages": 69,
+      "chars": 60479
+    },
+    {
+      "id": 24230,
+      "passages": 89,
+      "chars": 78664
+    },
+    {
+      "id": 27332,
+      "passages": 90,
+      "chars": 79179
+    },
+    {
+      "id": 27331,
+      "passages": 50,
+      "chars": 44226
+    },
+    {
+      "id": 23585,
+      "passages": 5,
+      "chars": 4428
+    },
+    {
+      "id": 24264,
+      "passages": 98,
+      "chars": 78834
+    },
+    {
+      "id": 24041,
+      "passages": 2,
+      "chars": 1161
+    },
+    {
+      "id": 43014,
+      "passages": 11,
+      "chars": 9628
+    },
+    {
+      "id": 25217,
+      "passages": 89,
+      "chars": 78774
+    },
+    {
+      "id": 52269,
+      "passages": 24,
+      "chars": 21433
+    },
+    {
+      "id": 26932,
+      "passages": 37,
+      "chars": 32486
+    },
+    {
+      "id": 25246,
+      "passages": 81,
+      "chars": 72069
+    },
+    {
+      "id": 26739,
+      "passages": 90,
+      "chars": 78839
+    },
+    {
+      "id": 26873,
+      "passages": 6,
+      "chars": 4816
+    },
+    {
+      "id": 25606,
+      "passages": 89,
+      "chars": 78842
+    }
+  ],
+  "out": "D:\\AmikaNG\\data\\corpus_books\\gutenberg_zh.jsonl",
+  "catalog": "https://www.gutenberg.org/browse/languages/zh",
+  "license": "public-domain (Project Gutenberg)",
+  "ran_at": "2026-12-27T22:20:19Z"
+}

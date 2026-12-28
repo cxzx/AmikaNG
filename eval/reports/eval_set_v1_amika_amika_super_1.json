@@ -1,0 +1,126 @@
+{
+  "summary": {
+    "total": 6,
+    "passed": 6,
+    "accuracy": 1.0,
+    "by_category": {
+      "fact": {
+        "total": 6,
+        "passed": 6,
+        "human": 0,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "F01",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F02",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F03",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F04",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F05",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F06",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    }
+  ],
+  "evidence": [
+    {
+      "id": "F01",
+      "category": "fact",
+      "prompt": "BFCL 是什么的缩写",
+      "raw": "BFCL 是 **Berkeley Function-Calling Leaderboard**（伯克利函数调用排行榜）的缩写，由 UC Berkeley 的 Sky Computing Lab 推出（就是做 Gorilla 的那个团队）。\n\n它是目前评测大模型「工具/函数调用能力」的主流基准之一，主要考察：\n\n- 单个、多个、并行函数调用的准确性\n- 判断该不该调用（相关性/无关性检测）\n- 参数填得对不对（AST 匹配 + 真实执行验证）\n- 新版本还加了多轮对话和智能体场景的评测\n\n各家模型发布工具调用能力时，基本都会拿 BFCL 的分数来对比。",
+      "http_status": 200,
+      "elapsed_ms": 18115,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F02",
+      "category": "fact",
+      "prompt": "TTFT 指什么",
+      "raw": "TTFT 是 **Time To First Token**（首 Token 延迟），指从发出请求到收到模型生成的第一个 token 所经过的时间。\n\n它是衡量大模型推理响应速度的核心指标之一，直接影响交互体验——比如流式输出时用户“等多久才看到字开始蹦出来”。\n\n影响 TTFT 的主要因素：\n- **Prefill 阶段耗时**：输入越长，处理 prompt 的时间越久\n- **排队与调度**：服务端并发高时请求要排队\n- **网络延迟**：请求往返的传输时间\n\n和它对应的指标是 TPOT（Time Per Output Token，每 token 生成时间），前者管“响应快不快”，后者管“输出流畅不流畅”。",
+      "http_status": 200,
+      "elapsed_ms": 21073,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F03",
+      "category": "fact",
+      "prompt": "prefill 和 decode 的区别",
+      "raw": "Prefill 和 decode 是大模型推理的两个阶段，核心区别是「并行处理已有输入」vs「逐个生成新 token」。\n\n| 维度 | Prefill（预填充） | Decode（解码） |\n|---|---|---|\n| 做什么 | 一次性处理全部 prompt，算出每层的 K/V 写入 KV cache，并产出第一个 token | 基于 KV cache，每步只算最新 1 个 token 的 Q/K/V，追加缓存、采样下一个 token |\n| 计算形态 | 大矩阵乘（GEMM），序列长度 S 的并行计算 | 矩阵向量乘（GEMV）为主，反复读全部权重和 KV cache |\n| 瓶颈 | 通常算力受限（compute-bound） | 通常显存带宽受限（memory-bandwidth-bound），权重和 KV 每步都要搬一遍 |\n| 用户感知指标 | TTFT（首 token 延迟）的主要来源 | TPOT / ITL（每 token 间隔），决定输出流畅度（tokens/s） |\n| 随长度变化 | 计算量约随 prompt 长度平方增长（注意力部分），成本明显 | 单步计算量小，但 KV cache 占用随上下文线性涨，长上下文时带宽压力更大 |\n\n常见工程手段对应关系：\n\n- **优化 prefill / TTFT**：缩短 prompt、prefix caching（复用系统提示词的 KV）、chunked prefill（分块预填，避免长 prompt 阻塞正在 decode 的请求）。\n- **优化 decode / 吞吐**：连续批处理（continuous batching）、权重量化、KV cache 量化与分页管理（如 PagedAttention）、投机解码（小模型起草大模型验证，摊薄每步权重读取）。\n- **PD 分离（Prefill/Decode 分池部署）**：两者瓶颈不同，混在一起会互相干扰——长 prefill 会卡住 decode 造成输出抖动。分开后用不同并行策略和硬件配比，再配合 KV cache 传输。\n\n一句话记：**prefill 吃算力、决定首字多快出来；decode 吃带宽、决定后面出字多快。**",
+      "http_status": 200,
+      "elapsed_ms": 34227,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F04",
+      "category": "fact",
+      "prompt": "Q4_K_M 里的 K 代表什么",
+      "raw": "**K 指 K-quants（k 系列量化）这一族量化方法**，不是位数，也不是“第 K 版”。\n\n拆开看 `Q4_K_M`：\n- **Q4**：主体约 4 bit/权重\n- **K**：采用 K-quants 的分层结构——一个超块（Q4_K 为 256 ",
+      "http_status": 200,
+      "elapsed_ms": 25766,
+      "finish_reason": "length",
+      "error": ""
+    },
+    {
+      "id": "F05",
+      "category": "fact",
+      "prompt": "RoPE 的全称",
+      "raw": "RoPE = **Rotary Position Embedding**，中文叫「旋转位置编码」。\n\n出自论文 *RoFormer: Enhanced Transformer with Rotary Position Embedding*（Su et al., 2021）。核心思路是把位置信息编码成复数域的旋转，对 query/key 向量按位置做旋转变换，使得内积只依赖相对位置差。现在 LLaMA、Qwen 等主流开源模型基本都用它。",
+      "http_status": 200,
+      "elapsed_ms": 12322,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F06",
+      "category": "fact",
+      "prompt": "LoRA 的核心思想",
+      "raw": "LoRA = **Low-Rank Adaptation**（低秩适配），出自 Hu et al., 2021。\n\n**核心思想一句话**：微调时权重更新量其实是低秩的，所以不直接训练大矩阵，而是把它拆成两个小矩阵的乘积。\n\n**做法**：\n- 冻结预训练权重 W，只额外学一个低秩增量：ΔW = B·A\n- A ∈ ℝ^(r×k)，B ∈ ℝ^(d×r)，秩 r ≪ min(d, k)，通常取 8~64\n- 初始化：A 高斯随机，B 全零 → 训练起点 ΔW=0，不破坏原模型\n- 前向计算：h = Wx + (α/r)·BAx，α 是缩放系数\n\n**好处**：\n1. **可训练参数骤减**：以 r=8 适配一个 4096×4096 矩阵为例，参数从约 16.7M 降到约 65K，只有 0.4%\n2. **无推理延迟**：部署时 W' = W + BA 直接合并回原权重，结构不变\n3. **可插拔**：一个底座 + 多个 LoRA 权重，按任务热切换\n4. **省显存**：优化器状态只需覆盖 A、B，Adam 状态开销大幅下降\n\n**为什么成立**：源于“微调的本征维度很低”这一观察——权重变化集中在少数方向上，低秩矩阵足以拟合这个增量。\n\n实践中一般只对注意力层的 Wq、W",
+      "http_status": 200,
+      "elapsed_ms": 22331,
+      "finish_reason": "length",
+      "error": ""
+    }
+  ],
+  "product": "amika",
+  "product_zh": "自研超模（东方青龙）",
+  "counts_for_release": true,
+  "model": "amika-super-1",
+  "note": "自研线通用事实"
+}

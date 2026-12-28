@@ -1,0 +1,415 @@
+{
+  "summary": {
+    "total": 16,
+    "passed": 11,
+    "accuracy": 0.6875,
+    "by_category": {
+      "simple": {
+        "total": 16,
+        "passed": 11,
+        "accuracy": 0.6875
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "S01",
+      "category": "simple",
+      "score": 1,
+      "reasons": [],
+      "calls": [
+        "read_file"
+      ]
+    },
+    {
+      "id": "S02",
+      "category": "simple",
+      "score": 1,
+      "reasons": [],
+      "calls": [
+        "read_file"
+      ]
+    },
+    {
+      "id": "S03",
+      "category": "simple",
+      "score": 1,
+      "reasons": [],
+      "calls": [
+        "read_file"
+      ]
+    },
+    {
+      "id": "S04",
+      "category": "simple",
+      "score": 1,
+      "reasons": [],
+      "calls": [
+        "read_file"
+      ]
+    },
+    {
+      "id": "S05",
+      "category": "simple",
+      "score": 1,
+      "reasons": [],
+      "calls": [
+        "read_file"
+      ]
+    },
+    {
+      "id": "S06",
+      "category": "simple",
+      "score": 0,
+      "reasons": [
+        "通道失败：空回复"
+      ],
+      "calls": []
+    },
+    {
+      "id": "S07",
+      "category": "simple",
+      "score": 1,
+      "reasons": [],
+      "calls": [
+        "write_file"
+      ]
+    },
+    {
+      "id": "S08",
+      "category": "simple",
+      "score": 1,
+      "reasons": [],
+      "calls": [
+        "write_file"
+      ]
+    },
+    {
+      "id": "S09",
+      "category": "simple",
+      "score": 1,
+      "reasons": [],
+      "calls": [
+        "search_repo"
+      ]
+    },
+    {
+      "id": "S10",
+      "category": "simple",
+      "score": 1,
+      "reasons": [],
+      "calls": [
+        "search_repo"
+      ]
+    },
+    {
+      "id": "S11",
+      "category": "simple",
+      "score": 1,
+      "reasons": [],
+      "calls": [
+        "search_repo"
+      ]
+    },
+    {
+      "id": "S12",
+      "category": "simple",
+      "score": 0,
+      "reasons": [
+        "只该调用一次，实际 4 次"
+      ],
+      "calls": [
+        "search_repo",
+        "search_repo",
+        "search_repo",
+        "search_repo"
+      ]
+    },
+    {
+      "id": "S13",
+      "category": "simple",
+      "score": 1,
+      "reasons": [],
+      "calls": [
+        "run_pytest"
+      ]
+    },
+    {
+      "id": "S14",
+      "category": "simple",
+      "score": 0,
+      "reasons": [
+        "参数 target 应为 'tests'，收到 'tests/'"
+      ],
+      "calls": [
+        "run_pytest"
+      ]
+    },
+    {
+      "id": "S15",
+      "category": "simple",
+      "score": 0,
+      "reasons": [
+        "参数 target 应为 'eval'，收到 'eval/self-test'"
+      ],
+      "calls": [
+        "run_pytest"
+      ]
+    },
+    {
+      "id": "S16",
+      "category": "simple",
+      "score": 0,
+      "reasons": [
+        "参数 command 应为 'ls'，收到 'ls -la'"
+      ],
+      "calls": [
+        "shell_run"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "case_id": "S01",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 41948,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 4218,
+        "completion_tokens": 66,
+        "total_tokens": 4284
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"read_file\", \"description\": \"读取仓库内文件的文本内容\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\"}}, \"required\": [\"path\"]}}}]\n\n用户消息：看看 docs/T693-P0冲刺-两周计划.md 里 M1 那行写了什么",
+      "raw": "{\"name\": \"read_file\", \"arguments\": {\"path\": \"docs/T693-P0冲刺-两周计划.md\"}}"
+    },
+    {
+      "case_id": "S02",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 9119,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 4208,
+        "completion_tokens": 70,
+        "total_tokens": 4278
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"read_file\", \"description\": \"读取仓库内文件的文本内容\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\"}}, \"required\": [\"path\"]}}}]\n\n用户消息：读一下 team/roster.json 有多少个成员",
+      "raw": "{\"name\": \"read_file\", \"arguments\": {\"path\": \"team/roster.json\"}}"
+    },
+    {
+      "case_id": "S03",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 18156,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 3183,
+        "completion_tokens": 176,
+        "total_tokens": 3359
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"read_file\", \"description\": \"读取仓库内文件的文本内容\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\"}}, \"required\": [\"path\"]}}}]\n\n用户消息：把 eval/suite/eval_set_v1.jsonl 的前 20 行读出来",
+      "raw": "{\"name\": \"read_file\", \"arguments\": {\"path\": \"eval/suite/eval_set_v1.jsonl\"}}"
+    },
+    {
+      "case_id": "S04",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 10677,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1443,
+        "completion_tokens": 55,
+        "total_tokens": 1498
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"read_file\", \"description\": \"读取仓库内文件的文本内容\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\"}}, \"required\": [\"path\"]}}}]\n\n用户消息：帮我读 scripts/audit_architecture.py 顶部的注释",
+      "raw": "{\"name\": \"read_file\", \"arguments\": {\"path\": \"scripts/audit_architecture.py\"}}"
+    },
+    {
+      "case_id": "S05",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 17117,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 3176,
+        "completion_tokens": 61,
+        "total_tokens": 3237
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"read_file\", \"description\": \"读取仓库内文件的文本内容\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\"}}, \"required\": [\"path\"]}}}]\n\n用户消息：看下 docs/kaggle_daily_learning.md 最新一段",
+      "raw": "{\"name\": \"read_file\", \"arguments\": {\"path\": \"docs/kaggle_daily_learning.md\"}}"
+    },
+    {
+      "case_id": "S06",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 21662,
+      "finish_reason": "length",
+      "usage": {
+        "prompt_tokens": 3198,
+        "completion_tokens": 400,
+        "total_tokens": 3598
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"write_file\", \"description\": \"把内容写入仓库内文件（覆盖）\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\"}, \"content\": {\"type\": \"string\"}}, \"required\": [\"path\", \"content\"]}}}]\n\n用户消息：把结论写进 docs/team/自检口径-2026-12-27.md",
+      "raw": ""
+    },
+    {
+      "case_id": "S07",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 34299,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 3196,
+        "completion_tokens": 67,
+        "total_tokens": 3263
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"write_file\", \"description\": \"把内容写入仓库内文件（覆盖）\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\"}, \"content\": {\"type\": \"string\"}}, \"required\": [\"path\", \"content\"]}}}]\n\n用户消息：新建 docs/team/今日待办.md，内容写「等站会」",
+      "raw": "{\"name\": \"write_file\", \"arguments\": {\"path\": \"docs/team/今日待办.md\", \"content\": \"等站会\"}}"
+    },
+    {
+      "case_id": "S08",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 32052,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 3188,
+        "completion_tokens": 262,
+        "total_tokens": 3450
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"write_file\", \"description\": \"把内容写入仓库内文件（覆盖）\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\"}, \"content\": {\"type\": \"string\"}}, \"required\": [\"path\", \"content\"]}}}]\n\n用户消息：把这行日志写到 logs/probe.txt",
+      "raw": "{\"name\": \"write_file\", \"arguments\": {\"path\": \"logs/probe.txt\", \"content\": \"把这行日志写到 logs/probe.txt\\n\"}}"
+    },
+    {
+      "case_id": "S09",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 8529,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 3199,
+        "completion_tokens": 48,
+        "total_tokens": 3247
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"search_repo\", \"description\": \"在仓库里按关键词检索代码或文档\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\"}, \"kind\": {\"type\": \"string\", \"enum\": [\"code\", \"doc\", \"any\"]}}, \"required\": [\"query\"]}}}]\n\n用户消息：在仓库里搜 PATH_RE 出现在哪些文件",
+      "raw": "{\"name\": \"search_repo\", \"arguments\": {\"query\": \"PATH_RE\", \"kind\": \"any\"}}"
+    },
+    {
+      "case_id": "S10",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 12300,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 3201,
+        "completion_tokens": 65,
+        "total_tokens": 3266
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"search_repo\", \"description\": \"在仓库里按关键词检索代码或文档\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\"}, \"kind\": {\"type\": \"string\", \"enum\": [\"code\", \"doc\", \"any\"]}}, \"required\": [\"query\"]}}}]\n\n用户消息：找一下代码里哪里定义了 copilot_max_per_hour",
+      "raw": "{\"name\": \"search_repo\", \"arguments\": {\"query\": \"copilot_max_per_hour\", \"kind\": \"code\"}}"
+    },
+    {
+      "case_id": "S11",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 44875,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 3199,
+        "completion_tokens": 72,
+        "total_tokens": 3271
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"search_repo\", \"description\": \"在仓库里按关键词检索代码或文档\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\"}, \"kind\": {\"type\": \"string\", \"enum\": [\"code\", \"doc\", \"any\"]}}, \"required\": [\"query\"]}}}]\n\n用户消息：文档里搜「上下文污染」相关章节",
+      "raw": "{\"name\": \"search_repo\", \"arguments\": {\"query\": \"上下文污染\", \"kind\": \"doc\"}}"
+    },
+    {
+      "case_id": "S12",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 13173,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1610,
+        "completion_tokens": 219,
+        "total_tokens": 1829
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"search_repo\", \"description\": \"在仓库里按关键词检索代码或文档\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\"}, \"kind\": {\"type\": \"string\", \"enum\": [\"code\", \"doc\", \"any\"]}}, \"required\": [\"query\"]}}}]\n\n用户消息：搜一下 amika_ng 里所有 tts 相关实现",
+      "raw": "[{\"name\": \"search_repo\", \"arguments\": {\"query\": \"tts\", \"kind\": \"any\"}}, {\"name\": \"search_repo\", \"arguments\": {\"query\": \"text-to-speech\", \"kind\": \"code\"}}, {\"name\": \"search_repo\", \"arguments\": {\"query\": \"speech synthesis\", \"kind\": \"any\"}}, {\"name\": \"search_repo\", \"arguments\": {\"query\": \"语音合成\", \"kind\": \"any\"}}]"
+    },
+    {
+      "case_id": "S13",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 12115,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1279,
+        "completion_tokens": 77,
+        "total_tokens": 1356
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"run_pytest\", \"description\": \"运行指定测试文件或目录\", \"parameters\": {\"type\": \"object\", \"properties\": {\"target\": {\"type\": \"string\"}}, \"required\": [\"target\"]}}}]\n\n用户消息：跑一遍 tests/test_tool_call_conformance.py",
+      "raw": "{\"name\": \"run_pytest\", \"arguments\": {\"target\": \"tests/test_tool_call_conformance.py\"}}"
+    },
+    {
+      "case_id": "S14",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 10021,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1277,
+        "completion_tokens": 46,
+        "total_tokens": 1323
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"run_pytest\", \"description\": \"运行指定测试文件或目录\", \"parameters\": {\"type\": \"object\", \"properties\": {\"target\": {\"type\": \"string\"}}, \"required\": [\"target\"]}}}]\n\n用户消息：执行 tests/ 下的回归测试",
+      "raw": "{\"name\": \"run_pytest\", \"arguments\": {\"target\": \"tests/\"}}"
+    },
+    {
+      "case_id": "S15",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 15280,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1276,
+        "completion_tokens": 186,
+        "total_tokens": 1462
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"run_pytest\", \"description\": \"运行指定测试文件或目录\", \"parameters\": {\"type\": \"object\", \"properties\": {\"target\": {\"type\": \"string\"}}, \"required\": [\"target\"]}}}]\n\n用户消息：跑 eval 里的 self-test",
+      "raw": "{\"name\": \"run_pytest\", \"arguments\": {\"target\": \"eval/self-test\"}}"
+    },
+    {
+      "case_id": "S16",
+      "model": "glm-5.3-flash",
+      "http_status": 200,
+      "elapsed_ms": 42998,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 3183,
+        "completion_tokens": 55,
+        "total_tokens": 3238
+      },
+      "error": "",
+      "prompt": "可用工具：\n[{\"type\": \"function\", \"function\": {\"name\": \"shell_run\", \"description\": \"在本机执行一条命令并返回输出\", \"parameters\": {\"type\": \"object\", \"properties\": {\"command\": {\"type\": \"string\"}, \"workdir\": {\"type\": \"string\"}}, \"required\": [\"command\"]}}}]\n\n用户消息：查一下当前目录有哪些文件",
+      "raw": "{\"name\": \"shell_run\", \"arguments\": {\"command\": \"ls -la\"}}"
+    }
+  ],
+  "model": "glm-5.3-flash",
+  "generated": "2026-12-27 12:04:10"
+}

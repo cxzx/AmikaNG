@@ -241,14 +241,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         if self.path.rstrip("/").endswith("/debug/dom"):
             w = WORKER
-            if w is None:
-                self._send(503, {"error": "worker 未启动"})
-                return
-            try:
-                if w.page is None:
-                    w._boot()
-            except Exception as exc:  # noqa: BLE001
-                self._send(500, {"error": f"boot 失败 {type(exc).__name__}: {exc}"})
+            if w is None or w.page is None:
+                # 绝不能在这里 go 起浏览器：Playwright 的 sync API 绑在 Worker 线程上，
+                # 在 HTTP 线程再启动一次会报 "using Playwright Sync API inside the asyncio loop"
+                self._send(503, {"error": "worker/page 未就绪，请先发一次 chat/completions 触发启动"})
                 return
             try:
                 info = w.page.evaluate(

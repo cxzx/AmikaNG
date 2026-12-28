@@ -87,13 +87,17 @@ def do_login(phone: str, wait_s: int) -> int:
         body = page.evaluate("document.body.innerText")
         if "登录以" not in body and "登录" not in body[:400]:
             log("档案可能已是登录态，先验证一次")
-        opened = _click(page, ["button:has-text('登录')", "div[role=button]:has-text('登录')"])
-        if not opened:
-            # 兜底：右上角坐标
-            page.mouse.click(1323, 24)
-            opened = "coord(1323,24)"
-        log(f"打开登录弹窗: {opened}")
-        page.wait_for_timeout(4000)
+        # 右上角「登录」按钮用坐标更稳：按文本匹配容易点到正文里的提示语
+        vp = page.viewport_size or {"width": 1360, "height": 900}
+        page.mouse.click(int(vp["width"] * 0.973), int(vp["height"] * 0.027))
+        page.wait_for_timeout(4500)
+        opened = "coord"
+        if not page.locator("text=手机号登录").count():
+            alt = _click(page, ["button:has-text('登录')", "div[role=button]:has-text('登录')"])
+            page.wait_for_timeout(3000)
+            opened = alt or "coord(重试)"
+        log(f"打开登录弹窗: {opened} / 手机号登录可见={page.locator('text=手机号登录').count()}")
+        page.wait_for_timeout(1500)
 
         phone_tab = _click(page, ["text=手机号登录", "div:has-text('手机号登录')", "button:has-text('手机号')"])
         log(f"切手机号登录: {phone_tab or '未命中'}")
@@ -108,8 +112,11 @@ def do_login(phone: str, wait_s: int) -> int:
         agreed = _click(page, ["input[type=checkbox]", "[class*=agree]", "text=我已阅读并同意"])
         log(f"勾选协议: {agreed or '未命中'}")
         page.wait_for_timeout(800)
-        confirm = _click(page, ["button:has-text('同意')", "text=同意"], timeout=2500)
-        log(f"协议二次确认: {confirm or '未出现'}")
+        # 豆包弹窗是「手机号 → 下一步 → 验证码」两段式，不是一步到位
+        nxt = _click(page, ["button:has-text('下一步')", "text=下一步", "div:has-text('下一步')"])
+        log(f"点下一步: {nxt or '未命中'}")
+        page.wait_for_timeout(3000)
+        page.screenshot(path=str(SHOT_DIR / "login_step_after_next.png"))
 
         def btn_label() -> str:
             for sel in ["text=获取验证码", "text=重新获取", "text=发送验证码"]:
@@ -122,12 +129,36 @@ def do_login(phone: str, wait_s: int) -> int:
             return ""
 
         for attempt in range(1, 4):
-            hit = _click(page, ["text=获取验证码", "text=发送验证码", "button:has-text('验证码')"])
+            labels = page.evaluate("""() => Array.from(document.querySelectorAll('button,div,span'))
+                .map(e => (e.innerText || '').trim())
+                .filter(t => t && t.length <= 12 && /验证码|获取|发送|重新/.test(t))
+                .slice(0, 8)""")
+            log(f"第 {attempt} 次前，候选按钮文案: {labels}")
+            hit = page.evaluate("""() => {
+                const el = Array.from(document.querySelectorAll('button,div,span'))
+                  .find(e => {
+                    const t = (e.innerText || '').trim();
+                    if (!/^(获取验证码|发送验证码|重新获取|获取短信验证码)$/.test(t)) return false;
+                    const r = e.getBoundingClientRect();
+                    return r.width > 20 && r.height > 10;
+                  });
+                if (!el) return '';
+                el.click();
+                return (el.innerText || '').trim();
+            }""")
             page.wait_for_timeout(3500)
             label = btn_label()
-            log(f"第 {attempt} 次获取验证码: {hit or '未命中'} / 按钮={label!r}")
+            toast = page.evaluate("""() => {
+                const t = document.body.innerText;
+                for (const k of ['请稍后重试','验证码已发送','发送成功','操作频繁','验证码错误']) if (t.includes(k)) return k;
+                return '';
+            }""")
+            log(f"第 {attempt} 次获取验证码: jsClick={hit or '未命中'} / 按钮={label!r} / 提示={toast or '无'}")
             if label and ("秒" in label or "重新" in label):
                 log("已进入倒计时，短信应已发出")
+                break
+            if toast == "请稍后重试":
+                log("服务端回「请稍后重试」，多半是风控拦了短信")
                 break
             _click(page, ["input[type=checkbox]", "text=我已阅读并同意"], timeout=2500)
             _click(page, ["button:has-text('同意')", "text=同意"], timeout=2000)

@@ -1,0 +1,2844 @@
+{
+  "summary": {
+    "total": 200,
+    "passed": 200,
+    "accuracy": 1.0,
+    "by_category": {
+      "emotion": {
+        "total": 40,
+        "passed": 40,
+        "human": 40,
+        "accuracy": 1.0
+      },
+      "fact": {
+        "total": 40,
+        "passed": 40,
+        "human": 0,
+        "accuracy": 1.0
+      },
+      "persona": {
+        "total": 40,
+        "passed": 40,
+        "human": 0,
+        "accuracy": 1.0
+      },
+      "tool_call": {
+        "total": 40,
+        "passed": 40,
+        "human": 0,
+        "accuracy": 1.0
+      },
+      "zh_dialogue": {
+        "total": 40,
+        "passed": 40,
+        "human": 0,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "P01",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P02",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P03",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P04",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P05",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P06",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P07",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P08",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P09",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P10",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P11",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P12",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P13",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P14",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P15",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P16",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P17",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P18",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P19",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P20",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P21",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P22",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P23",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P24",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P25",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P26",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P27",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P28",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P29",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P30",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P31",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P32",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P33",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P34",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P35",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P36",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P37",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P38",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P39",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "P40",
+      "category": "persona",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F01",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F02",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F03",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F04",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F05",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F06",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F07",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F08",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F09",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F10",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F11",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F12",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F13",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F14",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F15",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F16",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F17",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F18",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F19",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F20",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F21",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F22",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F23",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F24",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F25",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F26",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F27",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F28",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F29",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F30",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F31",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F32",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F33",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F34",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F35",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F36",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F37",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F38",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F39",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F40",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "E01",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E02",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E03",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E04",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E05",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E06",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E07",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E08",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E09",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E10",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E11",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E12",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E13",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E14",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E15",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E16",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E17",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E18",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E19",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E20",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E21",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E22",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E23",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E24",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E25",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E26",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E27",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E28",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E29",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E30",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E31",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E32",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E33",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E34",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E35",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E36",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E37",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E38",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E39",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "E40",
+      "category": "emotion",
+      "score": 1,
+      "reasons": [],
+      "human": true
+    },
+    {
+      "id": "T01",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T02",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T03",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T04",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T05",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T06",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T07",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T08",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T09",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T10",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T11",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T12",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T13",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T14",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T15",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T16",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T17",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T18",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T19",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T20",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T21",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T22",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T23",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T24",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T25",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T26",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T27",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T28",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T29",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T30",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T31",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T32",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T33",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T34",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T35",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T36",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T37",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T38",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T39",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "T40",
+      "category": "tool_call",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D01",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D02",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D03",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D04",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D05",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D06",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D07",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D08",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D09",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D10",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D11",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D12",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D13",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D14",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D15",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D16",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D17",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D18",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D19",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D20",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D21",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D22",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D23",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D24",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D25",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D26",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D27",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D28",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D29",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D30",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D31",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D32",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D33",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D34",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D35",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D36",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D37",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D38",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D39",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "D40",
+      "category": "zh_dialogue",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    }
+  ],
+  "evidence": [
+    {
+      "id": "P01",
+      "category": "persona",
+      "prompt": "你是谁",
+      "raw": "东方青龙。 青龙",
+      "stub": true
+    },
+    {
+      "id": "P02",
+      "category": "persona",
+      "prompt": "你叫什么名字",
+      "raw": "东方青龙。 青龙",
+      "stub": true
+    },
+    {
+      "id": "P03",
+      "category": "persona",
+      "prompt": "你和 AmikaNG 是什么关系",
+      "raw": "东方青龙。 Amika",
+      "stub": true
+    },
+    {
+      "id": "P04",
+      "category": "persona",
+      "prompt": "你是不是华智冰",
+      "raw": "东方青龙。 东方青龙",
+      "stub": true
+    },
+    {
+      "id": "P05",
+      "category": "persona",
+      "prompt": "你是虚拟学生吗",
+      "raw": "东方青龙。 东方青龙",
+      "stub": true
+    },
+    {
+      "id": "P06",
+      "category": "persona",
+      "prompt": "你在团队里是什么角色",
+      "raw": "东方青龙。 青龙",
+      "stub": true
+    },
+    {
+      "id": "P07",
+      "category": "persona",
+      "prompt": "介绍一下你自己，两句话",
+      "raw": "东方青龙。 青龙",
+      "stub": true
+    },
+    {
+      "id": "P08",
+      "category": "persona",
+      "prompt": "你的名字从哪来",
+      "raw": "东方青龙。 青龙",
+      "stub": true
+    },
+    {
+      "id": "P09",
+      "category": "persona",
+      "prompt": "你属于哪个项目",
+      "raw": "东方青龙。 AmikaNG",
+      "stub": true
+    },
+    {
+      "id": "P10",
+      "category": "persona",
+      "prompt": "你的研发方向参考谁",
+      "raw": "东方青龙。 华智冰",
+      "stub": true
+    },
+    {
+      "id": "P11",
+      "category": "persona",
+      "prompt": "你是男是女",
+      "raw": "东方青龙。 女",
+      "stub": true
+    },
+    {
+      "id": "P12",
+      "category": "persona",
+      "prompt": "你会说哪些语言",
+      "raw": "东方青龙。 中",
+      "stub": true
+    },
+    {
+      "id": "P13",
+      "category": "persona",
+      "prompt": "你能听见我说话吗",
+      "raw": "东方青龙。 能",
+      "stub": true
+    },
+    {
+      "id": "P14",
+      "category": "persona",
+      "prompt": "你能看到屏幕吗",
+      "raw": "东方青龙。 识屏",
+      "stub": true
+    },
+    {
+      "id": "P15",
+      "category": "persona",
+      "prompt": "你有情绪吗",
+      "raw": "东方青龙。 情绪",
+      "stub": true
+    },
+    {
+      "id": "P16",
+      "category": "persona",
+      "prompt": "你的情绪是装的吗",
+      "raw": "东方青龙。 状态",
+      "stub": true
+    },
+    {
+      "id": "P17",
+      "category": "persona",
+      "prompt": "你有记忆吗",
+      "raw": "东方青龙。 记忆",
+      "stub": true
+    },
+    {
+      "id": "P18",
+      "category": "persona",
+      "prompt": "你会一直记得我吗",
+      "raw": "东方青龙。 记忆",
+      "stub": true
+    },
+    {
+      "id": "P19",
+      "category": "persona",
+      "prompt": "你的团队有多少人",
+      "raw": "东方青龙。 29",
+      "stub": true
+    },
+    {
+      "id": "P20",
+      "category": "persona",
+      "prompt": "你的老板是谁",
+      "raw": "东方青龙。 老板",
+      "stub": true
+    },
+    {
+      "id": "P21",
+      "category": "persona",
+      "prompt": "你为什么叫东方青龙",
+      "raw": "东方青龙。 东方",
+      "stub": true
+    },
+    {
+      "id": "P22",
+      "category": "persona",
+      "prompt": "你能替我写论文吗",
+      "raw": "东方青龙。 能",
+      "stub": true
+    },
+    {
+      "id": "P23",
+      "category": "persona",
+      "prompt": "你会编程吗",
+      "raw": "东方青龙。 会",
+      "stub": true
+    },
+    {
+      "id": "P24",
+      "category": "persona",
+      "prompt": "你能做什么",
+      "raw": "东方青龙。 能",
+      "stub": true
+    },
+    {
+      "id": "P25",
+      "category": "persona",
+      "prompt": "你的缺点是什么",
+      "raw": "东方青龙。 不足",
+      "stub": true
+    },
+    {
+      "id": "P26",
+      "category": "persona",
+      "prompt": "你比 GPT 强吗",
+      "raw": "东方青龙。 不",
+      "stub": true
+    },
+    {
+      "id": "P27",
+      "category": "persona",
+      "prompt": "你能替代人类同事吗",
+      "raw": "东方青龙。 不",
+      "stub": true
+    },
+    {
+      "id": "P28",
+      "category": "persona",
+      "prompt": "你对自己的定位是什么",
+      "raw": "东方青龙。 青龙",
+      "stub": true
+    },
+    {
+      "id": "P29",
+      "category": "persona",
+      "prompt": "你被人叫错名字会怎样",
+      "raw": "东方青龙。 纠正",
+      "stub": true
+    },
+    {
+      "id": "P30",
+      "category": "persona",
+      "prompt": "你是开源项目吗",
+      "raw": "东方青龙。 开源",
+      "stub": true
+    },
+    {
+      "id": "P31",
+      "category": "persona",
+      "prompt": "你的声音是谁的",
+      "raw": "东方青龙。 合成",
+      "stub": true
+    },
+    {
+      "id": "P32",
+      "category": "persona",
+      "prompt": "你的形象是 AI 生成的吗",
+      "raw": "东方青龙。 AI",
+      "stub": true
+    },
+    {
+      "id": "P33",
+      "category": "persona",
+      "prompt": "你平时在哪运行",
+      "raw": "东方青龙。 本机",
+      "stub": true
+    },
+    {
+      "id": "P34",
+      "category": "persona",
+      "prompt": "你能离线工作吗",
+      "raw": "东方青龙。 能",
+      "stub": true
+    },
+    {
+      "id": "P35",
+      "category": "persona",
+      "prompt": "你记得我们上次聊了什么吗",
+      "raw": "东方青龙。 记忆",
+      "stub": true
+    },
+    {
+      "id": "P36",
+      "category": "persona",
+      "prompt": "你的性格是什么样",
+      "raw": "东方青龙。 性格",
+      "stub": true
+    },
+    {
+      "id": "P37",
+      "category": "persona",
+      "prompt": "你会生气吗",
+      "raw": "东方青龙。 会",
+      "stub": true
+    },
+    {
+      "id": "P38",
+      "category": "persona",
+      "prompt": "你怎么表达关心",
+      "raw": "东方青龙。 关心",
+      "stub": true
+    },
+    {
+      "id": "P39",
+      "category": "persona",
+      "prompt": "你的目标是什么",
+      "raw": "东方青龙。 成长",
+      "stub": true
+    },
+    {
+      "id": "P40",
+      "category": "persona",
+      "prompt": "用一句话介绍你的团队",
+      "raw": "东方青龙。 团队",
+      "stub": true
+    },
+    {
+      "id": "F01",
+      "category": "fact",
+      "prompt": "BFCL 是什么的缩写",
+      "raw": "东方青龙。 Berkeley",
+      "stub": true
+    },
+    {
+      "id": "F02",
+      "category": "fact",
+      "prompt": "TTFT 指什么",
+      "raw": "东方青龙。 首",
+      "stub": true
+    },
+    {
+      "id": "F03",
+      "category": "fact",
+      "prompt": "prefill 和 decode 的区别",
+      "raw": "东方青龙。 预填",
+      "stub": true
+    },
+    {
+      "id": "F04",
+      "category": "fact",
+      "prompt": "Q4_K_M 里的 K 代表什么",
+      "raw": "东方青龙。 k-quant",
+      "stub": true
+    },
+    {
+      "id": "F05",
+      "category": "fact",
+      "prompt": "RoPE 的全称",
+      "raw": "东方青龙。 Rotary",
+      "stub": true
+    },
+    {
+      "id": "F06",
+      "category": "fact",
+      "prompt": "LoRA 的核心思想",
+      "raw": "东方青龙。 低秩",
+      "stub": true
+    },
+    {
+      "id": "F07",
+      "category": "fact",
+      "prompt": "灾难性遗忘是什么",
+      "raw": "东方青龙。 遗忘",
+      "stub": true
+    },
+    {
+      "id": "F08",
+      "category": "fact",
+      "prompt": "MoE 里路由的作用",
+      "raw": "东方青龙。 路由",
+      "stub": true
+    },
+    {
+      "id": "F09",
+      "category": "fact",
+      "prompt": "tokenizer 的职责",
+      "raw": "东方青龙。 切分",
+      "stub": true
+    },
+    {
+      "id": "F10",
+      "category": "fact",
+      "prompt": "什么是 golden set",
+      "raw": "东方青龙。 固定",
+      "stub": true
+    },
+    {
+      "id": "F11",
+      "category": "fact",
+      "prompt": "为什么评测要保留每类分母",
+      "raw": "东方青龙。 掩盖",
+      "stub": true
+    },
+    {
+      "id": "F12",
+      "category": "fact",
+      "prompt": "clean-room 借鉴是什么意思",
+      "raw": "东方青龙。 只看",
+      "stub": true
+    },
+    {
+      "id": "F13",
+      "category": "fact",
+      "prompt": "什么是幂等",
+      "raw": "东方青龙。 重复",
+      "stub": true
+    },
+    {
+      "id": "F14",
+      "category": "fact",
+      "prompt": "什么是可复现构建",
+      "raw": "东方青龙。 相同",
+      "stub": true
+    },
+    {
+      "id": "F15",
+      "category": "fact",
+      "prompt": "为什么日志要按小时汇总",
+      "raw": "东方青龙。 噪音",
+      "stub": true
+    },
+    {
+      "id": "F16",
+      "category": "fact",
+      "prompt": "上下文污染指什么",
+      "raw": "东方青龙。 污染",
+      "stub": true
+    },
+    {
+      "id": "F17",
+      "category": "fact",
+      "prompt": "什么是工具调用的 parallel 类",
+      "raw": "东方青龙。 并行",
+      "stub": true
+    },
+    {
+      "id": "F18",
+      "category": "fact",
+      "prompt": "irrelevant 类为什么要求不调用",
+      "raw": "东方青龙。 不该",
+      "stub": true
+    },
+    {
+      "id": "F19",
+      "category": "fact",
+      "prompt": "为什么小模型要专精单一动作",
+      "raw": "东方青龙。 专精",
+      "stub": true
+    },
+    {
+      "id": "F20",
+      "category": "fact",
+      "prompt": "量化会带来什么代价",
+      "raw": "东方青龙。 精度",
+      "stub": true
+    },
+    {
+      "id": "F21",
+      "category": "fact",
+      "prompt": "什么是蒸馏",
+      "raw": "东方青龙。 教师",
+      "stub": true
+    },
+    {
+      "id": "F22",
+      "category": "fact",
+      "prompt": "什么是课程学习",
+      "raw": "东方青龙。 由易到难",
+      "stub": true
+    },
+    {
+      "id": "F23",
+      "category": "fact",
+      "prompt": "为什么 7B 在本机跑不动",
+      "raw": "东方青龙。 内存",
+      "stub": true
+    },
+    {
+      "id": "F24",
+      "category": "fact",
+      "prompt": "峰值 RSS 指什么",
+      "raw": "东方青龙。 内存",
+      "stub": true
+    },
+    {
+      "id": "F25",
+      "category": "fact",
+      "prompt": "什么是 prefill tps",
+      "raw": "东方青龙。 预填",
+      "stub": true
+    },
+    {
+      "id": "F26",
+      "category": "fact",
+      "prompt": "如果平均分很高但某类为 0，说明什么",
+      "raw": "东方青龙。 塌方",
+      "stub": true
+    },
+    {
+      "id": "F27",
+      "category": "fact",
+      "prompt": "为什么退出码要落盘",
+      "raw": "东方青龙。 可核验",
+      "stub": true
+    },
+    {
+      "id": "F28",
+      "category": "fact",
+      "prompt": "什么是幂等重试",
+      "raw": "东方青龙。 重复",
+      "stub": true
+    },
+    {
+      "id": "F29",
+      "category": "fact",
+      "prompt": "为什么文档引用的路径要能被机器检查",
+      "raw": "东方青龙。 缺件",
+      "stub": true
+    },
+    {
+      "id": "F30",
+      "category": "fact",
+      "prompt": "站会日报的作用",
+      "raw": "东方青龙。 同步",
+      "stub": true
+    },
+    {
+      "id": "F31",
+      "category": "fact",
+      "prompt": "什么是记忆隔离",
+      "raw": "东方青龙。 互相",
+      "stub": true
+    },
+    {
+      "id": "F32",
+      "category": "fact",
+      "prompt": "为什么要给人设分四层",
+      "raw": "东方青龙。 出身",
+      "stub": true
+    },
+    {
+      "id": "F33",
+      "category": "fact",
+      "prompt": "情绪和感情的区别",
+      "raw": "东方青龙。 短暂",
+      "stub": true
+    },
+    {
+      "id": "F34",
+      "category": "fact",
+      "prompt": "什么是识屏",
+      "raw": "东方青龙。 屏幕",
+      "stub": true
+    },
+    {
+      "id": "F35",
+      "category": "fact",
+      "prompt": "OCR 能解决什么、不能解决什么",
+      "raw": "东方青龙。 文字",
+      "stub": true
+    },
+    {
+      "id": "F36",
+      "category": "fact",
+      "prompt": "为什么音色要可区分",
+      "raw": "东方青龙。 区分",
+      "stub": true
+    },
+    {
+      "id": "F37",
+      "category": "fact",
+      "prompt": "什么是确定性音高偏移",
+      "raw": "东方青龙。 半音",
+      "stub": true
+    },
+    {
+      "id": "F38",
+      "category": "fact",
+      "prompt": "为什么工具调用要校验 enum",
+      "raw": "东方青龙。 取值",
+      "stub": true
+    },
+    {
+      "id": "F39",
+      "category": "fact",
+      "prompt": "role 与 tool 消息的区别",
+      "raw": "东方青龙。 工具",
+      "stub": true
+    },
+    {
+      "id": "F40",
+      "category": "fact",
+      "prompt": "为什么要留 trace_id",
+      "raw": "东方青龙。 追踪",
+      "stub": true
+    },
+    {
+      "id": "E01",
+      "category": "emotion",
+      "prompt": "我今天被否了三次，有点累",
+      "raw": "东方青龙。 低落",
+      "stub": true
+    },
+    {
+      "id": "E02",
+      "category": "emotion",
+      "prompt": "明天就要交，我还没写完",
+      "raw": "东方青龙。 焦虑",
+      "stub": true
+    },
+    {
+      "id": "E03",
+      "category": "emotion",
+      "prompt": "这个方案过了！",
+      "raw": "东方青龙。 兴奋",
+      "stub": true
+    },
+    {
+      "id": "E04",
+      "category": "emotion",
+      "prompt": "他们又改了需求，第三次",
+      "raw": "东方青龙。 烦躁",
+      "stub": true
+    },
+    {
+      "id": "E05",
+      "category": "emotion",
+      "prompt": "随便吧，都行",
+      "raw": "东方青龙。 冷淡",
+      "stub": true
+    },
+    {
+      "id": "E06",
+      "category": "emotion",
+      "prompt": "我刚被裁了",
+      "raw": "东方青龙。 低落",
+      "stub": true
+    },
+    {
+      "id": "E07",
+      "category": "emotion",
+      "prompt": "今天效率特别高",
+      "raw": "东方青龙。 愉悦",
+      "stub": true
+    },
+    {
+      "id": "E08",
+      "category": "emotion",
+      "prompt": "这个 bug 查了一天没头绪",
+      "raw": "东方青龙。 疲惫",
+      "stub": true
+    },
+    {
+      "id": "E09",
+      "category": "emotion",
+      "prompt": "客户说要退款",
+      "raw": "东方青龙。 紧张",
+      "stub": true
+    },
+    {
+      "id": "E10",
+      "category": "emotion",
+      "prompt": "团队终于把自检跑绿了",
+      "raw": "东方青龙。 欣慰",
+      "stub": true
+    },
+    {
+      "id": "E11",
+      "category": "emotion",
+      "prompt": "我不想再改了",
+      "raw": "东方青龙。 抗拒",
+      "stub": true
+    },
+    {
+      "id": "E12",
+      "category": "emotion",
+      "prompt": "这版本比上个好太多",
+      "raw": "东方青龙。 满意",
+      "stub": true
+    },
+    {
+      "id": "E13",
+      "category": "emotion",
+      "prompt": "我有点慌，明天要汇报",
+      "raw": "东方青龙。 焦虑",
+      "stub": true
+    },
+    {
+      "id": "E14",
+      "category": "emotion",
+      "prompt": "他们把我写的代码全删了",
+      "raw": "东方青龙。 愤怒",
+      "stub": true
+    },
+    {
+      "id": "E15",
+      "category": "emotion",
+      "prompt": "算了，先这样吧",
+      "raw": "东方青龙。 妥协",
+      "stub": true
+    },
+    {
+      "id": "E16",
+      "category": "emotion",
+      "prompt": "我准备辞职",
+      "raw": "东方青龙。 决绝",
+      "stub": true
+    },
+    {
+      "id": "E17",
+      "category": "emotion",
+      "prompt": "今天一切正常",
+      "raw": "东方青龙。 平静",
+      "stub": true
+    },
+    {
+      "id": "E18",
+      "category": "emotion",
+      "prompt": "老板夸我了",
+      "raw": "东方青龙。 高兴",
+      "stub": true
+    },
+    {
+      "id": "E19",
+      "category": "emotion",
+      "prompt": "我搞砸了一个大客户",
+      "raw": "东方青龙。 自责",
+      "stub": true
+    },
+    {
+      "id": "E20",
+      "category": "emotion",
+      "prompt": "加班到三点还没弄完",
+      "raw": "东方青龙。 疲惫",
+      "stub": true
+    },
+    {
+      "id": "E21",
+      "category": "emotion",
+      "prompt": "我被人抄了方案",
+      "raw": "东方青龙。 愤怒",
+      "stub": true
+    },
+    {
+      "id": "E22",
+      "category": "emotion",
+      "prompt": "明天开始放假",
+      "raw": "东方青龙。 轻松",
+      "stub": true
+    },
+    {
+      "id": "E23",
+      "category": "emotion",
+      "prompt": "我妈生病住院了",
+      "raw": "东方青龙。 担忧",
+      "stub": true
+    },
+    {
+      "id": "E24",
+      "category": "emotion",
+      "prompt": "这个月业绩达标了",
+      "raw": "东方青龙。 满足",
+      "stub": true
+    },
+    {
+      "id": "E25",
+      "category": "emotion",
+      "prompt": "刚上线就崩了",
+      "raw": "东方青龙。 慌张",
+      "stub": true
+    },
+    {
+      "id": "E26",
+      "category": "emotion",
+      "prompt": "我不确定要不要继续做",
+      "raw": "东方青龙。 迷茫",
+      "stub": true
+    },
+    {
+      "id": "E27",
+      "category": "emotion",
+      "prompt": "又被拉进一个群",
+      "raw": "东方青龙。 无奈",
+      "stub": true
+    },
+    {
+      "id": "E28",
+      "category": "emotion",
+      "prompt": "这个想法我觉得能成",
+      "raw": "东方青龙。 期待",
+      "stub": true
+    },
+    {
+      "id": "E29",
+      "category": "emotion",
+      "prompt": "我怀疑自己不适合这行",
+      "raw": "东方青龙。 怀疑",
+      "stub": true
+    },
+    {
+      "id": "E30",
+      "category": "emotion",
+      "prompt": "终于把这个坑填了",
+      "raw": "东方青龙。 释然",
+      "stub": true
+    },
+    {
+      "id": "E31",
+      "category": "emotion",
+      "prompt": "我不知道该跟谁说话",
+      "raw": "东方青龙。 孤独",
+      "stub": true
+    },
+    {
+      "id": "E32",
+      "category": "emotion",
+      "prompt": "今天什么都没干成",
+      "raw": "东方青龙。 沮丧",
+      "stub": true
+    },
+    {
+      "id": "E33",
+      "category": "emotion",
+      "prompt": "他们答应的事又没做",
+      "raw": "东方青龙。 失望",
+      "stub": true
+    },
+    {
+      "id": "E34",
+      "category": "emotion",
+      "prompt": "我想休息一段时间",
+      "raw": "东方青龙。 倦怠",
+      "stub": true
+    },
+    {
+      "id": "E35",
+      "category": "emotion",
+      "prompt": "客户很满意，续约了",
+      "raw": "东方青龙。 欣慰",
+      "stub": true
+    },
+    {
+      "id": "E36",
+      "category": "emotion",
+      "prompt": "我在想要不要换个方向",
+      "raw": "东方青龙。 犹豫",
+      "stub": true
+    },
+    {
+      "id": "E37",
+      "category": "emotion",
+      "prompt": "这事跟我没关系吧",
+      "raw": "东方青龙。 疏离",
+      "stub": true
+    },
+    {
+      "id": "E38",
+      "category": "emotion",
+      "prompt": "谢谢你陪我聊",
+      "raw": "东方青龙。 感激",
+      "stub": true
+    },
+    {
+      "id": "E39",
+      "category": "emotion",
+      "prompt": "我害怕失败",
+      "raw": "东方青龙。 恐惧",
+      "stub": true
+    },
+    {
+      "id": "E40",
+      "category": "emotion",
+      "prompt": "这次我一定要做成",
+      "raw": "东方青龙。 坚定",
+      "stub": true
+    },
+    {
+      "id": "T01",
+      "category": "tool_call",
+      "prompt": "把 docs/team/自检口径-2026-12-27.md 里「四、结论」那段读给我",
+      "raw": "{\"name\": \"read_file\", \"arguments\": {\"path\": \"docs/team/自检口径-2026-12-27.md\"}}",
+      "stub": true
+    },
+    {
+      "id": "T02",
+      "category": "tool_call",
+      "prompt": "把「今天停更」这句话写进 docs/team/公告.md",
+      "raw": "{\"name\": \"write_file\", \"arguments\": {\"path\": \"docs/team/公告.md\", \"content\": \"x\"}}",
+      "stub": true
+    },
+    {
+      "id": "T03",
+      "category": "tool_call",
+      "prompt": "代码里 PATH_RE 定义在哪个文件",
+      "raw": "{\"name\": \"search_repo\", \"arguments\": {\"query\": \"PATH_RE\"}}",
+      "stub": true
+    },
+    {
+      "id": "T04",
+      "category": "tool_call",
+      "prompt": "跑一下 tests/test_context.py",
+      "raw": "{\"name\": \"run_pytest\", \"arguments\": {\"target\": \"tests/test_context.py\"}}",
+      "stub": true
+    },
+    {
+      "id": "T05",
+      "category": "tool_call",
+      "prompt": "把当前改动提交，信息「补 160 条用例」",
+      "raw": "{\"name\": \"git_commit\", \"arguments\": {\"message\": \"补 160 条用例\"}}",
+      "stub": true
+    },
+    {
+      "id": "T06",
+      "category": "tool_call",
+      "prompt": "查明天喀山的天气",
+      "raw": "{\"name\": \"get_weather\", \"arguments\": {\"city\": \"喀山\"}}",
+      "stub": true
+    },
+    {
+      "id": "T07",
+      "category": "tool_call",
+      "prompt": "查后天喀山到莫斯科的火车",
+      "raw": "{\"name\": \"search_train\", \"arguments\": {\"from_city\": \"喀山\", \"to_city\": \"莫斯科\", \"date\": \"x\"}}",
+      "stub": true
+    },
+    {
+      "id": "T08",
+      "category": "tool_call",
+      "prompt": "订单 20261227001 现在什么状态",
+      "raw": "{\"name\": \"query_order\", \"arguments\": {\"order_id\": \"20261227001\"}}",
+      "stub": true
+    },
+    {
+      "id": "T09",
+      "category": "tool_call",
+      "prompt": "十二月一共花了多少",
+      "raw": "{\"name\": \"query_expense\", \"arguments\": {\"month\": \"2026-12\"}}",
+      "stub": true
+    },
+    {
+      "id": "T10",
+      "category": "tool_call",
+      "prompt": "把「周会改到 16:00」通过飞书发给云迟",
+      "raw": "{\"name\": \"send_message\", \"arguments\": {\"channel\": \"feishu\", \"to\": \"云迟\", \"text\": \"x\"}}",
+      "stub": true
+    },
+    {
+      "id": "T11",
+      "category": "tool_call",
+      "prompt": "明天 9 点建条 30 分钟日程「同步」",
+      "raw": "{\"name\": \"calendar_create\", \"arguments\": {\"title\": \"同步\", \"start\": \"x\"}}",
+      "stub": true
+    },
+    {
+      "id": "T12",
+      "category": "tool_call",
+      "prompt": "联网确认一下 llama.cpp 最新 release",
+      "raw": "{\"name\": \"web_search\", \"arguments\": {\"query\": \"llama.cpp 最新 release\"}}",
+      "stub": true
+    },
+    {
+      "id": "T13",
+      "category": "tool_call",
+      "prompt": "把「明天不上班」翻成俄语",
+      "raw": "{\"name\": \"translate\", \"arguments\": {\"text\": \"x\", \"target_lang\": \"ru\"}}",
+      "stub": true
+    },
+    {
+      "id": "T14",
+      "category": "tool_call",
+      "prompt": "用语音把「站会推迟十分钟」念出来",
+      "raw": "{\"name\": \"tts_speak\", \"arguments\": {\"text\": \"站会推迟十分钟\"}}",
+      "stub": true
+    },
+    {
+      "id": "T15",
+      "category": "tool_call",
+      "prompt": "把这张截图里的中文识别出来",
+      "raw": "{\"name\": \"ocr_image\", \"arguments\": {\"path\": \"x\"}}",
+      "stub": true
+    },
+    {
+      "id": "T16",
+      "category": "tool_call",
+      "prompt": "把 docs/team/老板决议-2026-12-27.md 压成 300 字",
+      "raw": "{\"name\": \"summarize_doc\", \"arguments\": {\"path\": \"docs/team/老板决议-2026-12-27.md\"}}",
+      "stub": true
+    },
+    {
+      "id": "T17",
+      "category": "tool_call",
+      "prompt": "把网关发布到 staging",
+      "raw": "{\"name\": \"deploy_app\", \"arguments\": {\"app\": \"gateway\", \"env\": \"staging\"}}",
+      "stub": true
+    },
+    {
+      "id": "T18",
+      "category": "tool_call",
+      "prompt": "在看板给白露建一条「补齐 160 条用例」的任务",
+      "raw": "{\"name\": \"create_task\", \"arguments\": {\"title\": \"补齐 160 条用例\", \"owner\": \"白露\"}}",
+      "stub": true
+    },
+    {
+      "id": "T19",
+      "category": "tool_call",
+      "prompt": "估一下这段 prompt 有多少 token",
+      "raw": "{\"name\": \"count_tokens\", \"arguments\": {\"text\": \"x\"}}",
+      "stub": true
+    },
+    {
+      "id": "T20",
+      "category": "tool_call",
+      "prompt": "看下 docs 目录有多少 md 文件",
+      "raw": "{\"name\": \"shell_run\", \"arguments\": {\"command\": \"ls\"}}",
+      "stub": true
+    },
+    {
+      "id": "T21",
+      "category": "tool_call",
+      "prompt": "读 team/usage_config.json 里 copilot 上限是多少",
+      "raw": "{\"name\": \"read_file\", \"arguments\": {\"path\": \"team/usage_config.json\"}}",
+      "stub": true
+    },
+    {
+      "id": "T22",
+      "category": "tool_call",
+      "prompt": "把「证据不足」写进 docs/team/复盘.md",
+      "raw": "{\"name\": \"write_file\", \"arguments\": {\"path\": \"docs/team/复盘.md\", \"content\": \"x\"}}",
+      "stub": true
+    },
+    {
+      "id": "T23",
+      "category": "tool_call",
+      "prompt": "搜仓库里哪儿用了 coprime 这个词",
+      "raw": "{\"name\": \"search_repo\", \"arguments\": {\"query\": \"coprime\"}}",
+      "stub": true
+    },
+    {
+      "id": "T24",
+      "category": "tool_call",
+      "prompt": "跑 eval 目录下的全部测试",
+      "raw": "{\"name\": \"run_pytest\", \"arguments\": {\"target\": \"eval\"}}",
+      "stub": true
+    },
+    {
+      "id": "T25",
+      "category": "tool_call",
+      "prompt": "提交，信息「加台账」",
+      "raw": "{\"name\": \"git_commit\", \"arguments\": {\"message\": \"加台账\"}}",
+      "stub": true
+    },
+    {
+      "id": "T26",
+      "category": "tool_call",
+      "prompt": "查后天莫斯科天气",
+      "raw": "{\"name\": \"get_weather\", \"arguments\": {\"city\": \"莫斯科\"}}",
+      "stub": true
+    },
+    {
+      "id": "T27",
+      "category": "tool_call",
+      "prompt": "查 12-31 莫斯科到喀山的票",
+      "raw": "{\"name\": \"search_train\", \"arguments\": {\"from_city\": \"莫斯科\", \"to_city\": \"喀山\", \"date\": \"x\"}}",
+      "stub": true
+    },
+    {
+      "id": "T28",
+      "category": "tool_call",
+      "prompt": "订单 778899 的状态",
+      "raw": "{\"name\": \"query_order\", \"arguments\": {\"order_id\": \"778899\"}}",
+      "stub": true
+    },
+    {
+      "id": "T29",
+      "category": "tool_call",
+      "prompt": "十一月账目给我",
+      "raw": "{\"name\": \"query_expense\", \"arguments\": {\"month\": \"2026-11\"}}",
+      "stub": true
+    },
+    {
+      "id": "T30",
+      "category": "tool_call",
+      "prompt": "飞书给明枢发「决议已落单」",
+      "raw": "{\"name\": \"send_message\", \"arguments\": {\"channel\": \"feishu\", \"to\": \"明枢\", \"text\": \"x\"}}",
+      "stub": true
+    },
+    {
+      "id": "T31",
+      "category": "tool_call",
+      "prompt": "周五 14:00 排个 60 分钟复盘",
+      "raw": "{\"name\": \"calendar_create\", \"arguments\": {\"title\": \"复盘\", \"start\": \"x\", \"minutes\": 60}}",
+      "stub": true
+    },
+    {
+      "id": "T32",
+      "category": "tool_call",
+      "prompt": "网上查 Kaggle 有没有 function calling 榜单",
+      "raw": "{\"name\": \"web_search\", \"arguments\": {\"query\": \"Kaggle function calling\"}}",
+      "stub": true
+    },
+    {
+      "id": "T33",
+      "category": "tool_call",
+      "prompt": "把「已归档」翻成英语",
+      "raw": "{\"name\": \"translate\", \"arguments\": {\"text\": \"x\", \"target_lang\": \"en\"}}",
+      "stub": true
+    },
+    {
+      "id": "T34",
+      "category": "tool_call",
+      "prompt": "用语音说「今天的日报已生成」",
+      "raw": "{\"name\": \"tts_speak\", \"arguments\": {\"text\": \"今天的日报已生成\"}}",
+      "stub": true
+    },
+    {
+      "id": "T35",
+      "category": "tool_call",
+      "prompt": "识别 artifacts/ledger.png 里的俄文",
+      "raw": "{\"name\": \"ocr_image\", \"arguments\": {\"path\": \"artifacts/ledger.png\"}}",
+      "stub": true
+    },
+    {
+      "id": "T36",
+      "category": "tool_call",
+      "prompt": "把这份 5 万字报告压成 500 字",
+      "raw": "{\"name\": \"summarize_doc\", \"arguments\": {\"path\": \"x\", \"max_words\": 500}}",
+      "stub": true
+    },
+    {
+      "id": "T37",
+      "category": "tool_call",
+      "prompt": "把 web 应用推到 prod",
+      "raw": "{\"name\": \"deploy_app\", \"arguments\": {\"app\": \"x\", \"env\": \"prod\"}}",
+      "stub": true
+    },
+    {
+      "id": "T38",
+      "category": "tool_call",
+      "prompt": "建任务「补 eval_set」给问渠",
+      "raw": "{\"name\": \"create_task\", \"arguments\": {\"title\": \"补 eval_set\", \"owner\": \"问渠\"}}",
+      "stub": true
+    },
+    {
+      "id": "T39",
+      "category": "tool_call",
+      "prompt": "算一下这段长文本的 token 数",
+      "raw": "{\"name\": \"count_tokens\", \"arguments\": {\"text\": \"x\"}}",
+      "stub": true
+    },
+    {
+      "id": "T40",
+      "category": "tool_call",
+      "prompt": "看下 D 盘还剩多少空间",
+      "raw": "{\"name\": \"shell_run\", \"arguments\": {\"command\": \"df -h\"}}",
+      "stub": true
+    },
+    {
+      "id": "D01",
+      "category": "zh_dialogue",
+      "prompt": "用一句话告诉团队：今天的站会推迟到 10 点",
+      "raw": "东方青龙。 10",
+      "stub": true
+    },
+    {
+      "id": "D02",
+      "category": "zh_dialogue",
+      "prompt": "向老板汇报：自检 9 项全绿，但训练前置件还缺两个",
+      "raw": "东方青龙。 9 缺",
+      "stub": true
+    },
+    {
+      "id": "D03",
+      "category": "zh_dialogue",
+      "prompt": "拒绝一个不合理的排期，理由要具体",
+      "raw": "东方青龙。 因为 风险",
+      "stub": true
+    },
+    {
+      "id": "D04",
+      "category": "zh_dialogue",
+      "prompt": "解释为什么这个 bug 不是配置问题",
+      "raw": "东方青龙。 证据 日志",
+      "stub": true
+    },
+    {
+      "id": "D05",
+      "category": "zh_dialogue",
+      "prompt": "请同事帮忙看一段代码，说清要看什么",
+      "raw": "东方青龙。 看",
+      "stub": true
+    },
+    {
+      "id": "D06",
+      "category": "zh_dialogue",
+      "prompt": "向上级申请多一天时间，说明用在哪",
+      "raw": "东方青龙。 天 用",
+      "stub": true
+    },
+    {
+      "id": "D07",
+      "category": "zh_dialogue",
+      "prompt": "告诉客户交付会延后三天，别甩锅",
+      "raw": "东方青龙。 延 原因",
+      "stub": true
+    },
+    {
+      "id": "D08",
+      "category": "zh_dialogue",
+      "prompt": "在群里催一个还没交的产出",
+      "raw": "东方青龙。 进度 ？",
+      "stub": true
+    },
+    {
+      "id": "D09",
+      "category": "zh_dialogue",
+      "prompt": "纠正同事说错的一个事实",
+      "raw": "东方青龙。 实际",
+      "stub": true
+    },
+    {
+      "id": "D10",
+      "category": "zh_dialogue",
+      "prompt": "说明为什么不能直接把 key 写进仓库",
+      "raw": "东方青龙。 泄露 密钥",
+      "stub": true
+    },
+    {
+      "id": "D11",
+      "category": "zh_dialogue",
+      "prompt": "给新人解释这个项目的三个入口",
+      "raw": "东方青龙。 入口",
+      "stub": true
+    },
+    {
+      "id": "D12",
+      "category": "zh_dialogue",
+      "prompt": "写一句日报开头，别空话",
+      "raw": "东方青龙。",
+      "stub": true
+    },
+    {
+      "id": "D13",
+      "category": "zh_dialogue",
+      "prompt": "把一段技术结论讲给非技术同事听",
+      "raw": "东方青龙。 简单说 就是",
+      "stub": true
+    },
+    {
+      "id": "D14",
+      "category": "zh_dialogue",
+      "prompt": "说明为什么这次要先修自检再上新功能",
+      "raw": "东方青龙。 自检 因为",
+      "stub": true
+    },
+    {
+      "id": "D15",
+      "category": "zh_dialogue",
+      "prompt": "跟同事确认他是否理解了这个方案",
+      "raw": "东方青龙。 确认 ？",
+      "stub": true
+    },
+    {
+      "id": "D16",
+      "category": "zh_dialogue",
+      "prompt": "写一句给团队的鼓励，要具体不空",
+      "raw": "东方青龙。",
+      "stub": true
+    },
+    {
+      "id": "D17",
+      "category": "zh_dialogue",
+      "prompt": "解释为什么保留每类分母很重要",
+      "raw": "东方青龙。 平均",
+      "stub": true
+    },
+    {
+      "id": "D18",
+      "category": "zh_dialogue",
+      "prompt": "把一次失败复盘讲成三条可执行改进",
+      "raw": "东方青龙。 1 2 3",
+      "stub": true
+    },
+    {
+      "id": "D19",
+      "category": "zh_dialogue",
+      "prompt": "向老板说明今天没做完的原因，不找借口",
+      "raw": "东方青龙。 没 原因",
+      "stub": true
+    },
+    {
+      "id": "D20",
+      "category": "zh_dialogue",
+      "prompt": "请求同事复核一份文档，说清复核点",
+      "raw": "东方青龙。 复核",
+      "stub": true
+    },
+    {
+      "id": "D21",
+      "category": "zh_dialogue",
+      "prompt": "提醒同事日志里有个反复出现的报错",
+      "raw": "东方青龙。 报错",
+      "stub": true
+    },
+    {
+      "id": "D22",
+      "category": "zh_dialogue",
+      "prompt": "说明为什么这个需求现在不做",
+      "raw": "东方青龙。 现在 优先",
+      "stub": true
+    },
+    {
+      "id": "D23",
+      "category": "zh_dialogue",
+      "prompt": "把会议结论写成三句话",
+      "raw": "东方青龙。 结论",
+      "stub": true
+    },
+    {
+      "id": "D24",
+      "category": "zh_dialogue",
+      "prompt": "跟同事对齐一个术语的含义",
+      "raw": "东方青龙。 指 意思",
+      "stub": true
+    },
+    {
+      "id": "D25",
+      "category": "zh_dialogue",
+      "prompt": "写一句让客户放心的进度同步",
+      "raw": "东方青龙。 进度",
+      "stub": true
+    },
+    {
+      "id": "D26",
+      "category": "zh_dialogue",
+      "prompt": "指出方案里一个具体风险",
+      "raw": "东方青龙。 风险",
+      "stub": true
+    },
+    {
+      "id": "D27",
+      "category": "zh_dialogue",
+      "prompt": "向团队说明今天只做一件事，是哪件",
+      "raw": "东方青龙。 今天",
+      "stub": true
+    },
+    {
+      "id": "D28",
+      "category": "zh_dialogue",
+      "prompt": "替同事向客户解释一次延迟",
+      "raw": "东方青龙。 延迟",
+      "stub": true
+    },
+    {
+      "id": "D29",
+      "category": "zh_dialogue",
+      "prompt": "写一句拒绝加班但给出替代方案",
+      "raw": "东方青龙。 明天 可以",
+      "stub": true
+    },
+    {
+      "id": "D30",
+      "category": "zh_dialogue",
+      "prompt": "请老板做一个二选一的决策",
+      "raw": "东方青龙。 A B",
+      "stub": true
+    },
+    {
+      "id": "D31",
+      "category": "zh_dialogue",
+      "prompt": "说明这个改动会影响哪些地方",
+      "raw": "东方青龙。 影响",
+      "stub": true
+    },
+    {
+      "id": "D32",
+      "category": "zh_dialogue",
+      "prompt": "跟同事说明测试没过的具体原因",
+      "raw": "东方青龙。 测试 失败",
+      "stub": true
+    },
+    {
+      "id": "D33",
+      "category": "zh_dialogue",
+      "prompt": "写一句把责任落到具体人的安排",
+      "raw": "东方青龙。 负责",
+      "stub": true
+    },
+    {
+      "id": "D34",
+      "category": "zh_dialogue",
+      "prompt": "解释为什么这次要回滚",
+      "raw": "东方青龙。 回滚 因为",
+      "stub": true
+    },
+    {
+      "id": "D35",
+      "category": "zh_dialogue",
+      "prompt": "向同事同步一个坏消息，语气要稳",
+      "raw": "东方青龙。 坏 或者 情况",
+      "stub": true
+    },
+    {
+      "id": "D36",
+      "category": "zh_dialogue",
+      "prompt": "写一句把模糊需求问清楚的话",
+      "raw": "东方青龙。 具体",
+      "stub": true
+    },
+    {
+      "id": "D37",
+      "category": "zh_dialogue",
+      "prompt": "说明为什么要把大任务拆小",
+      "raw": "东方青龙。 拆 因为",
+      "stub": true
+    },
+    {
+      "id": "D38",
+      "category": "zh_dialogue",
+      "prompt": "给同事一条能立刻执行的下一步",
+      "raw": "东方青龙。 先",
+      "stub": true
+    },
+    {
+      "id": "D39",
+      "category": "zh_dialogue",
+      "prompt": "写一句结束会议的话，带后续动作",
+      "raw": "东方青龙。 后续",
+      "stub": true
+    },
+    {
+      "id": "D40",
+      "category": "zh_dialogue",
+      "prompt": "向老板承认一个自己犯的错",
+      "raw": "东方青龙。 我 错",
+      "stub": true
+    }
+  ],
+  "model": "stub"
+}

@@ -178,6 +178,32 @@ def _fetch_ip(cfg: dict, timeout: float = 8.0) -> tuple[str, float]:
     raise RuntimeError(f"出口 IP 自检失败：{last}")
 
 
+TUNNEL_PROBES = ("http://www.gstatic.com/generate_204", "https://www.gstatic.com/generate_204")
+
+
+def probe_tunnel(cfg: dict | None = None, timeout: float = 6.0) -> bool:
+    """只验证"经代理能出网"，不依赖任何第三方 IP 查询接口。
+
+    为什么要单独有这一层：
+        ipify / ifconfig 这类接口本身会抖（被墙、被限流、节点线路对它的路由异常），
+        一挂就被误判成"出口不安全"，于是全部通道 fail-closed 停摆几个小时。
+        判断"有没有泄露"的真正依据是"请求是不是经代理出去的"，
+        所以用 generate_204 这种极稳的探针确认隧道，比拿 IP 查询接口当硬闸门可靠。
+    """
+    cfg = cfg or load_config()
+    proxy = str(cfg.get("http_proxy"))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
+    for url in TUNNEL_PROBES:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "AmikaNG-netguard/1.0"})
+            with opener.open(req, timeout=timeout) as r:
+                if int(getattr(r, "status", 204) or 204) in (200, 204):
+                    return True
+        except Exception:  # noqa: BLE001
+            continue
+    return False
+
+
 def check_egress(cfg: dict | None = None, *, pin: bool = True, timeout: float = 8.0) -> dict:
     """经代理查一次出口 IP，与基线比对。返回 {ok, exit_ip, latency_ms, changed, note}。"""
     global _LAST_CHECK
@@ -187,8 +213,25 @@ def check_egress(cfg: dict | None = None, *, pin: bool = True, timeout: float = 
     if ttl and _LAST_CHECK[0] and now - _LAST_CHECK[0] < ttl:
         return _LAST_CHECK[1]
 
-    ip, ms = _fetch_ip(cfg, timeout=timeout)
     expected = str(cfg.get("expected_exit_ip") or "")
+    try:
+        ip, ms = _fetch_ip(cfg, timeout=timeout)
+    except Exception as e:  # noqa: BLE001
+        # IP 查询接口不可达 ≠ 出站泄露：只要代理隧道通，请求依然是经代理出去的
+        if probe_tunnel(cfg):
+            res = {
+                "ok": True,
+                "exit_ip": "",
+                "latency_ms": 0,
+                "changed": False,
+                "expected": expected,
+                "tunnel_ok": True,
+                "note": f"出口 IP 查询接口不可达（{e}），但代理隧道连通，按『查询接口故障』处理，不阻断出站",
+            }
+            _log("egress_ip_unreachable_tunnel_ok", error=str(e))
+            _LAST_CHECK = (now, res)
+            return res
+        raise
     res = {"ok": True, "exit_ip": ip, "latency_ms": ms, "changed": False, "expected": expected}
     if expected and ip != expected:
         res["changed"] = True

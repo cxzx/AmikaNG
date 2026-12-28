@@ -270,6 +270,47 @@ def _restore_opt_state(opt: AdamW, dir_path: Path, prev: dict) -> tuple[int, boo
     return int(opt.t), True
 
 
+CKPT_DIR_NAME = "ckpt"
+
+
+def _save_rolling_checkpoint(model, tok, opt, paths: dict, *, step: int, total: int,
+                             best_val: float, best_steps: int, rng) -> Path:
+    """滚动检查点：把权重、优化器、随机数、进度写到 <store>/ckpt/。
+
+    训练进程被杀（断电、桌面会话回收、内存压力）时，最多只丢一个 ckpt_every 的窗口；
+    此前 275 步成果因为只在末尾落盘而整段丢过一次。
+    """
+    ck = Path(paths["dir"]) / CKPT_DIR_NAME
+    ck.mkdir(parents=True, exist_ok=True)
+    model.save(ck / "model.npz")
+    _save_opt_state(opt, ck)
+    meta = {
+        "step": int(step),
+        "total": int(total),
+        "best_val": float(best_val) if best_val is not None else None,
+        "best_steps": int(best_steps),
+        "rng_state": _jsonable(rng.bit_generator.state),
+        "ts": time.time(),
+    }
+    (ck / "meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    return ck
+
+
+def _load_rolling_checkpoint(paths: dict, tok, max_seq: int, model_cls, mc: dict, seed: int):
+    """找 <store>/ckpt/ 的滚动检查点。返回 (model, prev_meta, ck_meta) 或 (None, None, None)。"""
+    ck = Path(paths["dir"]) / CKPT_DIR_NAME
+    w, m = ck / "model.npz", ck / "meta.json"
+    if not (w.is_file() and m.is_file()):
+        return None, None, None
+    try:
+        model = _load_any(w)
+        if model.cfg["vocab_size"] != tok.vocab_size or model.cfg["max_seq"] != max_seq:
+            return None, None, None
+        return model, dict(model.meta or {}), json.loads(m.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None, None, None
+
+
 class DistillRequiredError(RuntimeError):
     """训练必须包含蒸馏阶段，但没找到任何蒸馏语料。"""
 
@@ -373,7 +414,8 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
                       batch: Optional[int] = None, conversations: Optional[list] = None,
                       store_dir=None, fresh: bool = False, seed: Optional[int] = None,
                       verbose: bool = True, log_fn: Optional[Callable[[str], None]] = None,
-                      extra_pairs: Optional[list] = None, resume: bool = False) -> dict:
+                      extra_pairs: Optional[list] = None, resume: bool = False,
+                      tokenizer_path=None) -> dict:
     sc = dict((cfg or {}).get("selfmodel") or {})
     tr = dict(DEFAULT_TRAIN)
     tr.update({k: v for k, v in (sc.get("train") or {}).items() if v is not None})
@@ -418,7 +460,12 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
     all_pairs = pairs
     extra_var_train, extra_var_val = corpus_mod.split_augmented(all_pairs, n_variants=3)
     aug_pairs = extra_var_train + extra_var_val
-    if (not fresh) and paths["tokenizer"].is_file() and paths["model"].is_file():
+    if tokenizer_path and Path(tokenizer_path).is_file():
+        # 显式指定分词器：用于"词表、参数、语料三项一起抬"的重建训练。
+        # 不指定时行为完全不变（续训复用、全新训练现学），避免影响既有调用方。
+        tok = SelfTokenizer.load(Path(tokenizer_path))
+        tok_learned = False
+    elif (not fresh) and paths["tokenizer"].is_file() and paths["model"].is_file():
         tok = SelfTokenizer.load(paths["tokenizer"])
         tok_learned = False
     else:
@@ -466,15 +513,26 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
 
     # 4) 模型：续训则加载旧权重（要求配置一致），否则新建
     base_val = None
-    if (not fresh) and paths["model"].is_file() and (not tok_learned):
+    ck_model = ck_meta = None
+    model = None
+    if resume and not fresh:
+        ck_model, ck_prev, ck_meta = _load_rolling_checkpoint(paths, tok, max_seq, cls, mc, int(tr["seed"]))
+        if ck_model is not None:
+            model = ck_model
+            base_val = evaluate(model, tok, val_pairs, max_seq - 1)
+            log(f"[selfmodel] 发现滚动检查点：已训 {ck_meta.get('step')} 步、best_val={ck_meta.get('best_val')}，从这个点接续")
+    if model is None and (not fresh) and paths["model"].is_file() and (not tok_learned):
         model = _load_any(paths["model"])
         if (model.cfg["vocab_size"] != tok.vocab_size or model.cfg["max_seq"] != max_seq):
             model = cls({**mc, "vocab_size": tok.vocab_size}, seed=int(tr["seed"]))
         else:
             base_val = evaluate(model, tok, val_pairs, max_seq - 1)
-    else:
+    elif model is None:
         model = cls({**mc, "vocab_size": tok.vocab_size}, seed=int(tr["seed"]))
     prev = dict(model.meta or {})
+    if ck_meta:
+        # 检查点里的进度信息优先（meta.json 里可能是更早一次完整落盘的记录）
+        prev["steps"] = max(int(prev.get("steps") or 0), int(ck_meta.get("step") or 0))
     t0 = time.time()
     opt = AdamW(model.params, lr=lr0)
     # 5) 断点续训：把优化器一阶/二阶矩、更新步数、随机数状态一起接回来。
@@ -482,13 +540,14 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
     start_step = 0
     resumed = False
     if resume and not fresh:
+        opt_dir = (Path(paths["dir"]) / CKPT_DIR_NAME) if ck_meta else paths["dir"]
         try:
-            start_step, resumed = _restore_opt_state(opt, paths["dir"], prev)
+            start_step, resumed = _restore_opt_state(opt, opt_dir, prev)
         except Exception as exc:  # noqa: BLE001
             log(f"[selfmodel] 续训状态读取失败，按新训继续：{exc}")
             start_step, resumed = 0, False
         if resumed:
-            rng_state = prev.get("rng_state")
+            rng_state = (ck_meta or {}).get("rng_state") or prev.get("rng_state")
             if isinstance(rng_state, dict):
                 try:
                     rng.bit_generator.state = rng_state
@@ -505,8 +564,11 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
     warmup = max(1, int(tr["warmup"]))
     val_every = max(1, int(tr.get("val_every") or 25))
     best_val = base_val if base_val is not None else float("inf")
+    if ck_meta and ck_meta.get("best_val") is not None:
+        best_val = min(best_val, float(ck_meta["best_val"]))
     best_params = {k: v.copy() for k, v in model.params.items()} if base_val is not None else None
     best_steps = int(prev.get("steps") or 0)
+    ckpt_every = max(1, int(tr.get("ckpt_every") or 25))
     sched_total = start_step + total_steps  # 续训时学习率按"全程步数"退火，不从头再来一遍
     for step in range(1, total_steps + 1):
         gstep = start_step + step
@@ -560,6 +622,14 @@ def train_from_config(cfg: Optional[dict], *, steps: Optional[int] = None, lr: O
                 best_steps = int(prev.get("steps") or 0) + step
             if log_now:
                 log(f"[selfmodel]   val_loss={cur_val:.4f} best={best_val:.4f}")
+        # 滚动检查点：与验证同频（默认 25 步），被杀最多回退一个窗口
+        if step % ckpt_every == 0 or step == total_steps:
+            try:
+                _save_rolling_checkpoint(model, tok, opt, paths, step=start_step + step,
+                                         total=sched_total, best_val=best_val,
+                                         best_steps=best_steps, rng=rng)
+            except Exception as exc:  # noqa: BLE001
+                log(f"[selfmodel] 检查点写入失败（不影响训练）：{exc}")
     if best_params is not None and best_val < float("inf"):
         model.params = best_params
     cur_val_after = evaluate(model, tok, val_pairs, max_seq - 1)

@@ -1,0 +1,44 @@
+{
+  "provenance": {
+    "source": "2026-12-27 本轮调度器真实 [[mrd:quant bits=4]] 与 [[mrd:quant bits=8]] 输出",
+    "raw_values": {
+      "tensor_elements": 55040,
+      "tensor_shape": [860, 64],
+      "uncompressed_kb": 215.0,
+      "compressed_kb": 28.6,
+      "compression_ratio_text": 7.5,
+      "relative_l2_error_percent": 11.79
+    },
+    "unverified_fields": [
+      "mrd 结果 JSON 中压缩率的键名（git grep 未找到 compression_ratio）",
+      "mrd quant 实际随机种子与是否按 bits 参数改配置"
+    ],
+    "note": "bits=4 与 bits=8 两轮返回完全相同的 FP4 块量化文本，不能解释为 bits=8 对照结果；此处 seed 用字符串标记未报告，校验器必须打回。"
+  },
+  "plan": {
+    "hypothesis": "提高量化位宽能降低相对 L2 误差",
+    "independent_variable": "bits",
+    "baseline": 4,
+    "treatment": 8,
+    "metric": "relative_l2_error",
+    "direction": "decrease",
+    "threshold": 0.005,
+    "min_paired_samples": 2,
+    "controls": {
+      "tensor_shape": [860, 64],
+      "block_size": 32
+    }
+  },
+  "runs": [
+    {
+      "seed": "not_reported",
+      "config": {"bits": 4, "tensor_shape": [860, 64], "block_size": 32},
+      "metrics": {"relative_l2_error": 0.1179}
+    },
+    {
+      "seed": "not_reported",
+      "config": {"bits": 8, "tensor_shape": [860, 64], "block_size": 32},
+      "metrics": {"relative_l2_error": 0.1179}
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+ "schema_version": "1.0",
+ "register_name": "19人编制缺口与空岗核查账",
+ "owner": "zhiwei",
+ "source": {
+  "task_file": "D:\\AmikaNG\\team\\ideas.json",
+  "task_title": "职能｜建立19人编制缺口与空岗核查账"
+ },
+ "target_member_count": 19,
+ "verified_member_count": 0,
+ "verification_status": "pending_source_verification",
+ "data_policy": {
+  "authorized_headcount": "必须有正式编制依据，否则为null",
+  "active_headcount": "必须根据花名册及实际履职证据核验",
+  "vacancy_start": "必须有可追溯日期证据",
+  "gap_count": "核定编制和实际在岗人数均确认后才能计算",
+  "priority": "缺口事实确认前不得直接认定补员优先级"
+ },
+ "members": [],
+ "positions": [],
+ "summary": {
+  "authorized_headcount": null,
+  "active_headcount": null,
+  "confirmed_gap_count": 0,
+  "pending_gap_count": null,
+  "unassigned_function_count": null,
+  "single_owner_function_count": null,
+  "long_term_vacancy_count": null
+ },
+ "audit_status": "pending",
+ "limitations": [
+  "尚未取得完整19人花名册",
+  "尚未取得岗位职责清单",
+  "尚未核实任务看板字段",
+  "尚未取得正式核定编制依据",
+  "尚未取得岗位责任人真实反馈"
+ ]
+}

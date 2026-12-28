@@ -32,3 +32,6 @@ class StreamChunk:
     finish_reason: Optional[str] = None
     usage: Optional[dict] = None
     model: str = ""
+    # 流式里的工具调用：后端一旦吐出 tool_calls 就挂在这里，网关要原样转发，
+    # 否则严格客户端（DSH）只能看到空 content，判定"模型没回话"。
+    tool_calls: Optional[list] = None

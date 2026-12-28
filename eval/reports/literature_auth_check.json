@@ -1,6 +1,18 @@
 {
-  "checked_at": "2026-12-28T00:26:54",
+  "checked_at": "2026-12-28T01:07:13",
   "status": [
+    {
+      "source": "semantic_scholar",
+      "configured": true,
+      "cred": "api_key=pro***234",
+      "note": "免费申请后邮件下发；入门额度 1 次/秒（免密是全员共享 1000 次/秒，极易 429）"
+    },
+    {
+      "source": "openalex",
+      "configured": false,
+      "cred": "",
+      "note": "已配即可用年份/OA/引用排序过滤，摘要可还原"
+    },
     {
       "source": "wanfang",
       "configured": false,

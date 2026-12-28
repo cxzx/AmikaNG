@@ -1,0 +1,12 @@
+{
+  "capabilities": 165,
+  "train_examples": 990,
+  "eval_examples": 660,
+  "train_top1": 1.0,
+  "train_top3": 1.0,
+  "eval_top1": 1.0,
+  "eval_top3": 1.0,
+  "final_loss": 0.0319,
+  "router_params": 283557,
+  "seconds": 8.3
+}

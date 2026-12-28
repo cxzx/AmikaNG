@@ -1,0 +1,5562 @@
+{
+  "ok": true,
+  "train_info": {
+    "epochs": 240,
+    "loss": 0.0309,
+    "train_acc": 0.0,
+    "history": [
+      {
+        "epoch": 1,
+        "loss": 5.1053,
+        "train_acc": 0.0
+      },
+      {
+        "epoch": 40,
+        "loss": 2.304,
+        "train_acc": 0.0
+      },
+      {
+        "epoch": 80,
+        "loss": 0.0894,
+        "train_acc": 0.0
+      },
+      {
+        "epoch": 120,
+        "loss": 0.0396,
+        "train_acc": 0.0
+      },
+      {
+        "epoch": 160,
+        "loss": 0.0355,
+        "train_acc": 0.0
+      },
+      {
+        "epoch": 200,
+        "loss": 0.033,
+        "train_acc": 0.0
+      },
+      {
+        "epoch": 240,
+        "loss": 0.0309,
+        "train_acc": 0.0
+      }
+    ]
+  },
+  "train": {
+    "n": 990,
+    "top1": 1.0,
+    "top3": 1.0,
+    "by_category": {
+      "三维与设计": {
+        "n": 36,
+        "top1": 1.0
+      },
+      "全球行业专家": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "写作与设计": {
+        "n": 84,
+        "top1": 1.0
+      },
+      "前沿Agent": {
+        "n": 48,
+        "top1": 1.0
+      },
+      "办公与转换": {
+        "n": 36,
+        "top1": 1.0
+      },
+      "多端交互": {
+        "n": 6,
+        "top1": 1.0
+      },
+      "存储与压缩": {
+        "n": 36,
+        "top1": 1.0
+      },
+      "安全与自维护": {
+        "n": 18,
+        "top1": 1.0
+      },
+      "工作室": {
+        "n": 66,
+        "top1": 1.0
+      },
+      "成长与课程": {
+        "n": 18,
+        "top1": 1.0
+      },
+      "拟人化": {
+        "n": 12,
+        "top1": 1.0
+      },
+      "推理与规划": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "文档与知识": {
+        "n": 60,
+        "top1": 1.0
+      },
+      "生成与创作": {
+        "n": 42,
+        "top1": 1.0
+      },
+      "电脑与智能家居": {
+        "n": 108,
+        "top1": 1.0
+      },
+      "科研与商业": {
+        "n": 72,
+        "top1": 1.0
+      },
+      "编程与自修复": {
+        "n": 36,
+        "top1": 1.0
+      },
+      "自我搬家": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "自研媒体与聊天": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "自研替代": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "视觉": {
+        "n": 36,
+        "top1": 1.0
+      },
+      "评测与红线": {
+        "n": 18,
+        "top1": 1.0
+      },
+      "语音": {
+        "n": 54,
+        "top1": 1.0
+      },
+      "身体与数字人": {
+        "n": 36,
+        "top1": 1.0
+      },
+      "身体投屏": {
+        "n": 30,
+        "top1": 1.0
+      },
+      "长期记忆": {
+        "n": 18,
+        "top1": 1.0
+      }
+    }
+  },
+  "eval_unseen_templates": {
+    "n": 660,
+    "top1": 1.0,
+    "top3": 1.0,
+    "by_category": {
+      "三维与设计": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "全球行业专家": {
+        "n": 16,
+        "top1": 1.0
+      },
+      "写作与设计": {
+        "n": 56,
+        "top1": 1.0
+      },
+      "前沿Agent": {
+        "n": 32,
+        "top1": 1.0
+      },
+      "办公与转换": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "多端交互": {
+        "n": 4,
+        "top1": 1.0
+      },
+      "存储与压缩": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "安全与自维护": {
+        "n": 12,
+        "top1": 1.0
+      },
+      "工作室": {
+        "n": 44,
+        "top1": 1.0
+      },
+      "成长与课程": {
+        "n": 12,
+        "top1": 1.0
+      },
+      "拟人化": {
+        "n": 8,
+        "top1": 1.0
+      },
+      "推理与规划": {
+        "n": 16,
+        "top1": 1.0
+      },
+      "文档与知识": {
+        "n": 40,
+        "top1": 1.0
+      },
+      "生成与创作": {
+        "n": 28,
+        "top1": 1.0
+      },
+      "电脑与智能家居": {
+        "n": 72,
+        "top1": 1.0
+      },
+      "科研与商业": {
+        "n": 48,
+        "top1": 1.0
+      },
+      "编程与自修复": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "自我搬家": {
+        "n": 16,
+        "top1": 1.0
+      },
+      "自研媒体与聊天": {
+        "n": 16,
+        "top1": 1.0
+      },
+      "自研替代": {
+        "n": 16,
+        "top1": 1.0
+      },
+      "视觉": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "评测与红线": {
+        "n": 12,
+        "top1": 1.0
+      },
+      "语音": {
+        "n": 36,
+        "top1": 1.0
+      },
+      "身体与数字人": {
+        "n": 24,
+        "top1": 1.0
+      },
+      "身体投屏": {
+        "n": 20,
+        "top1": 1.0
+      },
+      "长期记忆": {
+        "n": 12,
+        "top1": 1.0
+      }
+    }
+  },
+  "eval_details": [
+    {
+      "prompt": "能不能OpenFuse 式个人 Agent 任务队列/断点续跑/用户接管？",
+      "gold": "agent.openfuse",
+      "pred": "agent.openfuse",
+      "top1": true,
+      "top3": true,
+      "score": 0.9745
+    },
+    {
+      "prompt": "如果要OpenFuse 式个人 Agent 任务队列/断点续跑/用户接管，应该用哪个能力？",
+      "gold": "agent.openfuse",
+      "pred": "agent.openfuse",
+      "top1": true,
+      "top3": true,
+      "score": 0.9147
+    },
+    {
+      "prompt": "我想OpenFuse 式个人 Agent 任务队列/断点续跑/用户接管，请选择对应工具。",
+      "gold": "agent.openfuse",
+      "pred": "agent.openfuse",
+      "top1": true,
+      "top3": true,
+      "score": 0.9058
+    },
+    {
+      "prompt": "用户需求：OpenFuse 式个人 Agent 任务队列/断点续跑/用户接管",
+      "gold": "agent.openfuse",
+      "pred": "agent.openfuse",
+      "top1": true,
+      "top3": true,
+      "score": 0.9627
+    },
+    {
+      "prompt": "能不能列出 Agent 可用工具注册表？",
+      "gold": "agent.registry",
+      "pred": "agent.registry",
+      "top1": true,
+      "top3": true,
+      "score": 0.937
+    },
+    {
+      "prompt": "如果要列出 Agent 可用工具注册表，应该用哪个能力？",
+      "gold": "agent.registry",
+      "pred": "agent.registry",
+      "top1": true,
+      "top3": true,
+      "score": 0.8406
+    },
+    {
+      "prompt": "我想列出 Agent 可用工具注册表，请选择对应工具。",
+      "gold": "agent.registry",
+      "pred": "agent.registry",
+      "top1": true,
+      "top3": true,
+      "score": 0.8511
+    },
+    {
+      "prompt": "用户需求：列出 Agent 可用工具注册表",
+      "gold": "agent.registry",
+      "pred": "agent.registry",
+      "top1": true,
+      "top3": true,
+      "score": 0.9406
+    },
+    {
+      "prompt": "能不能任务型工具 Agent（自动多步调用工具）？",
+      "gold": "agent.run",
+      "pred": "agent.run",
+      "top1": true,
+      "top3": true,
+      "score": 0.9671
+    },
+    {
+      "prompt": "如果要任务型工具 Agent（自动多步调用工具），应该用哪个能力？",
+      "gold": "agent.run",
+      "pred": "agent.run",
+      "top1": true,
+      "top3": true,
+      "score": 0.9129
+    },
+    {
+      "prompt": "我想任务型工具 Agent（自动多步调用工具），请选择对应工具。",
+      "gold": "agent.run",
+      "pred": "agent.run",
+      "top1": true,
+      "top3": true,
+      "score": 0.9381
+    },
+    {
+      "prompt": "用户需求：任务型工具 Agent（自动多步调用工具）",
+      "gold": "agent.run",
+      "pred": "agent.run",
+      "top1": true,
+      "top3": true,
+      "score": 0.9486
+    },
+    {
+      "prompt": "能不能Freefall 式语音/屏幕指令规划（点击输入按键拖拽滚动，默认 dry-run）？",
+      "gold": "agent.screen_plan",
+      "pred": "agent.screen_plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9688
+    },
+    {
+      "prompt": "如果要Freefall 式语音/屏幕指令规划（点击输入按键拖拽滚动，默认 dry-run），应该用哪个能力？",
+      "gold": "agent.screen_plan",
+      "pred": "agent.screen_plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9338
+    },
+    {
+      "prompt": "我想Freefall 式语音/屏幕指令规划（点击输入按键拖拽滚动，默认 dry-run），请选择对应工具。",
+      "gold": "agent.screen_plan",
+      "pred": "agent.screen_plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9258
+    },
+    {
+      "prompt": "用户需求：Freefall 式语音/屏幕指令规划（点击输入按键拖拽滚动，默认 dry-run）",
+      "gold": "agent.screen_plan",
+      "pred": "agent.screen_plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9564
+    },
+    {
+      "prompt": "能不能执行屏幕操作代理（真实注入需 execute=True；高风险需 approved=True）？",
+      "gold": "agent.screen_run",
+      "pred": "agent.screen_run",
+      "top1": true,
+      "top3": true,
+      "score": 0.963
+    },
+    {
+      "prompt": "如果要执行屏幕操作代理（真实注入需 execute=True；高风险需 approved=True），应该用哪个能力？",
+      "gold": "agent.screen_run",
+      "pred": "agent.screen_run",
+      "top1": true,
+      "top3": true,
+      "score": 0.9206
+    },
+    {
+      "prompt": "我想执行屏幕操作代理（真实注入需 execute=True；高风险需 approved=True），请选择对应工具。",
+      "gold": "agent.screen_run",
+      "pred": "agent.screen_run",
+      "top1": true,
+      "top3": true,
+      "score": 0.9209
+    },
+    {
+      "prompt": "用户需求：执行屏幕操作代理（真实注入需 execute=True；高风险需 approved=True）",
+      "gold": "agent.screen_run",
+      "pred": "agent.screen_run",
+      "top1": true,
+      "top3": true,
+      "score": 0.9536
+    },
+    {
+      "prompt": "能不能探测本机已安装软件？",
+      "gold": "apps.discover",
+      "pred": "apps.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.9509
+    },
+    {
+      "prompt": "如果要探测本机已安装软件，应该用哪个能力？",
+      "gold": "apps.discover",
+      "pred": "apps.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.87
+    },
+    {
+      "prompt": "我想探测本机已安装软件，请选择对应工具。",
+      "gold": "apps.discover",
+      "pred": "apps.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.8695
+    },
+    {
+      "prompt": "用户需求：探测本机已安装软件",
+      "gold": "apps.discover",
+      "pred": "apps.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.9518
+    },
+    {
+      "prompt": "能不能安装本机软件？",
+      "gold": "apps.install",
+      "pred": "apps.install",
+      "top1": true,
+      "top3": true,
+      "score": 0.9229
+    },
+    {
+      "prompt": "如果要安装本机软件，应该用哪个能力？",
+      "gold": "apps.install",
+      "pred": "apps.install",
+      "top1": true,
+      "top3": true,
+      "score": 0.824
+    },
+    {
+      "prompt": "我想安装本机软件，请选择对应工具。",
+      "gold": "apps.install",
+      "pred": "apps.install",
+      "top1": true,
+      "top3": true,
+      "score": 0.7778
+    },
+    {
+      "prompt": "用户需求：安装本机软件",
+      "gold": "apps.install",
+      "pred": "apps.install",
+      "top1": true,
+      "top3": true,
+      "score": 0.8906
+    },
+    {
+      "prompt": "能不能启动本机软件？",
+      "gold": "apps.launch",
+      "pred": "apps.launch",
+      "top1": true,
+      "top3": true,
+      "score": 0.9172
+    },
+    {
+      "prompt": "如果要启动本机软件，应该用哪个能力？",
+      "gold": "apps.launch",
+      "pred": "apps.launch",
+      "top1": true,
+      "top3": true,
+      "score": 0.7813
+    },
+    {
+      "prompt": "我想启动本机软件，请选择对应工具。",
+      "gold": "apps.launch",
+      "pred": "apps.launch",
+      "top1": true,
+      "top3": true,
+      "score": 0.7831
+    },
+    {
+      "prompt": "用户需求：启动本机软件",
+      "gold": "apps.launch",
+      "pred": "apps.launch",
+      "top1": true,
+      "top3": true,
+      "score": 0.9108
+    },
+    {
+      "prompt": "能不能列出软件目录？",
+      "gold": "apps.list",
+      "pred": "apps.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.9264
+    },
+    {
+      "prompt": "如果要列出软件目录，应该用哪个能力？",
+      "gold": "apps.list",
+      "pred": "apps.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.7978
+    },
+    {
+      "prompt": "我想列出软件目录，请选择对应工具。",
+      "gold": "apps.list",
+      "pred": "apps.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.7254
+    },
+    {
+      "prompt": "用户需求：列出软件目录",
+      "gold": "apps.list",
+      "pred": "apps.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.9105
+    },
+    {
+      "prompt": "能不能解析自然语言数字人指令？",
+      "gold": "body.avatar_command",
+      "pred": "body.avatar_command",
+      "top1": true,
+      "top3": true,
+      "score": 0.9327
+    },
+    {
+      "prompt": "如果要解析自然语言数字人指令，应该用哪个能力？",
+      "gold": "body.avatar_command",
+      "pred": "body.avatar_command",
+      "top1": true,
+      "top3": true,
+      "score": 0.8768
+    },
+    {
+      "prompt": "我想解析自然语言数字人指令，请选择对应工具。",
+      "gold": "body.avatar_command",
+      "pred": "body.avatar_command",
+      "top1": true,
+      "top3": true,
+      "score": 0.8667
+    },
+    {
+      "prompt": "用户需求：解析自然语言数字人指令",
+      "gold": "body.avatar_command",
+      "pred": "body.avatar_command",
+      "top1": true,
+      "top3": true,
+      "score": 0.9335
+    },
+    {
+      "prompt": "能不能列出数字人角色？",
+      "gold": "body.characters",
+      "pred": "body.characters",
+      "top1": true,
+      "top3": true,
+      "score": 0.9295
+    },
+    {
+      "prompt": "如果要列出数字人角色，应该用哪个能力？",
+      "gold": "body.characters",
+      "pred": "body.characters",
+      "top1": true,
+      "top3": true,
+      "score": 0.8892
+    },
+    {
+      "prompt": "我想列出数字人角色，请选择对应工具。",
+      "gold": "body.characters",
+      "pred": "body.characters",
+      "top1": true,
+      "top3": true,
+      "score": 0.8237
+    },
+    {
+      "prompt": "用户需求：列出数字人角色",
+      "gold": "body.characters",
+      "pred": "body.characters",
+      "top1": true,
+      "top3": true,
+      "score": 0.909
+    },
+    {
+      "prompt": "能不能从文本推断情绪？",
+      "gold": "body.emotion",
+      "pred": "body.emotion",
+      "top1": true,
+      "top3": true,
+      "score": 0.9228
+    },
+    {
+      "prompt": "如果要从文本推断情绪，应该用哪个能力？",
+      "gold": "body.emotion",
+      "pred": "body.emotion",
+      "top1": true,
+      "top3": true,
+      "score": 0.8205
+    },
+    {
+      "prompt": "我想从文本推断情绪，请选择对应工具。",
+      "gold": "body.emotion",
+      "pred": "body.emotion",
+      "top1": true,
+      "top3": true,
+      "score": 0.8065
+    },
+    {
+      "prompt": "用户需求：从文本推断情绪",
+      "gold": "body.emotion",
+      "pred": "body.emotion",
+      "top1": true,
+      "top3": true,
+      "score": 0.9319
+    },
+    {
+      "prompt": "能不能驱动 Live2D/3D 龙女状态/表情/动作/视线/口型？",
+      "gold": "body.perform",
+      "pred": "body.perform",
+      "top1": true,
+      "top3": true,
+      "score": 0.9348
+    },
+    {
+      "prompt": "如果要驱动 Live2D/3D 龙女状态/表情/动作/视线/口型，应该用哪个能力？",
+      "gold": "body.perform",
+      "pred": "body.perform",
+      "top1": true,
+      "top3": true,
+      "score": 0.874
+    },
+    {
+      "prompt": "我想驱动 Live2D/3D 龙女状态/表情/动作/视线/口型，请选择对应工具。",
+      "gold": "body.perform",
+      "pred": "body.perform",
+      "top1": true,
+      "top3": true,
+      "score": 0.8283
+    },
+    {
+      "prompt": "用户需求：驱动 Live2D/3D 龙女状态/表情/动作/视线/口型",
+      "gold": "body.perform",
+      "pred": "body.perform",
+      "top1": true,
+      "top3": true,
+      "score": 0.9175
+    },
+    {
+      "prompt": "能不能按情绪驱动表情与动作？",
+      "gold": "body.react",
+      "pred": "body.react",
+      "top1": true,
+      "top3": true,
+      "score": 0.9583
+    },
+    {
+      "prompt": "如果要按情绪驱动表情与动作，应该用哪个能力？",
+      "gold": "body.react",
+      "pred": "body.react",
+      "top1": true,
+      "top3": true,
+      "score": 0.8951
+    },
+    {
+      "prompt": "我想按情绪驱动表情与动作，请选择对应工具。",
+      "gold": "body.react",
+      "pred": "body.react",
+      "top1": true,
+      "top3": true,
+      "score": 0.9017
+    },
+    {
+      "prompt": "用户需求：按情绪驱动表情与动作",
+      "gold": "body.react",
+      "pred": "body.react",
+      "top1": true,
+      "top3": true,
+      "score": 0.9467
+    },
+    {
+      "prompt": "能不能生成口型序列？",
+      "gold": "body.visemes",
+      "pred": "body.visemes",
+      "top1": true,
+      "top3": true,
+      "score": 0.9236
+    },
+    {
+      "prompt": "如果要生成口型序列，应该用哪个能力？",
+      "gold": "body.visemes",
+      "pred": "body.visemes",
+      "top1": true,
+      "top3": true,
+      "score": 0.8123
+    },
+    {
+      "prompt": "我想生成口型序列，请选择对应工具。",
+      "gold": "body.visemes",
+      "pred": "body.visemes",
+      "top1": true,
+      "top3": true,
+      "score": 0.846
+    },
+    {
+      "prompt": "用户需求：生成口型序列",
+      "gold": "body.visemes",
+      "pred": "body.visemes",
+      "top1": true,
+      "top3": true,
+      "score": 0.9176
+    },
+    {
+      "prompt": "能不能本地书库检索问答（带引用，可离线抽取）？",
+      "gold": "book.answer",
+      "pred": "book.answer",
+      "top1": true,
+      "top3": true,
+      "score": 0.9546
+    },
+    {
+      "prompt": "如果要本地书库检索问答（带引用，可离线抽取），应该用哪个能力？",
+      "gold": "book.answer",
+      "pred": "book.answer",
+      "top1": true,
+      "top3": true,
+      "score": 0.9254
+    },
+    {
+      "prompt": "我想本地书库检索问答（带引用，可离线抽取），请选择对应工具。",
+      "gold": "book.answer",
+      "pred": "book.answer",
+      "top1": true,
+      "top3": true,
+      "score": 0.9039
+    },
+    {
+      "prompt": "用户需求：本地书库检索问答（带引用，可离线抽取）",
+      "gold": "book.answer",
+      "pred": "book.answer",
+      "top1": true,
+      "top3": true,
+      "score": 0.9541
+    },
+    {
+      "prompt": "能不能本地书库统计？",
+      "gold": "book.stats",
+      "pred": "book.stats",
+      "top1": true,
+      "top3": true,
+      "score": 0.9311
+    },
+    {
+      "prompt": "如果要本地书库统计，应该用哪个能力？",
+      "gold": "book.stats",
+      "pred": "book.stats",
+      "top1": true,
+      "top3": true,
+      "score": 0.8327
+    },
+    {
+      "prompt": "我想本地书库统计，请选择对应工具。",
+      "gold": "book.stats",
+      "pred": "book.stats",
+      "top1": true,
+      "top3": true,
+      "score": 0.7506
+    },
+    {
+      "prompt": "用户需求：本地书库统计",
+      "gold": "book.stats",
+      "pred": "book.stats",
+      "top1": true,
+      "top3": true,
+      "score": 0.9158
+    },
+    {
+      "prompt": "能不能盈亏平衡/单位经济/定价/现金流/市场测算？",
+      "gold": "business.calc",
+      "pred": "business.calc",
+      "top1": true,
+      "top3": true,
+      "score": 0.9509
+    },
+    {
+      "prompt": "如果要盈亏平衡/单位经济/定价/现金流/市场测算，应该用哪个能力？",
+      "gold": "business.calc",
+      "pred": "business.calc",
+      "top1": true,
+      "top3": true,
+      "score": 0.891
+    },
+    {
+      "prompt": "我想盈亏平衡/单位经济/定价/现金流/市场测算，请选择对应工具。",
+      "gold": "business.calc",
+      "pred": "business.calc",
+      "top1": true,
+      "top3": true,
+      "score": 0.882
+    },
+    {
+      "prompt": "用户需求：盈亏平衡/单位经济/定价/现金流/市场测算",
+      "gold": "business.calc",
+      "pred": "business.calc",
+      "top1": true,
+      "top3": true,
+      "score": 0.9505
+    },
+    {
+      "prompt": "能不能商业模式画布？",
+      "gold": "business.canvas",
+      "pred": "business.canvas",
+      "top1": true,
+      "top3": true,
+      "score": 0.9234
+    },
+    {
+      "prompt": "如果要商业模式画布，应该用哪个能力？",
+      "gold": "business.canvas",
+      "pred": "business.canvas",
+      "top1": true,
+      "top3": true,
+      "score": 0.8552
+    },
+    {
+      "prompt": "我想商业模式画布，请选择对应工具。",
+      "gold": "business.canvas",
+      "pred": "business.canvas",
+      "top1": true,
+      "top3": true,
+      "score": 0.752
+    },
+    {
+      "prompt": "用户需求：商业模式画布",
+      "gold": "business.canvas",
+      "pred": "business.canvas",
+      "top1": true,
+      "top3": true,
+      "score": 0.9236
+    },
+    {
+      "prompt": "能不能经营日报/行动计划？",
+      "gold": "business.daily_plan",
+      "pred": "business.daily_plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9383
+    },
+    {
+      "prompt": "如果要经营日报/行动计划，应该用哪个能力？",
+      "gold": "business.daily_plan",
+      "pred": "business.daily_plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.8246
+    },
+    {
+      "prompt": "我想经营日报/行动计划，请选择对应工具。",
+      "gold": "business.daily_plan",
+      "pred": "business.daily_plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.7617
+    },
+    {
+      "prompt": "用户需求：经营日报/行动计划",
+      "gold": "business.daily_plan",
+      "pred": "business.daily_plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9327
+    },
+    {
+      "prompt": "能不能商业计划书？",
+      "gold": "business.plan",
+      "pred": "business.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.8892
+    },
+    {
+      "prompt": "如果要商业计划书，应该用哪个能力？",
+      "gold": "business.plan",
+      "pred": "business.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.7312
+    },
+    {
+      "prompt": "我想商业计划书，请选择对应工具。",
+      "gold": "business.plan",
+      "pred": "business.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.6618
+    },
+    {
+      "prompt": "用户需求：商业计划书",
+      "gold": "business.plan",
+      "pred": "business.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.8349
+    },
+    {
+      "prompt": "能不能经营主动扫描？",
+      "gold": "business.scan",
+      "pred": "business.scan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9242
+    },
+    {
+      "prompt": "如果要经营主动扫描，应该用哪个能力？",
+      "gold": "business.scan",
+      "pred": "business.scan",
+      "top1": true,
+      "top3": true,
+      "score": 0.8154
+    },
+    {
+      "prompt": "我想经营主动扫描，请选择对应工具。",
+      "gold": "business.scan",
+      "pred": "business.scan",
+      "top1": true,
+      "top3": true,
+      "score": 0.7872
+    },
+    {
+      "prompt": "用户需求：经营主动扫描",
+      "gold": "business.scan",
+      "pred": "business.scan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9119
+    },
+    {
+      "prompt": "能不能SWOT 分析？",
+      "gold": "business.swot",
+      "pred": "business.swot",
+      "top1": true,
+      "top3": true,
+      "score": 0.7921
+    },
+    {
+      "prompt": "如果要SWOT 分析，应该用哪个能力？",
+      "gold": "business.swot",
+      "pred": "business.swot",
+      "top1": true,
+      "top3": true,
+      "score": 0.4059
+    },
+    {
+      "prompt": "我想SWOT 分析，请选择对应工具。",
+      "gold": "business.swot",
+      "pred": "business.swot",
+      "top1": true,
+      "top3": true,
+      "score": 0.4358
+    },
+    {
+      "prompt": "用户需求：SWOT 分析",
+      "gold": "business.swot",
+      "pred": "business.swot",
+      "top1": true,
+      "top3": true,
+      "score": 0.5668
+    },
+    {
+      "prompt": "能不能SolidCraft 式参数化 CAD：盒体/安装孔/BOM/STL/SVG？",
+      "gold": "cad.parametric",
+      "pred": "cad.parametric",
+      "top1": true,
+      "top3": true,
+      "score": 0.9559
+    },
+    {
+      "prompt": "如果要SolidCraft 式参数化 CAD：盒体/安装孔/BOM/STL/SVG，应该用哪个能力？",
+      "gold": "cad.parametric",
+      "pred": "cad.parametric",
+      "top1": true,
+      "top3": true,
+      "score": 0.87
+    },
+    {
+      "prompt": "我想SolidCraft 式参数化 CAD：盒体/安装孔/BOM/STL/SVG，请选择对应工具。",
+      "gold": "cad.parametric",
+      "pred": "cad.parametric",
+      "top1": true,
+      "top3": true,
+      "score": 0.8745
+    },
+    {
+      "prompt": "用户需求：SolidCraft 式参数化 CAD：盒体/安装孔/BOM/STL/SVG",
+      "gold": "cad.parametric",
+      "pred": "cad.parametric",
+      "top1": true,
+      "top3": true,
+      "score": 0.9303
+    },
+    {
+      "prompt": "能不能发现 DLNA/UPnP、Chromecast、AirPlay、Miracast 屏幕（以太网+Wi‑Fi）？",
+      "gold": "cast.discover",
+      "pred": "cast.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.9306
+    },
+    {
+      "prompt": "如果要发现 DLNA/UPnP、Chromecast、AirPlay、Miracast 屏幕（以太网+Wi‑Fi），应该用哪个能力？",
+      "gold": "cast.discover",
+      "pred": "cast.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.8027
+    },
+    {
+      "prompt": "我想发现 DLNA/UPnP、Chromecast、AirPlay、Miracast 屏幕（以太网+Wi‑Fi），请选择对应工具。",
+      "gold": "cast.discover",
+      "pred": "cast.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.8048
+    },
+    {
+      "prompt": "用户需求：发现 DLNA/UPnP、Chromecast、AirPlay、Miracast 屏幕（以太网+Wi‑Fi）",
+      "gold": "cast.discover",
+      "pred": "cast.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.842
+    },
+    {
+      "prompt": "能不能停止投屏并收回身体画面？",
+      "gold": "cast.dismiss",
+      "pred": "cast.dismiss",
+      "top1": true,
+      "top3": true,
+      "score": 0.9472
+    },
+    {
+      "prompt": "如果要停止投屏并收回身体画面，应该用哪个能力？",
+      "gold": "cast.dismiss",
+      "pred": "cast.dismiss",
+      "top1": true,
+      "top3": true,
+      "score": 0.8672
+    },
+    {
+      "prompt": "我想停止投屏并收回身体画面，请选择对应工具。",
+      "gold": "cast.dismiss",
+      "pred": "cast.dismiss",
+      "top1": true,
+      "top3": true,
+      "score": 0.8745
+    },
+    {
+      "prompt": "用户需求：停止投屏并收回身体画面",
+      "gold": "cast.dismiss",
+      "pred": "cast.dismiss",
+      "top1": true,
+      "top3": true,
+      "score": 0.9391
+    },
+    {
+      "prompt": "能不能随叫随到身体投屏状态：有线/无线网卡、协议与唤醒词？",
+      "gold": "cast.status",
+      "pred": "cast.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9623
+    },
+    {
+      "prompt": "如果要随叫随到身体投屏状态：有线/无线网卡、协议与唤醒词，应该用哪个能力？",
+      "gold": "cast.status",
+      "pred": "cast.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9362
+    },
+    {
+      "prompt": "我想随叫随到身体投屏状态：有线/无线网卡、协议与唤醒词，请选择对应工具。",
+      "gold": "cast.status",
+      "pred": "cast.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9296
+    },
+    {
+      "prompt": "用户需求：随叫随到身体投屏状态：有线/无线网卡、协议与唤醒词",
+      "gold": "cast.status",
+      "pred": "cast.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9512
+    },
+    {
+      "prompt": "能不能把 Amika 3D 身体画面投到最近/指定屏幕？",
+      "gold": "cast.summon",
+      "pred": "cast.summon",
+      "top1": true,
+      "top3": true,
+      "score": 0.9534
+    },
+    {
+      "prompt": "如果要把 Amika 3D 身体画面投到最近/指定屏幕，应该用哪个能力？",
+      "gold": "cast.summon",
+      "pred": "cast.summon",
+      "top1": true,
+      "top3": true,
+      "score": 0.8706
+    },
+    {
+      "prompt": "我想把 Amika 3D 身体画面投到最近/指定屏幕，请选择对应工具。",
+      "gold": "cast.summon",
+      "pred": "cast.summon",
+      "top1": true,
+      "top3": true,
+      "score": 0.8653
+    },
+    {
+      "prompt": "用户需求：把 Amika 3D 身体画面投到最近/指定屏幕",
+      "gold": "cast.summon",
+      "pred": "cast.summon",
+      "top1": true,
+      "top3": true,
+      "score": 0.9484
+    },
+    {
+      "prompt": "能不能唤醒词识别「阿米卡过来 / 回去」并触发随叫随到投屏？",
+      "gold": "cast.voice",
+      "pred": "cast.voice",
+      "top1": true,
+      "top3": true,
+      "score": 0.96
+    },
+    {
+      "prompt": "如果要唤醒词识别「阿米卡过来 / 回去」并触发随叫随到投屏，应该用哪个能力？",
+      "gold": "cast.voice",
+      "pred": "cast.voice",
+      "top1": true,
+      "top3": true,
+      "score": 0.9322
+    },
+    {
+      "prompt": "我想唤醒词识别「阿米卡过来 / 回去」并触发随叫随到投屏，请选择对应工具。",
+      "gold": "cast.voice",
+      "pred": "cast.voice",
+      "top1": true,
+      "top3": true,
+      "score": 0.9295
+    },
+    {
+      "prompt": "用户需求：唤醒词识别「阿米卡过来 / 回去」并触发随叫随到投屏",
+      "gold": "cast.voice",
+      "pred": "cast.voice",
+      "top1": true,
+      "top3": true,
+      "score": 0.9699
+    },
+    {
+      "prompt": "能不能拟人日常聊天（本地人格 + 情绪回应 + 多轮记忆）？",
+      "gold": "chat.human",
+      "pred": "chat.human",
+      "top1": true,
+      "top3": true,
+      "score": 0.9568
+    },
+    {
+      "prompt": "如果要拟人日常聊天（本地人格 + 情绪回应 + 多轮记忆），应该用哪个能力？",
+      "gold": "chat.human",
+      "pred": "chat.human",
+      "top1": true,
+      "top3": true,
+      "score": 0.9041
+    },
+    {
+      "prompt": "我想拟人日常聊天（本地人格 + 情绪回应 + 多轮记忆），请选择对应工具。",
+      "gold": "chat.human",
+      "pred": "chat.human",
+      "top1": true,
+      "top3": true,
+      "score": 0.9196
+    },
+    {
+      "prompt": "用户需求：拟人日常聊天（本地人格 + 情绪回应 + 多轮记忆）",
+      "gold": "chat.human",
+      "pred": "chat.human",
+      "top1": true,
+      "top3": true,
+      "score": 0.9593
+    },
+    {
+      "prompt": "能不能生成并测试代码到沙箱？",
+      "gold": "code.generate",
+      "pred": "code.generate",
+      "top1": true,
+      "top3": true,
+      "score": 0.9464
+    },
+    {
+      "prompt": "如果要生成并测试代码到沙箱，应该用哪个能力？",
+      "gold": "code.generate",
+      "pred": "code.generate",
+      "top1": true,
+      "top3": true,
+      "score": 0.8957
+    },
+    {
+      "prompt": "我想生成并测试代码到沙箱，请选择对应工具。",
+      "gold": "code.generate",
+      "pred": "code.generate",
+      "top1": true,
+      "top3": true,
+      "score": 0.8747
+    },
+    {
+      "prompt": "用户需求：生成并测试代码到沙箱",
+      "gold": "code.generate",
+      "pred": "code.generate",
+      "top1": true,
+      "top3": true,
+      "score": 0.9383
+    },
+    {
+      "prompt": "能不能上网学习并沉淀经验？",
+      "gold": "code.learn",
+      "pred": "code.learn",
+      "top1": true,
+      "top3": true,
+      "score": 0.9432
+    },
+    {
+      "prompt": "如果要上网学习并沉淀经验，应该用哪个能力？",
+      "gold": "code.learn",
+      "pred": "code.learn",
+      "top1": true,
+      "top3": true,
+      "score": 0.8772
+    },
+    {
+      "prompt": "我想上网学习并沉淀经验，请选择对应工具。",
+      "gold": "code.learn",
+      "pred": "code.learn",
+      "top1": true,
+      "top3": true,
+      "score": 0.8688
+    },
+    {
+      "prompt": "用户需求：上网学习并沉淀经验",
+      "gold": "code.learn",
+      "pred": "code.learn",
+      "top1": true,
+      "top3": true,
+      "score": 0.9452
+    },
+    {
+      "prompt": "能不能在沙箱运行生成代码？",
+      "gold": "code.sandbox_run",
+      "pred": "code.sandbox_run",
+      "top1": true,
+      "top3": true,
+      "score": 0.943
+    },
+    {
+      "prompt": "如果要在沙箱运行生成代码，应该用哪个能力？",
+      "gold": "code.sandbox_run",
+      "pred": "code.sandbox_run",
+      "top1": true,
+      "top3": true,
+      "score": 0.8845
+    },
+    {
+      "prompt": "我想在沙箱运行生成代码，请选择对应工具。",
+      "gold": "code.sandbox_run",
+      "pred": "code.sandbox_run",
+      "top1": true,
+      "top3": true,
+      "score": 0.8476
+    },
+    {
+      "prompt": "用户需求：在沙箱运行生成代码",
+      "gold": "code.sandbox_run",
+      "pred": "code.sandbox_run",
+      "top1": true,
+      "top3": true,
+      "score": 0.9545
+    },
+    {
+      "prompt": "能不能Filee 式离线文件转换（文本/图片/Office/音视频）？",
+      "gold": "convert.file",
+      "pred": "convert.file",
+      "top1": true,
+      "top3": true,
+      "score": 0.9634
+    },
+    {
+      "prompt": "如果要Filee 式离线文件转换（文本/图片/Office/音视频），应该用哪个能力？",
+      "gold": "convert.file",
+      "pred": "convert.file",
+      "top1": true,
+      "top3": true,
+      "score": 0.8949
+    },
+    {
+      "prompt": "我想Filee 式离线文件转换（文本/图片/Office/音视频），请选择对应工具。",
+      "gold": "convert.file",
+      "pred": "convert.file",
+      "top1": true,
+      "top3": true,
+      "score": 0.9106
+    },
+    {
+      "prompt": "用户需求：Filee 式离线文件转换（文本/图片/Office/音视频）",
+      "gold": "convert.file",
+      "pred": "convert.file",
+      "top1": true,
+      "top3": true,
+      "score": 0.932
+    },
+    {
+      "prompt": "能不能一站式创作流水线：分镜/旁白/质量门/审计？",
+      "gold": "creator.pipeline",
+      "pred": "creator.pipeline",
+      "top1": true,
+      "top3": true,
+      "score": 0.9494
+    },
+    {
+      "prompt": "如果要一站式创作流水线：分镜/旁白/质量门/审计，应该用哪个能力？",
+      "gold": "creator.pipeline",
+      "pred": "creator.pipeline",
+      "top1": true,
+      "top3": true,
+      "score": 0.8808
+    },
+    {
+      "prompt": "我想一站式创作流水线：分镜/旁白/质量门/审计，请选择对应工具。",
+      "gold": "creator.pipeline",
+      "pred": "creator.pipeline",
+      "top1": true,
+      "top3": true,
+      "score": 0.9025
+    },
+    {
+      "prompt": "用户需求：一站式创作流水线：分镜/旁白/质量门/审计",
+      "gold": "creator.pipeline",
+      "pred": "creator.pipeline",
+      "top1": true,
+      "top3": true,
+      "score": 0.9366
+    },
+    {
+      "prompt": "能不能页面模板味评分 + 审美任务书一致性审计？",
+      "gold": "design.audit",
+      "pred": "design.audit",
+      "top1": true,
+      "top3": true,
+      "score": 0.9623
+    },
+    {
+      "prompt": "如果要页面模板味评分 + 审美任务书一致性审计，应该用哪个能力？",
+      "gold": "design.audit",
+      "pred": "design.audit",
+      "top1": true,
+      "top3": true,
+      "score": 0.9309
+    },
+    {
+      "prompt": "我想页面模板味评分 + 审美任务书一致性审计，请选择对应工具。",
+      "gold": "design.audit",
+      "pred": "design.audit",
+      "top1": true,
+      "top3": true,
+      "score": 0.928
+    },
+    {
+      "prompt": "用户需求：页面模板味评分 + 审美任务书一致性审计",
+      "gold": "design.audit",
+      "pred": "design.audit",
+      "top1": true,
+      "top3": true,
+      "score": 0.9612
+    },
+    {
+      "prompt": "能不能按界面类型/情绪/品牌词生成审美方向与验收清单？",
+      "gold": "design.brief",
+      "pred": "design.brief",
+      "top1": true,
+      "top3": true,
+      "score": 0.9559
+    },
+    {
+      "prompt": "如果要按界面类型/情绪/品牌词生成审美方向与验收清单，应该用哪个能力？",
+      "gold": "design.brief",
+      "pred": "design.brief",
+      "top1": true,
+      "top3": true,
+      "score": 0.9236
+    },
+    {
+      "prompt": "我想按界面类型/情绪/品牌词生成审美方向与验收清单，请选择对应工具。",
+      "gold": "design.brief",
+      "pred": "design.brief",
+      "top1": true,
+      "top3": true,
+      "score": 0.9159
+    },
+    {
+      "prompt": "用户需求：按界面类型/情绪/品牌词生成审美方向与验收清单",
+      "gold": "design.brief",
+      "pred": "design.brief",
+      "top1": true,
+      "top3": true,
+      "score": 0.9512
+    },
+    {
+      "prompt": "能不能设计规范/风格指南？",
+      "gold": "design.guide",
+      "pred": "design.guide",
+      "top1": true,
+      "top3": true,
+      "score": 0.9358
+    },
+    {
+      "prompt": "如果要设计规范/风格指南，应该用哪个能力？",
+      "gold": "design.guide",
+      "pred": "design.guide",
+      "top1": true,
+      "top3": true,
+      "score": 0.8261
+    },
+    {
+      "prompt": "我想设计规范/风格指南，请选择对应工具。",
+      "gold": "design.guide",
+      "pred": "design.guide",
+      "top1": true,
+      "top3": true,
+      "score": 0.7876
+    },
+    {
+      "prompt": "用户需求：设计规范/风格指南",
+      "gold": "design.guide",
+      "pred": "design.guide",
+      "top1": true,
+      "top3": true,
+      "score": 0.8871
+    },
+    {
+      "prompt": "能不能检查设计项目？",
+      "gold": "design.lint",
+      "pred": "design.lint",
+      "top1": true,
+      "top3": true,
+      "score": 0.8998
+    },
+    {
+      "prompt": "如果要检查设计项目，应该用哪个能力？",
+      "gold": "design.lint",
+      "pred": "design.lint",
+      "top1": true,
+      "top3": true,
+      "score": 0.7713
+    },
+    {
+      "prompt": "我想检查设计项目，请选择对应工具。",
+      "gold": "design.lint",
+      "pred": "design.lint",
+      "top1": true,
+      "top3": true,
+      "score": 0.6745
+    },
+    {
+      "prompt": "用户需求：检查设计项目",
+      "gold": "design.lint",
+      "pred": "design.lint",
+      "top1": true,
+      "top3": true,
+      "score": 0.884
+    },
+    {
+      "prompt": "能不能单种子色推导配色并校验 WCAG 对比度？",
+      "gold": "design.palette",
+      "pred": "design.palette",
+      "top1": true,
+      "top3": true,
+      "score": 0.9595
+    },
+    {
+      "prompt": "如果要单种子色推导配色并校验 WCAG 对比度，应该用哪个能力？",
+      "gold": "design.palette",
+      "pred": "design.palette",
+      "top1": true,
+      "top3": true,
+      "score": 0.9119
+    },
+    {
+      "prompt": "我想单种子色推导配色并校验 WCAG 对比度，请选择对应工具。",
+      "gold": "design.palette",
+      "pred": "design.palette",
+      "top1": true,
+      "top3": true,
+      "score": 0.889
+    },
+    {
+      "prompt": "用户需求：单种子色推导配色并校验 WCAG 对比度",
+      "gold": "design.palette",
+      "pred": "design.palette",
+      "top1": true,
+      "top3": true,
+      "score": 0.9582
+    },
+    {
+      "prompt": "能不能搭建设计/网页项目脚手架？",
+      "gold": "design.scaffold",
+      "pred": "design.scaffold",
+      "top1": true,
+      "top3": true,
+      "score": 0.9519
+    },
+    {
+      "prompt": "如果要搭建设计/网页项目脚手架，应该用哪个能力？",
+      "gold": "design.scaffold",
+      "pred": "design.scaffold",
+      "top1": true,
+      "top3": true,
+      "score": 0.8878
+    },
+    {
+      "prompt": "我想搭建设计/网页项目脚手架，请选择对应工具。",
+      "gold": "design.scaffold",
+      "pred": "design.scaffold",
+      "top1": true,
+      "top3": true,
+      "score": 0.8112
+    },
+    {
+      "prompt": "用户需求：搭建设计/网页项目脚手架",
+      "gold": "design.scaffold",
+      "pred": "design.scaffold",
+      "top1": true,
+      "top3": true,
+      "score": 0.9538
+    },
+    {
+      "prompt": "能不能检测紫蓝渐变/等大卡片/大圆角/玻璃拟态/空洞大词等模板味？",
+      "gold": "design.smell",
+      "pred": "design.smell",
+      "top1": true,
+      "top3": true,
+      "score": 0.9599
+    },
+    {
+      "prompt": "如果要检测紫蓝渐变/等大卡片/大圆角/玻璃拟态/空洞大词等模板味，应该用哪个能力？",
+      "gold": "design.smell",
+      "pred": "design.smell",
+      "top1": true,
+      "top3": true,
+      "score": 0.9376
+    },
+    {
+      "prompt": "我想检测紫蓝渐变/等大卡片/大圆角/玻璃拟态/空洞大词等模板味，请选择对应工具。",
+      "gold": "design.smell",
+      "pred": "design.smell",
+      "top1": true,
+      "top3": true,
+      "score": 0.9284
+    },
+    {
+      "prompt": "用户需求：检测紫蓝渐变/等大卡片/大圆角/玻璃拟态/空洞大词等模板味",
+      "gold": "design.smell",
+      "pred": "design.smell",
+      "top1": true,
+      "top3": true,
+      "score": 0.9615
+    },
+    {
+      "prompt": "能不能生成配色/字号/间距/圆角 CSS 变量？",
+      "gold": "design.tokens",
+      "pred": "design.tokens",
+      "top1": true,
+      "top3": true,
+      "score": 0.9363
+    },
+    {
+      "prompt": "如果要生成配色/字号/间距/圆角 CSS 变量，应该用哪个能力？",
+      "gold": "design.tokens",
+      "pred": "design.tokens",
+      "top1": true,
+      "top3": true,
+      "score": 0.8623
+    },
+    {
+      "prompt": "我想生成配色/字号/间距/圆角 CSS 变量，请选择对应工具。",
+      "gold": "design.tokens",
+      "pred": "design.tokens",
+      "top1": true,
+      "top3": true,
+      "score": 0.8231
+    },
+    {
+      "prompt": "用户需求：生成配色/字号/间距/圆角 CSS 变量",
+      "gold": "design.tokens",
+      "pred": "design.tokens",
+      "top1": true,
+      "top3": true,
+      "score": 0.9058
+    },
+    {
+      "prompt": "能不能DeskBox 式桌面整理/组件面板 HTML？",
+      "gold": "desktop.widgets",
+      "pred": "desktop.widgets",
+      "top1": true,
+      "top3": true,
+      "score": 0.9629
+    },
+    {
+      "prompt": "如果要DeskBox 式桌面整理/组件面板 HTML，应该用哪个能力？",
+      "gold": "desktop.widgets",
+      "pred": "desktop.widgets",
+      "top1": true,
+      "top3": true,
+      "score": 0.8926
+    },
+    {
+      "prompt": "我想DeskBox 式桌面整理/组件面板 HTML，请选择对应工具。",
+      "gold": "desktop.widgets",
+      "pred": "desktop.widgets",
+      "top1": true,
+      "top3": true,
+      "score": 0.8952
+    },
+    {
+      "prompt": "用户需求：DeskBox 式桌面整理/组件面板 HTML",
+      "gold": "desktop.widgets",
+      "pred": "desktop.widgets",
+      "top1": true,
+      "top3": true,
+      "score": 0.9152
+    },
+    {
+      "prompt": "能不能构建附件正文上下文？",
+      "gold": "doc.attach_context",
+      "pred": "doc.attach_context",
+      "top1": true,
+      "top3": true,
+      "score": 0.9508
+    },
+    {
+      "prompt": "如果要构建附件正文上下文，应该用哪个能力？",
+      "gold": "doc.attach_context",
+      "pred": "doc.attach_context",
+      "top1": true,
+      "top3": true,
+      "score": 0.8928
+    },
+    {
+      "prompt": "我想构建附件正文上下文，请选择对应工具。",
+      "gold": "doc.attach_context",
+      "pred": "doc.attach_context",
+      "top1": true,
+      "top3": true,
+      "score": 0.8599
+    },
+    {
+      "prompt": "用户需求：构建附件正文上下文",
+      "gold": "doc.attach_context",
+      "pred": "doc.attach_context",
+      "top1": true,
+      "top3": true,
+      "score": 0.9263
+    },
+    {
+      "prompt": "能不能导入附件到附件库？",
+      "gold": "doc.attach_ingest",
+      "pred": "doc.attach_ingest",
+      "top1": true,
+      "top3": true,
+      "score": 0.9523
+    },
+    {
+      "prompt": "如果要导入附件到附件库，应该用哪个能力？",
+      "gold": "doc.attach_ingest",
+      "pred": "doc.attach_ingest",
+      "top1": true,
+      "top3": true,
+      "score": 0.8691
+    },
+    {
+      "prompt": "我想导入附件到附件库，请选择对应工具。",
+      "gold": "doc.attach_ingest",
+      "pred": "doc.attach_ingest",
+      "top1": true,
+      "top3": true,
+      "score": 0.8716
+    },
+    {
+      "prompt": "用户需求：导入附件到附件库",
+      "gold": "doc.attach_ingest",
+      "pred": "doc.attach_ingest",
+      "top1": true,
+      "top3": true,
+      "score": 0.939
+    },
+    {
+      "prompt": "能不能列出附件？",
+      "gold": "doc.attach_list",
+      "pred": "doc.attach_list",
+      "top1": true,
+      "top3": true,
+      "score": 0.832
+    },
+    {
+      "prompt": "如果要列出附件，应该用哪个能力？",
+      "gold": "doc.attach_list",
+      "pred": "doc.attach_list",
+      "top1": true,
+      "top3": true,
+      "score": 0.7486
+    },
+    {
+      "prompt": "我想列出附件，请选择对应工具。",
+      "gold": "doc.attach_list",
+      "pred": "doc.attach_list",
+      "top1": true,
+      "top3": true,
+      "score": 0.5956
+    },
+    {
+      "prompt": "用户需求：列出附件",
+      "gold": "doc.attach_list",
+      "pred": "doc.attach_list",
+      "top1": true,
+      "top3": true,
+      "score": 0.8398
+    },
+    {
+      "prompt": "能不能GB/T 9704-2012 公文 DOCX 排版？",
+      "gold": "doc.gongwen",
+      "pred": "doc.gongwen",
+      "top1": true,
+      "top3": true,
+      "score": 0.9284
+    },
+    {
+      "prompt": "如果要GB/T 9704-2012 公文 DOCX 排版，应该用哪个能力？",
+      "gold": "doc.gongwen",
+      "pred": "doc.gongwen",
+      "top1": true,
+      "top3": true,
+      "score": 0.6693
+    },
+    {
+      "prompt": "我想GB/T 9704-2012 公文 DOCX 排版，请选择对应工具。",
+      "gold": "doc.gongwen",
+      "pred": "doc.gongwen",
+      "top1": true,
+      "top3": true,
+      "score": 0.7088
+    },
+    {
+      "prompt": "用户需求：GB/T 9704-2012 公文 DOCX 排版",
+      "gold": "doc.gongwen",
+      "pred": "doc.gongwen",
+      "top1": true,
+      "top3": true,
+      "score": 0.8734
+    },
+    {
+      "prompt": "能不能自研 LaTeX/Markdown+公式排版？",
+      "gold": "doc.latex",
+      "pred": "doc.latex",
+      "top1": true,
+      "top3": true,
+      "score": 0.8955
+    },
+    {
+      "prompt": "如果要自研 LaTeX/Markdown+公式排版，应该用哪个能力？",
+      "gold": "doc.latex",
+      "pred": "doc.latex",
+      "top1": true,
+      "top3": true,
+      "score": 0.7707
+    },
+    {
+      "prompt": "我想自研 LaTeX/Markdown+公式排版，请选择对应工具。",
+      "gold": "doc.latex",
+      "pred": "doc.latex",
+      "top1": true,
+      "top3": true,
+      "score": 0.6575
+    },
+    {
+      "prompt": "用户需求：自研 LaTeX/Markdown+公式排版",
+      "gold": "doc.latex",
+      "pred": "doc.latex",
+      "top1": true,
+      "top3": true,
+      "score": 0.8932
+    },
+    {
+      "prompt": "能不能公式渲染为矢量 SVG？",
+      "gold": "doc.latex_svg",
+      "pred": "doc.latex_svg",
+      "top1": true,
+      "top3": true,
+      "score": 0.9343
+    },
+    {
+      "prompt": "如果要公式渲染为矢量 SVG，应该用哪个能力？",
+      "gold": "doc.latex_svg",
+      "pred": "doc.latex_svg",
+      "top1": true,
+      "top3": true,
+      "score": 0.8147
+    },
+    {
+      "prompt": "我想公式渲染为矢量 SVG，请选择对应工具。",
+      "gold": "doc.latex_svg",
+      "pred": "doc.latex_svg",
+      "top1": true,
+      "top3": true,
+      "score": 0.8172
+    },
+    {
+      "prompt": "用户需求：公式渲染为矢量 SVG",
+      "gold": "doc.latex_svg",
+      "pred": "doc.latex_svg",
+      "top1": true,
+      "top3": true,
+      "score": 0.9143
+    },
+    {
+      "prompt": "能不能长文档分块？",
+      "gold": "doc.long_split",
+      "pred": "doc.long_split",
+      "top1": true,
+      "top3": true,
+      "score": 0.9124
+    },
+    {
+      "prompt": "如果要长文档分块，应该用哪个能力？",
+      "gold": "doc.long_split",
+      "pred": "doc.long_split",
+      "top1": true,
+      "top3": true,
+      "score": 0.6544
+    },
+    {
+      "prompt": "我想长文档分块，请选择对应工具。",
+      "gold": "doc.long_split",
+      "pred": "doc.long_split",
+      "top1": true,
+      "top3": true,
+      "score": 0.7802
+    },
+    {
+      "prompt": "用户需求：长文档分块",
+      "gold": "doc.long_split",
+      "pred": "doc.long_split",
+      "top1": true,
+      "top3": true,
+      "score": 0.8811
+    },
+    {
+      "prompt": "能不能按需求生成 DOCX/XLSX/PPTX/PDF/Markdown？",
+      "gold": "doc.make",
+      "pred": "doc.make",
+      "top1": true,
+      "top3": true,
+      "score": 0.934
+    },
+    {
+      "prompt": "如果要按需求生成 DOCX/XLSX/PPTX/PDF/Markdown，应该用哪个能力？",
+      "gold": "doc.make",
+      "pred": "doc.make",
+      "top1": true,
+      "top3": true,
+      "score": 0.799
+    },
+    {
+      "prompt": "我想按需求生成 DOCX/XLSX/PPTX/PDF/Markdown，请选择对应工具。",
+      "gold": "doc.make",
+      "pred": "doc.make",
+      "top1": true,
+      "top3": true,
+      "score": 0.7531
+    },
+    {
+      "prompt": "用户需求：按需求生成 DOCX/XLSX/PPTX/PDF/Markdown",
+      "gold": "doc.make",
+      "pred": "doc.make",
+      "top1": true,
+      "top3": true,
+      "score": 0.9447
+    },
+    {
+      "prompt": "能不能按结构化规格生成文档？",
+      "gold": "doc.make_spec",
+      "pred": "doc.make_spec",
+      "top1": true,
+      "top3": true,
+      "score": 0.9365
+    },
+    {
+      "prompt": "如果要按结构化规格生成文档，应该用哪个能力？",
+      "gold": "doc.make_spec",
+      "pred": "doc.make_spec",
+      "top1": true,
+      "top3": true,
+      "score": 0.8498
+    },
+    {
+      "prompt": "我想按结构化规格生成文档，请选择对应工具。",
+      "gold": "doc.make_spec",
+      "pred": "doc.make_spec",
+      "top1": true,
+      "top3": true,
+      "score": 0.8838
+    },
+    {
+      "prompt": "用户需求：按结构化规格生成文档",
+      "gold": "doc.make_spec",
+      "pred": "doc.make_spec",
+      "top1": true,
+      "top3": true,
+      "score": 0.9274
+    },
+    {
+      "prompt": "能不能DramaClaw 式短剧生产线：分集剧本/分镜/3D 调度/互动分支/画布？",
+      "gold": "drama.studio",
+      "pred": "drama.studio",
+      "top1": true,
+      "top3": true,
+      "score": 0.9668
+    },
+    {
+      "prompt": "如果要DramaClaw 式短剧生产线：分集剧本/分镜/3D 调度/互动分支/画布，应该用哪个能力？",
+      "gold": "drama.studio",
+      "pred": "drama.studio",
+      "top1": true,
+      "top3": true,
+      "score": 0.9265
+    },
+    {
+      "prompt": "我想DramaClaw 式短剧生产线：分集剧本/分镜/3D 调度/互动分支/画布，请选择对应工具。",
+      "gold": "drama.studio",
+      "pred": "drama.studio",
+      "top1": true,
+      "top3": true,
+      "score": 0.9294
+    },
+    {
+      "prompt": "用户需求：DramaClaw 式短剧生产线：分集剧本/分镜/3D 调度/互动分支/画布",
+      "gold": "drama.studio",
+      "pred": "drama.studio",
+      "top1": true,
+      "top3": true,
+      "score": 0.959
+    },
+    {
+      "prompt": "能不能CosmoEdge 式视频事件规则/OSD/告警与平台部署计划？",
+      "gold": "edge.video",
+      "pred": "edge.video",
+      "top1": true,
+      "top3": true,
+      "score": 0.9658
+    },
+    {
+      "prompt": "如果要CosmoEdge 式视频事件规则/OSD/告警与平台部署计划，应该用哪个能力？",
+      "gold": "edge.video",
+      "pred": "edge.video",
+      "top1": true,
+      "top3": true,
+      "score": 0.9127
+    },
+    {
+      "prompt": "我想CosmoEdge 式视频事件规则/OSD/告警与平台部署计划，请选择对应工具。",
+      "gold": "edge.video",
+      "pred": "edge.video",
+      "top1": true,
+      "top3": true,
+      "score": 0.9225
+    },
+    {
+      "prompt": "用户需求：CosmoEdge 式视频事件规则/OSD/告警与平台部署计划",
+      "gold": "edge.video",
+      "pred": "edge.video",
+      "top1": true,
+      "top3": true,
+      "score": 0.945
+    },
+    {
+      "prompt": "能不能编程微评测：固定 Python 小题沙箱单测，统计 pass@1/语法率/执行率？",
+      "gold": "eval.coding_micro",
+      "pred": "eval.coding_micro",
+      "top1": true,
+      "top3": true,
+      "score": 0.9577
+    },
+    {
+      "prompt": "如果要编程微评测：固定 Python 小题沙箱单测，统计 pass@1/语法率/执行率，应该用哪个能力？",
+      "gold": "eval.coding_micro",
+      "pred": "eval.coding_micro",
+      "top1": true,
+      "top3": true,
+      "score": 0.9347
+    },
+    {
+      "prompt": "我想编程微评测：固定 Python 小题沙箱单测，统计 pass@1/语法率/执行率，请选择对应工具。",
+      "gold": "eval.coding_micro",
+      "pred": "eval.coding_micro",
+      "top1": true,
+      "top3": true,
+      "score": 0.922
+    },
+    {
+      "prompt": "用户需求：编程微评测：固定 Python 小题沙箱单测，统计 pass@1/语法率/执行率",
+      "gold": "eval.coding_micro",
+      "pred": "eval.coding_micro",
+      "top1": true,
+      "top3": true,
+      "score": 0.9621
+    },
+    {
+      "prompt": "能不能知识事实性三态评测（correct/incorrect/not_attempted）与 abstention_rate？",
+      "gold": "eval.knowledge_factuality",
+      "pred": "eval.knowledge_factuality",
+      "top1": true,
+      "top3": true,
+      "score": 0.9458
+    },
+    {
+      "prompt": "如果要知识事实性三态评测（correct/incorrect/not_attempted）与 abstention_rate，应该用哪个能力？",
+      "gold": "eval.knowledge_factuality",
+      "pred": "eval.knowledge_factuality",
+      "top1": true,
+      "top3": true,
+      "score": 0.9094
+    },
+    {
+      "prompt": "我想知识事实性三态评测（correct/incorrect/not_attempted）与 abstention_rate，请选择对应工具。",
+      "gold": "eval.knowledge_factuality",
+      "pred": "eval.knowledge_factuality",
+      "top1": true,
+      "top3": true,
+      "score": 0.8979
+    },
+    {
+      "prompt": "用户需求：知识事实性三态评测（correct/incorrect/not_attempted）与 abstention_rate",
+      "gold": "eval.knowledge_factuality",
+      "pred": "eval.knowledge_factuality",
+      "top1": true,
+      "top3": true,
+      "score": 0.952
+    },
+    {
+      "prompt": "能不能汇总同一问题多种提示写法下的正确率、恢复率、一致性与提示敏感性？",
+      "gold": "eval.prompt_reliability",
+      "pred": "eval.prompt_reliability",
+      "top1": true,
+      "top3": true,
+      "score": 0.965
+    },
+    {
+      "prompt": "如果要汇总同一问题多种提示写法下的正确率、恢复率、一致性与提示敏感性，应该用哪个能力？",
+      "gold": "eval.prompt_reliability",
+      "pred": "eval.prompt_reliability",
+      "top1": true,
+      "top3": true,
+      "score": 0.9348
+    },
+    {
+      "prompt": "我想汇总同一问题多种提示写法下的正确率、恢复率、一致性与提示敏感性，请选择对应工具。",
+      "gold": "eval.prompt_reliability",
+      "pred": "eval.prompt_reliability",
+      "top1": true,
+      "top3": true,
+      "score": 0.9456
+    },
+    {
+      "prompt": "用户需求：汇总同一问题多种提示写法下的正确率、恢复率、一致性与提示敏感性",
+      "gold": "eval.prompt_reliability",
+      "pred": "eval.prompt_reliability",
+      "top1": true,
+      "top3": true,
+      "score": 0.9664
+    },
+    {
+      "prompt": "能不能行业专家分析任务书：价值链/KPI/框架/风险/区域差异/证据清单？",
+      "gold": "expert.brief",
+      "pred": "expert.brief",
+      "top1": true,
+      "top3": true,
+      "score": 0.965
+    },
+    {
+      "prompt": "如果要行业专家分析任务书：价值链/KPI/框架/风险/区域差异/证据清单，应该用哪个能力？",
+      "gold": "expert.brief",
+      "pred": "expert.brief",
+      "top1": true,
+      "top3": true,
+      "score": 0.9282
+    },
+    {
+      "prompt": "我想行业专家分析任务书：价值链/KPI/框架/风险/区域差异/证据清单，请选择对应工具。",
+      "gold": "expert.brief",
+      "pred": "expert.brief",
+      "top1": true,
+      "top3": true,
+      "score": 0.9209
+    },
+    {
+      "prompt": "用户需求：行业专家分析任务书：价值链/KPI/框架/风险/区域差异/证据清单",
+      "gold": "expert.brief",
+      "pred": "expert.brief",
+      "top1": true,
+      "top3": true,
+      "score": 0.9595
+    },
+    {
+      "prompt": "能不能列出覆盖的全球行业专家目录？",
+      "gold": "expert.list",
+      "pred": "expert.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.9497
+    },
+    {
+      "prompt": "如果要列出覆盖的全球行业专家目录，应该用哪个能力？",
+      "gold": "expert.list",
+      "pred": "expert.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.9081
+    },
+    {
+      "prompt": "我想列出覆盖的全球行业专家目录，请选择对应工具。",
+      "gold": "expert.list",
+      "pred": "expert.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.9079
+    },
+    {
+      "prompt": "用户需求：列出覆盖的全球行业专家目录",
+      "gold": "expert.list",
+      "pred": "expert.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.9495
+    },
+    {
+      "prompt": "能不能复合问题组建跨行业专家小组并分工？",
+      "gold": "expert.panel",
+      "pred": "expert.panel",
+      "top1": true,
+      "top3": true,
+      "score": 0.9607
+    },
+    {
+      "prompt": "如果要复合问题组建跨行业专家小组并分工，应该用哪个能力？",
+      "gold": "expert.panel",
+      "pred": "expert.panel",
+      "top1": true,
+      "top3": true,
+      "score": 0.93
+    },
+    {
+      "prompt": "我想复合问题组建跨行业专家小组并分工，请选择对应工具。",
+      "gold": "expert.panel",
+      "pred": "expert.panel",
+      "top1": true,
+      "top3": true,
+      "score": 0.914
+    },
+    {
+      "prompt": "用户需求：复合问题组建跨行业专家小组并分工",
+      "gold": "expert.panel",
+      "pred": "expert.panel",
+      "top1": true,
+      "top3": true,
+      "score": 0.9614
+    },
+    {
+      "prompt": "能不能ndarray 向量路由问题到最匹配的全球行业专家？",
+      "gold": "expert.route",
+      "pred": "expert.route",
+      "top1": true,
+      "top3": true,
+      "score": 0.9696
+    },
+    {
+      "prompt": "如果要ndarray 向量路由问题到最匹配的全球行业专家，应该用哪个能力？",
+      "gold": "expert.route",
+      "pred": "expert.route",
+      "top1": true,
+      "top3": true,
+      "score": 0.9208
+    },
+    {
+      "prompt": "我想ndarray 向量路由问题到最匹配的全球行业专家，请选择对应工具。",
+      "gold": "expert.route",
+      "pred": "expert.route",
+      "top1": true,
+      "top3": true,
+      "score": 0.9379
+    },
+    {
+      "prompt": "用户需求：ndarray 向量路由问题到最匹配的全球行业专家",
+      "gold": "expert.route",
+      "pred": "expert.route",
+      "top1": true,
+      "top3": true,
+      "score": 0.9526
+    },
+    {
+      "prompt": "能不能户型 2D/3D 等轴测、面积与材料造价？",
+      "gold": "floorplan.design",
+      "pred": "floorplan.design",
+      "top1": true,
+      "top3": true,
+      "score": 0.9482
+    },
+    {
+      "prompt": "如果要户型 2D/3D 等轴测、面积与材料造价，应该用哪个能力？",
+      "gold": "floorplan.design",
+      "pred": "floorplan.design",
+      "top1": true,
+      "top3": true,
+      "score": 0.8824
+    },
+    {
+      "prompt": "我想户型 2D/3D 等轴测、面积与材料造价，请选择对应工具。",
+      "gold": "floorplan.design",
+      "pred": "floorplan.design",
+      "top1": true,
+      "top3": true,
+      "score": 0.8909
+    },
+    {
+      "prompt": "用户需求：户型 2D/3D 等轴测、面积与材料造价",
+      "gold": "floorplan.design",
+      "pred": "floorplan.design",
+      "top1": true,
+      "top3": true,
+      "score": 0.9434
+    },
+    {
+      "prompt": "能不能ohmygame 式 AI 游戏工作室：可玩 HTML5 + 设计文档 + 试玩？",
+      "gold": "game.studio",
+      "pred": "game.studio",
+      "top1": true,
+      "top3": true,
+      "score": 0.9658
+    },
+    {
+      "prompt": "如果要ohmygame 式 AI 游戏工作室：可玩 HTML5 + 设计文档 + 试玩，应该用哪个能力？",
+      "gold": "game.studio",
+      "pred": "game.studio",
+      "top1": true,
+      "top3": true,
+      "score": 0.9157
+    },
+    {
+      "prompt": "我想ohmygame 式 AI 游戏工作室：可玩 HTML5 + 设计文档 + 试玩，请选择对应工具。",
+      "gold": "game.studio",
+      "pred": "game.studio",
+      "top1": true,
+      "top3": true,
+      "score": 0.9199
+    },
+    {
+      "prompt": "用户需求：ohmygame 式 AI 游戏工作室：可玩 HTML5 + 设计文档 + 试玩",
+      "gold": "game.studio",
+      "pred": "game.studio",
+      "top1": true,
+      "top3": true,
+      "score": 0.9431
+    },
+    {
+      "prompt": "能不能根据当前学期缺口生成下一步自研训练与评测计划？",
+      "gold": "growth.plan",
+      "pred": "growth.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9612
+    },
+    {
+      "prompt": "如果要根据当前学期缺口生成下一步自研训练与评测计划，应该用哪个能力？",
+      "gold": "growth.plan",
+      "pred": "growth.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9354
+    },
+    {
+      "prompt": "我想根据当前学期缺口生成下一步自研训练与评测计划，请选择对应工具。",
+      "gold": "growth.plan",
+      "pred": "growth.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9206
+    },
+    {
+      "prompt": "用户需求：根据当前学期缺口生成下一步自研训练与评测计划",
+      "gold": "growth.plan",
+      "pred": "growth.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9617
+    },
+    {
+      "prompt": "能不能记录一次能力评测并判定是否晋级下一学期？",
+      "gold": "growth.record",
+      "pred": "growth.record",
+      "top1": true,
+      "top3": true,
+      "score": 0.9601
+    },
+    {
+      "prompt": "如果要记录一次能力评测并判定是否晋级下一学期，应该用哪个能力？",
+      "gold": "growth.record",
+      "pred": "growth.record",
+      "top1": true,
+      "top3": true,
+      "score": 0.9419
+    },
+    {
+      "prompt": "我想记录一次能力评测并判定是否晋级下一学期，请选择对应工具。",
+      "gold": "growth.record",
+      "pred": "growth.record",
+      "top1": true,
+      "top3": true,
+      "score": 0.95
+    },
+    {
+      "prompt": "用户需求：记录一次能力评测并判定是否晋级下一学期",
+      "gold": "growth.record",
+      "pred": "growth.record",
+      "top1": true,
+      "top3": true,
+      "score": 0.9603
+    },
+    {
+      "prompt": "能不能查看东方青龙（龙女）当前学期、能力评分与成长门禁？",
+      "gold": "growth.status",
+      "pred": "growth.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9612
+    },
+    {
+      "prompt": "如果要查看东方青龙（龙女）当前学期、能力评分与成长门禁，应该用哪个能力？",
+      "gold": "growth.status",
+      "pred": "growth.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9299
+    },
+    {
+      "prompt": "我想查看东方青龙（龙女）当前学期、能力评分与成长门禁，请选择对应工具。",
+      "gold": "growth.status",
+      "pred": "growth.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9232
+    },
+    {
+      "prompt": "用户需求：查看东方青龙（龙女）当前学期、能力评分与成长门禁",
+      "gold": "growth.status",
+      "pred": "growth.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9597
+    },
+    {
+      "prompt": "能不能控制智能家居设备？",
+      "gold": "home.control",
+      "pred": "home.control",
+      "top1": true,
+      "top3": true,
+      "score": 0.9457
+    },
+    {
+      "prompt": "如果要控制智能家居设备，应该用哪个能力？",
+      "gold": "home.control",
+      "pred": "home.control",
+      "top1": true,
+      "top3": true,
+      "score": 0.8409
+    },
+    {
+      "prompt": "我想控制智能家居设备，请选择对应工具。",
+      "gold": "home.control",
+      "pred": "home.control",
+      "top1": true,
+      "top3": true,
+      "score": 0.8429
+    },
+    {
+      "prompt": "用户需求：控制智能家居设备",
+      "gold": "home.control",
+      "pred": "home.control",
+      "top1": true,
+      "top3": true,
+      "score": 0.9362
+    },
+    {
+      "prompt": "能不能列出已登记智能家居设备？",
+      "gold": "home.devices",
+      "pred": "home.devices",
+      "top1": true,
+      "top3": true,
+      "score": 0.9306
+    },
+    {
+      "prompt": "如果要列出已登记智能家居设备，应该用哪个能力？",
+      "gold": "home.devices",
+      "pred": "home.devices",
+      "top1": true,
+      "top3": true,
+      "score": 0.8801
+    },
+    {
+      "prompt": "我想列出已登记智能家居设备，请选择对应工具。",
+      "gold": "home.devices",
+      "pred": "home.devices",
+      "top1": true,
+      "top3": true,
+      "score": 0.8667
+    },
+    {
+      "prompt": "用户需求：列出已登记智能家居设备",
+      "gold": "home.devices",
+      "pred": "home.devices",
+      "top1": true,
+      "top3": true,
+      "score": 0.9276
+    },
+    {
+      "prompt": "能不能SSDP/mDNS/Hue/HA 设备发现？",
+      "gold": "home.discover",
+      "pred": "home.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.9211
+    },
+    {
+      "prompt": "如果要SSDP/mDNS/Hue/HA 设备发现，应该用哪个能力？",
+      "gold": "home.discover",
+      "pred": "home.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.7095
+    },
+    {
+      "prompt": "我想SSDP/mDNS/Hue/HA 设备发现，请选择对应工具。",
+      "gold": "home.discover",
+      "pred": "home.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.7864
+    },
+    {
+      "prompt": "用户需求：SSDP/mDNS/Hue/HA 设备发现",
+      "gold": "home.discover",
+      "pred": "home.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.8579
+    },
+    {
+      "prompt": "能不能局域网设备扫描？",
+      "gold": "home.scan",
+      "pred": "home.scan",
+      "top1": true,
+      "top3": true,
+      "score": 0.93
+    },
+    {
+      "prompt": "如果要局域网设备扫描，应该用哪个能力？",
+      "gold": "home.scan",
+      "pred": "home.scan",
+      "top1": true,
+      "top3": true,
+      "score": 0.7924
+    },
+    {
+      "prompt": "我想局域网设备扫描，请选择对应工具。",
+      "gold": "home.scan",
+      "pred": "home.scan",
+      "top1": true,
+      "top3": true,
+      "score": 0.8221
+    },
+    {
+      "prompt": "用户需求：局域网设备扫描",
+      "gold": "home.scan",
+      "pred": "home.scan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9367
+    },
+    {
+      "prompt": "能不能编辑图片？",
+      "gold": "image.edit",
+      "pred": "image.edit",
+      "top1": true,
+      "top3": true,
+      "score": 0.8677
+    },
+    {
+      "prompt": "如果要编辑图片，应该用哪个能力？",
+      "gold": "image.edit",
+      "pred": "image.edit",
+      "top1": true,
+      "top3": true,
+      "score": 0.5666
+    },
+    {
+      "prompt": "我想编辑图片，请选择对应工具。",
+      "gold": "image.edit",
+      "pred": "image.edit",
+      "top1": true,
+      "top3": true,
+      "score": 0.6683
+    },
+    {
+      "prompt": "用户需求：编辑图片",
+      "gold": "image.edit",
+      "pred": "image.edit",
+      "top1": true,
+      "top3": true,
+      "score": 0.8736
+    },
+    {
+      "prompt": "能不能生成图片？",
+      "gold": "image.generate",
+      "pred": "image.generate",
+      "top1": true,
+      "top3": true,
+      "score": 0.8571
+    },
+    {
+      "prompt": "如果要生成图片，应该用哪个能力？",
+      "gold": "image.generate",
+      "pred": "image.generate",
+      "top1": true,
+      "top3": true,
+      "score": 0.6805
+    },
+    {
+      "prompt": "我想生成图片，请选择对应工具。",
+      "gold": "image.generate",
+      "pred": "image.generate",
+      "top1": true,
+      "top3": true,
+      "score": 0.6224
+    },
+    {
+      "prompt": "用户需求：生成图片",
+      "gold": "image.generate",
+      "pred": "image.generate",
+      "top1": true,
+      "top3": true,
+      "score": 0.8539
+    },
+    {
+      "prompt": "能不能鼠标点击/双击（可指定坐标）？",
+      "gold": "input.click",
+      "pred": "input.click",
+      "top1": true,
+      "top3": true,
+      "score": 0.9526
+    },
+    {
+      "prompt": "如果要鼠标点击/双击（可指定坐标），应该用哪个能力？",
+      "gold": "input.click",
+      "pred": "input.click",
+      "top1": true,
+      "top3": true,
+      "score": 0.8703
+    },
+    {
+      "prompt": "我想鼠标点击/双击（可指定坐标），请选择对应工具。",
+      "gold": "input.click",
+      "pred": "input.click",
+      "top1": true,
+      "top3": true,
+      "score": 0.8346
+    },
+    {
+      "prompt": "用户需求：鼠标点击/双击（可指定坐标）",
+      "gold": "input.click",
+      "pred": "input.click",
+      "top1": true,
+      "top3": true,
+      "score": 0.9294
+    },
+    {
+      "prompt": "能不能读取或写入系统剪贴板文本？",
+      "gold": "input.clipboard",
+      "pred": "input.clipboard",
+      "top1": true,
+      "top3": true,
+      "score": 0.959
+    },
+    {
+      "prompt": "如果要读取或写入系统剪贴板文本，应该用哪个能力？",
+      "gold": "input.clipboard",
+      "pred": "input.clipboard",
+      "top1": true,
+      "top3": true,
+      "score": 0.8834
+    },
+    {
+      "prompt": "我想读取或写入系统剪贴板文本，请选择对应工具。",
+      "gold": "input.clipboard",
+      "pred": "input.clipboard",
+      "top1": true,
+      "top3": true,
+      "score": 0.886
+    },
+    {
+      "prompt": "用户需求：读取或写入系统剪贴板文本",
+      "gold": "input.clipboard",
+      "pred": "input.clipboard",
+      "top1": true,
+      "top3": true,
+      "score": 0.9427
+    },
+    {
+      "prompt": "能不能发送按键/快捷键，如 ctrl+c、enter、alt+f4？",
+      "gold": "input.key",
+      "pred": "input.key",
+      "top1": true,
+      "top3": true,
+      "score": 0.9195
+    },
+    {
+      "prompt": "如果要发送按键/快捷键，如 ctrl+c、enter、alt+f4，应该用哪个能力？",
+      "gold": "input.key",
+      "pred": "input.key",
+      "top1": true,
+      "top3": true,
+      "score": 0.8131
+    },
+    {
+      "prompt": "我想发送按键/快捷键，如 ctrl+c、enter、alt+f4，请选择对应工具。",
+      "gold": "input.key",
+      "pred": "input.key",
+      "top1": true,
+      "top3": true,
+      "score": 0.8386
+    },
+    {
+      "prompt": "用户需求：发送按键/快捷键，如 ctrl+c、enter、alt+f4",
+      "gold": "input.key",
+      "pred": "input.key",
+      "top1": true,
+      "top3": true,
+      "score": 0.925
+    },
+    {
+      "prompt": "能不能向当前前台窗口输入文字（中文默认剪贴板粘贴，可恢复剪贴板）？",
+      "gold": "input.type",
+      "pred": "input.type",
+      "top1": true,
+      "top3": true,
+      "score": 0.9678
+    },
+    {
+      "prompt": "如果要向当前前台窗口输入文字（中文默认剪贴板粘贴，可恢复剪贴板），应该用哪个能力？",
+      "gold": "input.type",
+      "pred": "input.type",
+      "top1": true,
+      "top3": true,
+      "score": 0.9461
+    },
+    {
+      "prompt": "我想向当前前台窗口输入文字（中文默认剪贴板粘贴，可恢复剪贴板），请选择对应工具。",
+      "gold": "input.type",
+      "pred": "input.type",
+      "top1": true,
+      "top3": true,
+      "score": 0.9485
+    },
+    {
+      "prompt": "用户需求：向当前前台窗口输入文字（中文默认剪贴板粘贴，可恢复剪贴板）",
+      "gold": "input.type",
+      "pred": "input.type",
+      "top1": true,
+      "top3": true,
+      "score": 0.967
+    },
+    {
+      "prompt": "能不能求职匹配排序/定制简历/求职信/面试准备？",
+      "gold": "job.search",
+      "pred": "job.search",
+      "top1": true,
+      "top3": true,
+      "score": 0.9563
+    },
+    {
+      "prompt": "如果要求职匹配排序/定制简历/求职信/面试准备，应该用哪个能力？",
+      "gold": "job.search",
+      "pred": "job.search",
+      "top1": true,
+      "top3": true,
+      "score": 0.9187
+    },
+    {
+      "prompt": "我想求职匹配排序/定制简历/求职信/面试准备，请选择对应工具。",
+      "gold": "job.search",
+      "pred": "job.search",
+      "top1": true,
+      "top3": true,
+      "score": 0.9099
+    },
+    {
+      "prompt": "用户需求：求职匹配排序/定制简历/求职信/面试准备",
+      "gold": "job.search",
+      "pred": "job.search",
+      "top1": true,
+      "top3": true,
+      "score": 0.9473
+    },
+    {
+      "prompt": "能不能局域网发现可显示 Amika 面板的设备？",
+      "gold": "lan.discover",
+      "pred": "lan.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.952
+    },
+    {
+      "prompt": "如果要局域网发现可显示 Amika 面板的设备，应该用哪个能力？",
+      "gold": "lan.discover",
+      "pred": "lan.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.8913
+    },
+    {
+      "prompt": "我想局域网发现可显示 Amika 面板的设备，请选择对应工具。",
+      "gold": "lan.discover",
+      "pred": "lan.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.9186
+    },
+    {
+      "prompt": "用户需求：局域网发现可显示 Amika 面板的设备",
+      "gold": "lan.discover",
+      "pred": "lan.discover",
+      "top1": true,
+      "top3": true,
+      "score": 0.9445
+    },
+    {
+      "prompt": "能不能启动/查看局域网有屏设备面板（PhoneBox/HoloCubic 思路）？",
+      "gold": "lan.panel",
+      "pred": "lan.panel",
+      "top1": true,
+      "top3": true,
+      "score": 0.9568
+    },
+    {
+      "prompt": "如果要启动/查看局域网有屏设备面板（PhoneBox/HoloCubic 思路），应该用哪个能力？",
+      "gold": "lan.panel",
+      "pred": "lan.panel",
+      "top1": true,
+      "top3": true,
+      "score": 0.9159
+    },
+    {
+      "prompt": "我想启动/查看局域网有屏设备面板（PhoneBox/HoloCubic 思路），请选择对应工具。",
+      "gold": "lan.panel",
+      "pred": "lan.panel",
+      "top1": true,
+      "top3": true,
+      "score": 0.9266
+    },
+    {
+      "prompt": "用户需求：启动/查看局域网有屏设备面板（PhoneBox/HoloCubic 思路）",
+      "gold": "lan.panel",
+      "pred": "lan.panel",
+      "top1": true,
+      "top3": true,
+      "score": 0.9592
+    },
+    {
+      "prompt": "能不能ToolJet 式 schema → 单文件低代码 CRUD 应用？",
+      "gold": "lowcode.app",
+      "pred": "lowcode.app",
+      "top1": true,
+      "top3": true,
+      "score": 0.9492
+    },
+    {
+      "prompt": "如果要ToolJet 式 schema → 单文件低代码 CRUD 应用，应该用哪个能力？",
+      "gold": "lowcode.app",
+      "pred": "lowcode.app",
+      "top1": true,
+      "top3": true,
+      "score": 0.8434
+    },
+    {
+      "prompt": "我想ToolJet 式 schema → 单文件低代码 CRUD 应用，请选择对应工具。",
+      "gold": "lowcode.app",
+      "pred": "lowcode.app",
+      "top1": true,
+      "top3": true,
+      "score": 0.8914
+    },
+    {
+      "prompt": "用户需求：ToolJet 式 schema → 单文件低代码 CRUD 应用",
+      "gold": "lowcode.app",
+      "pred": "lowcode.app",
+      "top1": true,
+      "top3": true,
+      "score": 0.9373
+    },
+    {
+      "prompt": "能不能长视频文字稿高光自动切片方案（9:16/字幕/标题）？",
+      "gold": "media.autoclip",
+      "pred": "media.autoclip",
+      "top1": true,
+      "top3": true,
+      "score": 0.9535
+    },
+    {
+      "prompt": "如果要长视频文字稿高光自动切片方案（9:16/字幕/标题），应该用哪个能力？",
+      "gold": "media.autoclip",
+      "pred": "media.autoclip",
+      "top1": true,
+      "top3": true,
+      "score": 0.915
+    },
+    {
+      "prompt": "我想长视频文字稿高光自动切片方案（9:16/字幕/标题），请选择对应工具。",
+      "gold": "media.autoclip",
+      "pred": "media.autoclip",
+      "top1": true,
+      "top3": true,
+      "score": 0.9214
+    },
+    {
+      "prompt": "用户需求：长视频文字稿高光自动切片方案（9:16/字幕/标题）",
+      "gold": "media.autoclip",
+      "pred": "media.autoclip",
+      "top1": true,
+      "top3": true,
+      "score": 0.9538
+    },
+    {
+      "prompt": "能不能自研会议纪要：文本/分段/WAV → 摘要、决策、待办、风险、Markdown？",
+      "gold": "media.meeting_minutes",
+      "pred": "media.meeting_minutes",
+      "top1": true,
+      "top3": true,
+      "score": 0.9434
+    },
+    {
+      "prompt": "如果要自研会议纪要：文本/分段/WAV → 摘要、决策、待办、风险、Markdown，应该用哪个能力？",
+      "gold": "media.meeting_minutes",
+      "pred": "media.meeting_minutes",
+      "top1": true,
+      "top3": true,
+      "score": 0.874
+    },
+    {
+      "prompt": "我想自研会议纪要：文本/分段/WAV → 摘要、决策、待办、风险、Markdown，请选择对应工具。",
+      "gold": "media.meeting_minutes",
+      "pred": "media.meeting_minutes",
+      "top1": true,
+      "top3": true,
+      "score": 0.8819
+    },
+    {
+      "prompt": "用户需求：自研会议纪要：文本/分段/WAV → 摘要、决策、待办、风险、Markdown",
+      "gold": "media.meeting_minutes",
+      "pred": "media.meeting_minutes",
+      "top1": true,
+      "top3": true,
+      "score": 0.9472
+    },
+    {
+      "prompt": "能不能已有 SRT 字幕 → 自研短语翻译导出 SRT/VTT/ASS？",
+      "gold": "media.subtitles_translate",
+      "pred": "media.subtitles_translate",
+      "top1": true,
+      "top3": true,
+      "score": 0.9515
+    },
+    {
+      "prompt": "如果要已有 SRT 字幕 → 自研短语翻译导出 SRT/VTT/ASS，应该用哪个能力？",
+      "gold": "media.subtitles_translate",
+      "pred": "media.subtitles_translate",
+      "top1": true,
+      "top3": true,
+      "score": 0.8573
+    },
+    {
+      "prompt": "我想已有 SRT 字幕 → 自研短语翻译导出 SRT/VTT/ASS，请选择对应工具。",
+      "gold": "media.subtitles_translate",
+      "pred": "media.subtitles_translate",
+      "top1": true,
+      "top3": true,
+      "score": 0.8824
+    },
+    {
+      "prompt": "用户需求：已有 SRT 字幕 → 自研短语翻译导出 SRT/VTT/ASS",
+      "gold": "media.subtitles_translate",
+      "pred": "media.subtitles_translate",
+      "top1": true,
+      "top3": true,
+      "score": 0.9451
+    },
+    {
+      "prompt": "能不能WAV → 自研 VAD+ASR+短语翻译 → 带时间轴 SRT？",
+      "gold": "media.subtitles_wav",
+      "pred": "media.subtitles_wav",
+      "top1": true,
+      "top3": true,
+      "score": 0.9574
+    },
+    {
+      "prompt": "如果要WAV → 自研 VAD+ASR+短语翻译 → 带时间轴 SRT，应该用哪个能力？",
+      "gold": "media.subtitles_wav",
+      "pred": "media.subtitles_wav",
+      "top1": true,
+      "top3": true,
+      "score": 0.8579
+    },
+    {
+      "prompt": "我想WAV → 自研 VAD+ASR+短语翻译 → 带时间轴 SRT，请选择对应工具。",
+      "gold": "media.subtitles_wav",
+      "pred": "media.subtitles_wav",
+      "top1": true,
+      "top3": true,
+      "score": 0.8541
+    },
+    {
+      "prompt": "用户需求：WAV → 自研 VAD+ASR+短语翻译 → 带时间轴 SRT",
+      "gold": "media.subtitles_wav",
+      "pred": "media.subtitles_wav",
+      "top1": true,
+      "top3": true,
+      "score": 0.9371
+    },
+    {
+      "prompt": "能不能列出长期记忆条目？",
+      "gold": "memory.list",
+      "pred": "memory.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.9273
+    },
+    {
+      "prompt": "如果要列出长期记忆条目，应该用哪个能力？",
+      "gold": "memory.list",
+      "pred": "memory.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.8464
+    },
+    {
+      "prompt": "我想列出长期记忆条目，请选择对应工具。",
+      "gold": "memory.list",
+      "pred": "memory.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.8381
+    },
+    {
+      "prompt": "用户需求：列出长期记忆条目",
+      "gold": "memory.list",
+      "pred": "memory.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.9147
+    },
+    {
+      "prompt": "能不能从长期记忆检索相关内容？",
+      "gold": "memory.recall",
+      "pred": "memory.recall",
+      "top1": true,
+      "top3": true,
+      "score": 0.9477
+    },
+    {
+      "prompt": "如果要从长期记忆检索相关内容，应该用哪个能力？",
+      "gold": "memory.recall",
+      "pred": "memory.recall",
+      "top1": true,
+      "top3": true,
+      "score": 0.8902
+    },
+    {
+      "prompt": "我想从长期记忆检索相关内容，请选择对应工具。",
+      "gold": "memory.recall",
+      "pred": "memory.recall",
+      "top1": true,
+      "top3": true,
+      "score": 0.8988
+    },
+    {
+      "prompt": "用户需求：从长期记忆检索相关内容",
+      "gold": "memory.recall",
+      "pred": "memory.recall",
+      "top1": true,
+      "top3": true,
+      "score": 0.9542
+    },
+    {
+      "prompt": "能不能写入长期记忆？",
+      "gold": "memory.remember",
+      "pred": "memory.remember",
+      "top1": true,
+      "top3": true,
+      "score": 0.9167
+    },
+    {
+      "prompt": "如果要写入长期记忆，应该用哪个能力？",
+      "gold": "memory.remember",
+      "pred": "memory.remember",
+      "top1": true,
+      "top3": true,
+      "score": 0.7894
+    },
+    {
+      "prompt": "我想写入长期记忆，请选择对应工具。",
+      "gold": "memory.remember",
+      "pred": "memory.remember",
+      "top1": true,
+      "top3": true,
+      "score": 0.7882
+    },
+    {
+      "prompt": "用户需求：写入长期记忆",
+      "gold": "memory.remember",
+      "pred": "memory.remember",
+      "top1": true,
+      "top3": true,
+      "score": 0.8743
+    },
+    {
+      "prompt": "能不能JSON 规格按名字建模并导出多格式？",
+      "gold": "model3d.build",
+      "pred": "model3d.build",
+      "top1": true,
+      "top3": true,
+      "score": 0.967
+    },
+    {
+      "prompt": "如果要JSON 规格按名字建模并导出多格式，应该用哪个能力？",
+      "gold": "model3d.build",
+      "pred": "model3d.build",
+      "top1": true,
+      "top3": true,
+      "score": 0.8932
+    },
+    {
+      "prompt": "我想JSON 规格按名字建模并导出多格式，请选择对应工具。",
+      "gold": "model3d.build",
+      "pred": "model3d.build",
+      "top1": true,
+      "top3": true,
+      "score": 0.9158
+    },
+    {
+      "prompt": "用户需求：JSON 规格按名字建模并导出多格式",
+      "gold": "model3d.build",
+      "pred": "model3d.build",
+      "top1": true,
+      "top3": true,
+      "score": 0.9468
+    },
+    {
+      "prompt": "能不能sand3d-lite 洗衣机示例（OBJ/STL/GLB/URDF/USDA/IFC）？",
+      "gold": "model3d.demo",
+      "pred": "model3d.demo",
+      "top1": true,
+      "top3": true,
+      "score": 0.9563
+    },
+    {
+      "prompt": "如果要sand3d-lite 洗衣机示例（OBJ/STL/GLB/URDF/USDA/IFC），应该用哪个能力？",
+      "gold": "model3d.demo",
+      "pred": "model3d.demo",
+      "top1": true,
+      "top3": true,
+      "score": 0.847
+    },
+    {
+      "prompt": "我想sand3d-lite 洗衣机示例（OBJ/STL/GLB/URDF/USDA/IFC），请选择对应工具。",
+      "gold": "model3d.demo",
+      "pred": "model3d.demo",
+      "top1": true,
+      "top3": true,
+      "score": 0.8425
+    },
+    {
+      "prompt": "用户需求：sand3d-lite 洗衣机示例（OBJ/STL/GLB/URDF/USDA/IFC）",
+      "gold": "model3d.demo",
+      "pred": "model3d.demo",
+      "top1": true,
+      "top3": true,
+      "score": 0.9171
+    },
+    {
+      "prompt": "能不能自研 OOXML 解析器读取 DOCX/PPTX/XLSX 文本（替代 python-docx/pptx/openpyxl）？",
+      "gold": "native.document",
+      "pred": "native.document",
+      "top1": true,
+      "top3": true,
+      "score": 0.9265
+    },
+    {
+      "prompt": "如果要自研 OOXML 解析器读取 DOCX/PPTX/XLSX 文本（替代 python-docx/pptx/openpyxl），应该用哪个能力？",
+      "gold": "native.document",
+      "pred": "native.document",
+      "top1": true,
+      "top3": true,
+      "score": 0.8624
+    },
+    {
+      "prompt": "我想自研 OOXML 解析器读取 DOCX/PPTX/XLSX 文本（替代 python-docx/pptx/openpyxl），请选择对应工具。",
+      "gold": "native.document",
+      "pred": "native.document",
+      "top1": true,
+      "top3": true,
+      "score": 0.856
+    },
+    {
+      "prompt": "用户需求：自研 OOXML 解析器读取 DOCX/PPTX/XLSX 文本（替代 python-docx/pptx/openpyxl）",
+      "gold": "native.document",
+      "pred": "native.document",
+      "top1": true,
+      "top3": true,
+      "score": 0.9348
+    },
+    {
+      "prompt": "能不能自研点阵 OCR 识别规则印刷体 0-9/A-Z？",
+      "gold": "native.ocr_image",
+      "pred": "native.ocr_image",
+      "top1": true,
+      "top3": true,
+      "score": 0.9517
+    },
+    {
+      "prompt": "如果要自研点阵 OCR 识别规则印刷体 0-9/A-Z，应该用哪个能力？",
+      "gold": "native.ocr_image",
+      "pred": "native.ocr_image",
+      "top1": true,
+      "top3": true,
+      "score": 0.8902
+    },
+    {
+      "prompt": "我想自研点阵 OCR 识别规则印刷体 0-9/A-Z，请选择对应工具。",
+      "gold": "native.ocr_image",
+      "pred": "native.ocr_image",
+      "top1": true,
+      "top3": true,
+      "score": 0.8489
+    },
+    {
+      "prompt": "用户需求：自研点阵 OCR 识别规则印刷体 0-9/A-Z",
+      "gold": "native.ocr_image",
+      "pred": "native.ocr_image",
+      "top1": true,
+      "top3": true,
+      "score": 0.9387
+    },
+    {
+      "prompt": "能不能查看自研文档解析器引擎与支持格式？",
+      "gold": "native.ooxml_status",
+      "pred": "native.ooxml_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9641
+    },
+    {
+      "prompt": "如果要查看自研文档解析器引擎与支持格式，应该用哪个能力？",
+      "gold": "native.ooxml_status",
+      "pred": "native.ooxml_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9316
+    },
+    {
+      "prompt": "我想查看自研文档解析器引擎与支持格式，请选择对应工具。",
+      "gold": "native.ooxml_status",
+      "pred": "native.ooxml_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9085
+    },
+    {
+      "prompt": "用户需求：查看自研文档解析器引擎与支持格式",
+      "gold": "native.ooxml_status",
+      "pred": "native.ooxml_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9592
+    },
+    {
+      "prompt": "能不能查看自研唤醒词模板匹配器状态与模板数？",
+      "gold": "native.wakeword_status",
+      "pred": "native.wakeword_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9529
+    },
+    {
+      "prompt": "如果要查看自研唤醒词模板匹配器状态与模板数，应该用哪个能力？",
+      "gold": "native.wakeword_status",
+      "pred": "native.wakeword_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.933
+    },
+    {
+      "prompt": "我想查看自研唤醒词模板匹配器状态与模板数，请选择对应工具。",
+      "gold": "native.wakeword_status",
+      "pred": "native.wakeword_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9232
+    },
+    {
+      "prompt": "用户需求：查看自研唤醒词模板匹配器状态与模板数",
+      "gold": "native.wakeword_status",
+      "pred": "native.wakeword_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.952
+    },
+    {
+      "prompt": "能不能GenOffice 式 docx/xlsx/pptx/md/html 本地生成？",
+      "gold": "office.genoffice",
+      "pred": "office.genoffice",
+      "top1": true,
+      "top3": true,
+      "score": 0.9401
+    },
+    {
+      "prompt": "如果要GenOffice 式 docx/xlsx/pptx/md/html 本地生成，应该用哪个能力？",
+      "gold": "office.genoffice",
+      "pred": "office.genoffice",
+      "top1": true,
+      "top3": true,
+      "score": 0.7668
+    },
+    {
+      "prompt": "我想GenOffice 式 docx/xlsx/pptx/md/html 本地生成，请选择对应工具。",
+      "gold": "office.genoffice",
+      "pred": "office.genoffice",
+      "top1": true,
+      "top3": true,
+      "score": 0.7983
+    },
+    {
+      "prompt": "用户需求：GenOffice 式 docx/xlsx/pptx/md/html 本地生成",
+      "gold": "office.genoffice",
+      "pred": "office.genoffice",
+      "top1": true,
+      "top3": true,
+      "score": 0.8729
+    },
+    {
+      "prompt": "能不能查看当前人格、情绪、心境与关系温度？",
+      "gold": "persona.status",
+      "pred": "persona.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9521
+    },
+    {
+      "prompt": "如果要查看当前人格、情绪、心境与关系温度，应该用哪个能力？",
+      "gold": "persona.status",
+      "pred": "persona.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.8871
+    },
+    {
+      "prompt": "我想查看当前人格、情绪、心境与关系温度，请选择对应工具。",
+      "gold": "persona.status",
+      "pred": "persona.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.8875
+    },
+    {
+      "prompt": "用户需求：查看当前人格、情绪、心境与关系温度",
+      "gold": "persona.status",
+      "pred": "persona.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9415
+    },
+    {
+      "prompt": "能不能切换人格（amika 龙女 / professional 职业 / genki 元气精灵）？",
+      "gold": "persona.switch",
+      "pred": "persona.switch",
+      "top1": true,
+      "top3": true,
+      "score": 0.9472
+    },
+    {
+      "prompt": "如果要切换人格（amika 龙女 / professional 职业 / genki 元气精灵），应该用哪个能力？",
+      "gold": "persona.switch",
+      "pred": "persona.switch",
+      "top1": true,
+      "top3": true,
+      "score": 0.8769
+    },
+    {
+      "prompt": "我想切换人格（amika 龙女 / professional 职业 / genki 元气精灵），请选择对应工具。",
+      "gold": "persona.switch",
+      "pred": "persona.switch",
+      "top1": true,
+      "top3": true,
+      "score": 0.8608
+    },
+    {
+      "prompt": "用户需求：切换人格（amika 龙女 / professional 职业 / genki 元气精灵）",
+      "gold": "persona.switch",
+      "pred": "persona.switch",
+      "top1": true,
+      "top3": true,
+      "score": 0.9424
+    },
+    {
+      "prompt": "能不能Pinky 式手机操作风险评估（支付/删除/密码）？",
+      "gold": "phone.classify",
+      "pred": "phone.classify",
+      "top1": true,
+      "top3": true,
+      "score": 0.969
+    },
+    {
+      "prompt": "如果要Pinky 式手机操作风险评估（支付/删除/密码），应该用哪个能力？",
+      "gold": "phone.classify",
+      "pred": "phone.classify",
+      "top1": true,
+      "top3": true,
+      "score": 0.9143
+    },
+    {
+      "prompt": "我想Pinky 式手机操作风险评估（支付/删除/密码），请选择对应工具。",
+      "gold": "phone.classify",
+      "pred": "phone.classify",
+      "top1": true,
+      "top3": true,
+      "score": 0.9138
+    },
+    {
+      "prompt": "用户需求：Pinky 式手机操作风险评估（支付/删除/密码）",
+      "gold": "phone.classify",
+      "pred": "phone.classify",
+      "top1": true,
+      "top3": true,
+      "score": 0.9456
+    },
+    {
+      "prompt": "能不能生成手机操作审批提案（不执行）？",
+      "gold": "phone.propose",
+      "pred": "phone.propose",
+      "top1": true,
+      "top3": true,
+      "score": 0.9589
+    },
+    {
+      "prompt": "如果要生成手机操作审批提案（不执行），应该用哪个能力？",
+      "gold": "phone.propose",
+      "pred": "phone.propose",
+      "top1": true,
+      "top3": true,
+      "score": 0.9031
+    },
+    {
+      "prompt": "我想生成手机操作审批提案（不执行），请选择对应工具。",
+      "gold": "phone.propose",
+      "pred": "phone.propose",
+      "top1": true,
+      "top3": true,
+      "score": 0.9093
+    },
+    {
+      "prompt": "用户需求：生成手机操作审批提案（不执行）",
+      "gold": "phone.propose",
+      "pred": "phone.propose",
+      "top1": true,
+      "top3": true,
+      "score": 0.9531
+    },
+    {
+      "prompt": "能不能自检源码/状态/金副本？",
+      "gold": "repair.diagnose",
+      "pred": "repair.diagnose",
+      "top1": true,
+      "top3": true,
+      "score": 0.9179
+    },
+    {
+      "prompt": "如果要自检源码/状态/金副本，应该用哪个能力？",
+      "gold": "repair.diagnose",
+      "pred": "repair.diagnose",
+      "top1": true,
+      "top3": true,
+      "score": 0.7976
+    },
+    {
+      "prompt": "我想自检源码/状态/金副本，请选择对应工具。",
+      "gold": "repair.diagnose",
+      "pred": "repair.diagnose",
+      "top1": true,
+      "top3": true,
+      "score": 0.7462
+    },
+    {
+      "prompt": "用户需求：自检源码/状态/金副本",
+      "gold": "repair.diagnose",
+      "pred": "repair.diagnose",
+      "top1": true,
+      "top3": true,
+      "score": 0.872
+    },
+    {
+      "prompt": "能不能生成补丁提案（不写入）？",
+      "gold": "repair.propose",
+      "pred": "repair.propose",
+      "top1": true,
+      "top3": true,
+      "score": 0.9545
+    },
+    {
+      "prompt": "如果要生成补丁提案（不写入），应该用哪个能力？",
+      "gold": "repair.propose",
+      "pred": "repair.propose",
+      "top1": true,
+      "top3": true,
+      "score": 0.8246
+    },
+    {
+      "prompt": "我想生成补丁提案（不写入），请选择对应工具。",
+      "gold": "repair.propose",
+      "pred": "repair.propose",
+      "top1": true,
+      "top3": true,
+      "score": 0.8515
+    },
+    {
+      "prompt": "用户需求：生成补丁提案（不写入）",
+      "gold": "repair.propose",
+      "pred": "repair.propose",
+      "top1": true,
+      "top3": true,
+      "score": 0.9534
+    },
+    {
+      "prompt": "能不能自修复状态/策略？",
+      "gold": "repair.status",
+      "pred": "repair.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.918
+    },
+    {
+      "prompt": "如果要自修复状态/策略，应该用哪个能力？",
+      "gold": "repair.status",
+      "pred": "repair.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.7364
+    },
+    {
+      "prompt": "我想自修复状态/策略，请选择对应工具。",
+      "gold": "repair.status",
+      "pred": "repair.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.754
+    },
+    {
+      "prompt": "用户需求：自修复状态/策略",
+      "gold": "repair.status",
+      "pred": "repair.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9091
+    },
+    {
+      "prompt": "能不能超模型受控救援动作（高风险管理动作需显式确认）？",
+      "gold": "rescue.action",
+      "pred": "rescue.action",
+      "top1": true,
+      "top3": true,
+      "score": 0.9605
+    },
+    {
+      "prompt": "如果要超模型受控救援动作（高风险管理动作需显式确认），应该用哪个能力？",
+      "gold": "rescue.action",
+      "pred": "rescue.action",
+      "top1": true,
+      "top3": true,
+      "score": 0.9319
+    },
+    {
+      "prompt": "我想超模型受控救援动作（高风险管理动作需显式确认），请选择对应工具。",
+      "gold": "rescue.action",
+      "pred": "rescue.action",
+      "top1": true,
+      "top3": true,
+      "score": 0.9351
+    },
+    {
+      "prompt": "用户需求：超模型受控救援动作（高风险管理动作需显式确认）",
+      "gold": "rescue.action",
+      "pred": "rescue.action",
+      "top1": true,
+      "top3": true,
+      "score": 0.9603
+    },
+    {
+      "prompt": "能不能超模型救援流程计划？",
+      "gold": "rescue.plan",
+      "pred": "rescue.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9241
+    },
+    {
+      "prompt": "如果要超模型救援流程计划，应该用哪个能力？",
+      "gold": "rescue.plan",
+      "pred": "rescue.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.8545
+    },
+    {
+      "prompt": "我想超模型救援流程计划，请选择对应工具。",
+      "gold": "rescue.plan",
+      "pred": "rescue.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.8748
+    },
+    {
+      "prompt": "用户需求：超模型救援流程计划",
+      "gold": "rescue.plan",
+      "pred": "rescue.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9321
+    },
+    {
+      "prompt": "能不能超模型内置救援内核状态？",
+      "gold": "rescue.status",
+      "pred": "rescue.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.949
+    },
+    {
+      "prompt": "如果要超模型内置救援内核状态，应该用哪个能力？",
+      "gold": "rescue.status",
+      "pred": "rescue.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9079
+    },
+    {
+      "prompt": "我想超模型内置救援内核状态，请选择对应工具。",
+      "gold": "rescue.status",
+      "pred": "rescue.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.8756
+    },
+    {
+      "prompt": "用户需求：超模型内置救援内核状态",
+      "gold": "rescue.status",
+      "pred": "rescue.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.958
+    },
+    {
+      "prompt": "能不能研究议程？",
+      "gold": "research.agenda",
+      "pred": "research.agenda",
+      "top1": true,
+      "top3": true,
+      "score": 0.8353
+    },
+    {
+      "prompt": "如果要研究议程，应该用哪个能力？",
+      "gold": "research.agenda",
+      "pred": "research.agenda",
+      "top1": true,
+      "top3": true,
+      "score": 0.6443
+    },
+    {
+      "prompt": "我想研究议程，请选择对应工具。",
+      "gold": "research.agenda",
+      "pred": "research.agenda",
+      "top1": true,
+      "top3": true,
+      "score": 0.5587
+    },
+    {
+      "prompt": "用户需求：研究议程",
+      "gold": "research.agenda",
+      "pred": "research.agenda",
+      "top1": true,
+      "top3": true,
+      "score": 0.8409
+    },
+    {
+      "prompt": "能不能IMRaD 论文初稿？",
+      "gold": "research.draft",
+      "pred": "research.draft",
+      "top1": true,
+      "top3": true,
+      "score": 0.9219
+    },
+    {
+      "prompt": "如果要IMRaD 论文初稿，应该用哪个能力？",
+      "gold": "research.draft",
+      "pred": "research.draft",
+      "top1": true,
+      "top3": true,
+      "score": 0.6794
+    },
+    {
+      "prompt": "我想IMRaD 论文初稿，请选择对应工具。",
+      "gold": "research.draft",
+      "pred": "research.draft",
+      "top1": true,
+      "top3": true,
+      "score": 0.6147
+    },
+    {
+      "prompt": "用户需求：IMRaD 论文初稿",
+      "gold": "research.draft",
+      "pred": "research.draft",
+      "top1": true,
+      "top3": true,
+      "score": 0.7654
+    },
+    {
+      "prompt": "能不能学术文献检索？",
+      "gold": "research.lit_search",
+      "pred": "research.lit_search",
+      "top1": true,
+      "top3": true,
+      "score": 0.9164
+    },
+    {
+      "prompt": "如果要学术文献检索，应该用哪个能力？",
+      "gold": "research.lit_search",
+      "pred": "research.lit_search",
+      "top1": true,
+      "top3": true,
+      "score": 0.768
+    },
+    {
+      "prompt": "我想学术文献检索，请选择对应工具。",
+      "gold": "research.lit_search",
+      "pred": "research.lit_search",
+      "top1": true,
+      "top3": true,
+      "score": 0.8127
+    },
+    {
+      "prompt": "用户需求：学术文献检索",
+      "gold": "research.lit_search",
+      "pred": "research.lit_search",
+      "top1": true,
+      "top3": true,
+      "score": 0.8763
+    },
+    {
+      "prompt": "能不能论文精读分析？",
+      "gold": "research.paper_analyze",
+      "pred": "research.paper_analyze",
+      "top1": true,
+      "top3": true,
+      "score": 0.9465
+    },
+    {
+      "prompt": "如果要论文精读分析，应该用哪个能力？",
+      "gold": "research.paper_analyze",
+      "pred": "research.paper_analyze",
+      "top1": true,
+      "top3": true,
+      "score": 0.8789
+    },
+    {
+      "prompt": "我想论文精读分析，请选择对应工具。",
+      "gold": "research.paper_analyze",
+      "pred": "research.paper_analyze",
+      "top1": true,
+      "top3": true,
+      "score": 0.8449
+    },
+    {
+      "prompt": "用户需求：论文精读分析",
+      "gold": "research.paper_analyze",
+      "pred": "research.paper_analyze",
+      "top1": true,
+      "top3": true,
+      "score": 0.9287
+    },
+    {
+      "prompt": "能不能功效/样本量分析？",
+      "gold": "research.power",
+      "pred": "research.power",
+      "top1": true,
+      "top3": true,
+      "score": 0.933
+    },
+    {
+      "prompt": "如果要功效/样本量分析，应该用哪个能力？",
+      "gold": "research.power",
+      "pred": "research.power",
+      "top1": true,
+      "top3": true,
+      "score": 0.8064
+    },
+    {
+      "prompt": "我想功效/样本量分析，请选择对应工具。",
+      "gold": "research.power",
+      "pred": "research.power",
+      "top1": true,
+      "top3": true,
+      "score": 0.7971
+    },
+    {
+      "prompt": "用户需求：功效/样本量分析",
+      "gold": "research.power",
+      "pred": "research.power",
+      "top1": true,
+      "top3": true,
+      "score": 0.9165
+    },
+    {
+      "prompt": "能不能自动统计检验？",
+      "gold": "research.stats",
+      "pred": "research.stats",
+      "top1": true,
+      "top3": true,
+      "score": 0.9259
+    },
+    {
+      "prompt": "如果要自动统计检验，应该用哪个能力？",
+      "gold": "research.stats",
+      "pred": "research.stats",
+      "top1": true,
+      "top3": true,
+      "score": 0.7375
+    },
+    {
+      "prompt": "我想自动统计检验，请选择对应工具。",
+      "gold": "research.stats",
+      "pred": "research.stats",
+      "top1": true,
+      "top3": true,
+      "score": 0.7052
+    },
+    {
+      "prompt": "用户需求：自动统计检验",
+      "gold": "research.stats",
+      "pred": "research.stats",
+      "top1": true,
+      "top3": true,
+      "score": 0.8979
+    },
+    {
+      "prompt": "能不能ResearchStudio：论文→海报/博客/讲解/Idea Card？",
+      "gold": "research.studio",
+      "pred": "research.studio",
+      "top1": true,
+      "top3": true,
+      "score": 0.9492
+    },
+    {
+      "prompt": "如果要ResearchStudio：论文→海报/博客/讲解/Idea Card，应该用哪个能力？",
+      "gold": "research.studio",
+      "pred": "research.studio",
+      "top1": true,
+      "top3": true,
+      "score": 0.7398
+    },
+    {
+      "prompt": "我想ResearchStudio：论文→海报/博客/讲解/Idea Card，请选择对应工具。",
+      "gold": "research.studio",
+      "pred": "research.studio",
+      "top1": true,
+      "top3": true,
+      "score": 0.7
+    },
+    {
+      "prompt": "用户需求：ResearchStudio：论文→海报/博客/讲解/Idea Card",
+      "gold": "research.studio",
+      "pred": "research.studio",
+      "top1": true,
+      "top3": true,
+      "score": 0.8816
+    },
+    {
+      "prompt": "能不能两个目标的结构/行为差异对比？",
+      "gold": "reverse.compare",
+      "pred": "reverse.compare",
+      "top1": true,
+      "top3": true,
+      "score": 0.9452
+    },
+    {
+      "prompt": "如果要两个目标的结构/行为差异对比，应该用哪个能力？",
+      "gold": "reverse.compare",
+      "pred": "reverse.compare",
+      "top1": true,
+      "top3": true,
+      "score": 0.8742
+    },
+    {
+      "prompt": "我想两个目标的结构/行为差异对比，请选择对应工具。",
+      "gold": "reverse.compare",
+      "pred": "reverse.compare",
+      "top1": true,
+      "top3": true,
+      "score": 0.8976
+    },
+    {
+      "prompt": "用户需求：两个目标的结构/行为差异对比",
+      "gold": "reverse.compare",
+      "pred": "reverse.compare",
+      "top1": true,
+      "top3": true,
+      "score": 0.943
+    },
+    {
+      "prompt": "能不能Craft Anything 式网站/文件/目录逆向证据档案？",
+      "gold": "reverse.profile",
+      "pred": "reverse.profile",
+      "top1": true,
+      "top3": true,
+      "score": 0.9629
+    },
+    {
+      "prompt": "如果要Craft Anything 式网站/文件/目录逆向证据档案，应该用哪个能力？",
+      "gold": "reverse.profile",
+      "pred": "reverse.profile",
+      "top1": true,
+      "top3": true,
+      "score": 0.8997
+    },
+    {
+      "prompt": "我想Craft Anything 式网站/文件/目录逆向证据档案，请选择对应工具。",
+      "gold": "reverse.profile",
+      "pred": "reverse.profile",
+      "top1": true,
+      "top3": true,
+      "score": 0.9224
+    },
+    {
+      "prompt": "用户需求：Craft Anything 式网站/文件/目录逆向证据档案",
+      "gold": "reverse.profile",
+      "pred": "reverse.profile",
+      "top1": true,
+      "top3": true,
+      "score": 0.94
+    },
+    {
+      "prompt": "能不能打包迁移包 zip（含 SHA-256 校验，不上传）？",
+      "gold": "self.migrate.bundle",
+      "pred": "self.migrate.bundle",
+      "top1": true,
+      "top3": true,
+      "score": 0.941
+    },
+    {
+      "prompt": "如果要打包迁移包 zip（含 SHA-256 校验，不上传），应该用哪个能力？",
+      "gold": "self.migrate.bundle",
+      "pred": "self.migrate.bundle",
+      "top1": true,
+      "top3": true,
+      "score": 0.8579
+    },
+    {
+      "prompt": "我想打包迁移包 zip（含 SHA-256 校验，不上传），请选择对应工具。",
+      "gold": "self.migrate.bundle",
+      "pred": "self.migrate.bundle",
+      "top1": true,
+      "top3": true,
+      "score": 0.8496
+    },
+    {
+      "prompt": "用户需求：打包迁移包 zip（含 SHA-256 校验，不上传）",
+      "gold": "self.migrate.bundle",
+      "pred": "self.migrate.bundle",
+      "top1": true,
+      "top3": true,
+      "score": 0.9376
+    },
+    {
+      "prompt": "能不能生成换电脑迁移清单（AmikaNG/资料/软件清单）？",
+      "gold": "self.migrate.plan",
+      "pred": "self.migrate.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.96
+    },
+    {
+      "prompt": "如果要生成换电脑迁移清单（AmikaNG/资料/软件清单），应该用哪个能力？",
+      "gold": "self.migrate.plan",
+      "pred": "self.migrate.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9022
+    },
+    {
+      "prompt": "我想生成换电脑迁移清单（AmikaNG/资料/软件清单），请选择对应工具。",
+      "gold": "self.migrate.plan",
+      "pred": "self.migrate.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9263
+    },
+    {
+      "prompt": "用户需求：生成换电脑迁移清单（AmikaNG/资料/软件清单）",
+      "gold": "self.migrate.plan",
+      "pred": "self.migrate.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9517
+    },
+    {
+      "prompt": "能不能在新电脑恢复迁移包并校验哈希/生成软件安装计划？",
+      "gold": "self.migrate.restore",
+      "pred": "self.migrate.restore",
+      "top1": true,
+      "top3": true,
+      "score": 0.96
+    },
+    {
+      "prompt": "如果要在新电脑恢复迁移包并校验哈希/生成软件安装计划，应该用哪个能力？",
+      "gold": "self.migrate.restore",
+      "pred": "self.migrate.restore",
+      "top1": true,
+      "top3": true,
+      "score": 0.9486
+    },
+    {
+      "prompt": "我想在新电脑恢复迁移包并校验哈希/生成软件安装计划，请选择对应工具。",
+      "gold": "self.migrate.restore",
+      "pred": "self.migrate.restore",
+      "top1": true,
+      "top3": true,
+      "score": 0.9462
+    },
+    {
+      "prompt": "用户需求：在新电脑恢复迁移包并校验哈希/生成软件安装计划",
+      "gold": "self.migrate.restore",
+      "pred": "self.migrate.restore",
+      "top1": true,
+      "top3": true,
+      "score": 0.951
+    },
+    {
+      "prompt": "能不能生成/执行 winget 软件迁移安装计划（execute 才安装）？",
+      "gold": "self.migrate.software",
+      "pred": "self.migrate.software",
+      "top1": true,
+      "top3": true,
+      "score": 0.9537
+    },
+    {
+      "prompt": "如果要生成/执行 winget 软件迁移安装计划（execute 才安装），应该用哪个能力？",
+      "gold": "self.migrate.software",
+      "pred": "self.migrate.software",
+      "top1": true,
+      "top3": true,
+      "score": 0.9037
+    },
+    {
+      "prompt": "我想生成/执行 winget 软件迁移安装计划（execute 才安装），请选择对应工具。",
+      "gold": "self.migrate.software",
+      "pred": "self.migrate.software",
+      "top1": true,
+      "top3": true,
+      "score": 0.9205
+    },
+    {
+      "prompt": "用户需求：生成/执行 winget 软件迁移安装计划（execute 才安装）",
+      "gold": "self.migrate.software",
+      "pred": "self.migrate.software",
+      "top1": true,
+      "top3": true,
+      "score": 0.9423
+    },
+    {
+      "prompt": "能不能Codex PPT Skill 式整页图片演示文稿？",
+      "gold": "slide.image_ppt",
+      "pred": "slide.image_ppt",
+      "top1": true,
+      "top3": true,
+      "score": 0.9624
+    },
+    {
+      "prompt": "如果要Codex PPT Skill 式整页图片演示文稿，应该用哪个能力？",
+      "gold": "slide.image_ppt",
+      "pred": "slide.image_ppt",
+      "top1": true,
+      "top3": true,
+      "score": 0.8935
+    },
+    {
+      "prompt": "我想Codex PPT Skill 式整页图片演示文稿，请选择对应工具。",
+      "gold": "slide.image_ppt",
+      "pred": "slide.image_ppt",
+      "top1": true,
+      "top3": true,
+      "score": 0.8801
+    },
+    {
+      "prompt": "用户需求：Codex PPT Skill 式整页图片演示文稿",
+      "gold": "slide.image_ppt",
+      "pred": "slide.image_ppt",
+      "top1": true,
+      "top3": true,
+      "score": 0.9368
+    },
+    {
+      "prompt": "能不能把缓存/帧/音频/日志无损压成 AMSC1（校验后可选删原文件）？",
+      "gold": "storage.compact",
+      "pred": "storage.compact",
+      "top1": true,
+      "top3": true,
+      "score": 0.9613
+    },
+    {
+      "prompt": "如果要把缓存/帧/音频/日志无损压成 AMSC1（校验后可选删原文件），应该用哪个能力？",
+      "gold": "storage.compact",
+      "pred": "storage.compact",
+      "top1": true,
+      "top3": true,
+      "score": 0.9136
+    },
+    {
+      "prompt": "我想把缓存/帧/音频/日志无损压成 AMSC1（校验后可选删原文件），请选择对应工具。",
+      "gold": "storage.compact",
+      "pred": "storage.compact",
+      "top1": true,
+      "top3": true,
+      "score": 0.9283
+    },
+    {
+      "prompt": "用户需求：把缓存/帧/音频/日志无损压成 AMSC1（校验后可选删原文件）",
+      "gold": "storage.compact",
+      "pred": "storage.compact",
+      "top1": true,
+      "top3": true,
+      "score": 0.9538
+    },
+    {
+      "prompt": "能不能把单个文件无损压缩为 .amsc？",
+      "gold": "storage.compress",
+      "pred": "storage.compress",
+      "top1": true,
+      "top3": true,
+      "score": 0.9452
+    },
+    {
+      "prompt": "如果要把单个文件无损压缩为 .amsc，应该用哪个能力？",
+      "gold": "storage.compress",
+      "pred": "storage.compress",
+      "top1": true,
+      "top3": true,
+      "score": 0.8796
+    },
+    {
+      "prompt": "我想把单个文件无损压缩为 .amsc，请选择对应工具。",
+      "gold": "storage.compress",
+      "pred": "storage.compress",
+      "top1": true,
+      "top3": true,
+      "score": 0.8915
+    },
+    {
+      "prompt": "用户需求：把单个文件无损压缩为 .amsc",
+      "gold": "storage.compress",
+      "pred": "storage.compress",
+      "top1": true,
+      "top3": true,
+      "score": 0.9464
+    },
+    {
+      "prompt": "能不能解压 .amsc 并校验 SHA-256？",
+      "gold": "storage.decompress",
+      "pred": "storage.decompress",
+      "top1": true,
+      "top3": true,
+      "score": 0.8558
+    },
+    {
+      "prompt": "如果要解压 .amsc 并校验 SHA-256，应该用哪个能力？",
+      "gold": "storage.decompress",
+      "pred": "storage.decompress",
+      "top1": true,
+      "top3": true,
+      "score": 0.6143
+    },
+    {
+      "prompt": "我想解压 .amsc 并校验 SHA-256，请选择对应工具。",
+      "gold": "storage.decompress",
+      "pred": "storage.decompress",
+      "top1": true,
+      "top3": true,
+      "score": 0.486
+    },
+    {
+      "prompt": "用户需求：解压 .amsc 并校验 SHA-256",
+      "gold": "storage.decompress",
+      "pred": "storage.decompress",
+      "top1": true,
+      "top3": true,
+      "score": 0.852
+    },
+    {
+      "prompt": "能不能查看 .amsc 容器头、压缩率、分块与校验值？",
+      "gold": "storage.inspect",
+      "pred": "storage.inspect",
+      "top1": true,
+      "top3": true,
+      "score": 0.9541
+    },
+    {
+      "prompt": "如果要查看 .amsc 容器头、压缩率、分块与校验值，应该用哪个能力？",
+      "gold": "storage.inspect",
+      "pred": "storage.inspect",
+      "top1": true,
+      "top3": true,
+      "score": 0.8932
+    },
+    {
+      "prompt": "我想查看 .amsc 容器头、压缩率、分块与校验值，请选择对应工具。",
+      "gold": "storage.inspect",
+      "pred": "storage.inspect",
+      "top1": true,
+      "top3": true,
+      "score": 0.8719
+    },
+    {
+      "prompt": "用户需求：查看 .amsc 容器头、压缩率、分块与校验值",
+      "gold": "storage.inspect",
+      "pred": "storage.inspect",
+      "top1": true,
+      "top3": true,
+      "score": 0.9286
+    },
+    {
+      "prompt": "能不能低配模式画像（自动检测内存，压缩产物/减少缓存，全部能力仍可用）？",
+      "gold": "storage.lowspec",
+      "pred": "storage.lowspec",
+      "top1": true,
+      "top3": true,
+      "score": 0.9643
+    },
+    {
+      "prompt": "如果要低配模式画像（自动检测内存，压缩产物/减少缓存，全部能力仍可用），应该用哪个能力？",
+      "gold": "storage.lowspec",
+      "pred": "storage.lowspec",
+      "top1": true,
+      "top3": true,
+      "score": 0.9298
+    },
+    {
+      "prompt": "我想低配模式画像（自动检测内存，压缩产物/减少缓存，全部能力仍可用），请选择对应工具。",
+      "gold": "storage.lowspec",
+      "pred": "storage.lowspec",
+      "top1": true,
+      "top3": true,
+      "score": 0.9473
+    },
+    {
+      "prompt": "用户需求：低配模式画像（自动检测内存，压缩产物/减少缓存，全部能力仍可用）",
+      "gold": "storage.lowspec",
+      "pred": "storage.lowspec",
+      "top1": true,
+      "top3": true,
+      "score": 0.9619
+    },
+    {
+      "prompt": "能不能统计帧/音频缓存占用与 .amsc 数量？",
+      "gold": "storage.status",
+      "pred": "storage.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9484
+    },
+    {
+      "prompt": "如果要统计帧/音频缓存占用与 .amsc 数量，应该用哪个能力？",
+      "gold": "storage.status",
+      "pred": "storage.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.8768
+    },
+    {
+      "prompt": "我想统计帧/音频缓存占用与 .amsc 数量，请选择对应工具。",
+      "gold": "storage.status",
+      "pred": "storage.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.8819
+    },
+    {
+      "prompt": "用户需求：统计帧/音频缓存占用与 .amsc 数量",
+      "gold": "storage.status",
+      "pred": "storage.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.95
+    },
+    {
+      "prompt": "能不能创建故事/小说项目？",
+      "gold": "story.create",
+      "pred": "story.create",
+      "top1": true,
+      "top3": true,
+      "score": 0.9347
+    },
+    {
+      "prompt": "如果要创建故事/小说项目，应该用哪个能力？",
+      "gold": "story.create",
+      "pred": "story.create",
+      "top1": true,
+      "top3": true,
+      "score": 0.8496
+    },
+    {
+      "prompt": "我想创建故事/小说项目，请选择对应工具。",
+      "gold": "story.create",
+      "pred": "story.create",
+      "top1": true,
+      "top3": true,
+      "score": 0.8287
+    },
+    {
+      "prompt": "用户需求：创建故事/小说项目",
+      "gold": "story.create",
+      "pred": "story.create",
+      "top1": true,
+      "top3": true,
+      "score": 0.9222
+    },
+    {
+      "prompt": "能不能列出故事项目？",
+      "gold": "story.list",
+      "pred": "story.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.9079
+    },
+    {
+      "prompt": "如果要列出故事项目，应该用哪个能力？",
+      "gold": "story.list",
+      "pred": "story.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.8398
+    },
+    {
+      "prompt": "我想列出故事项目，请选择对应工具。",
+      "gold": "story.list",
+      "pred": "story.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.7425
+    },
+    {
+      "prompt": "用户需求：列出故事项目",
+      "gold": "story.list",
+      "pred": "story.list",
+      "top1": true,
+      "top3": true,
+      "score": 0.905
+    },
+    {
+      "prompt": "能不能VoiceStudio 语音工作室状态与现有模块接口？",
+      "gold": "studio.voice",
+      "pred": "studio.voice",
+      "top1": true,
+      "top3": true,
+      "score": 0.9699
+    },
+    {
+      "prompt": "如果要VoiceStudio 语音工作室状态与现有模块接口，应该用哪个能力？",
+      "gold": "studio.voice",
+      "pred": "studio.voice",
+      "top1": true,
+      "top3": true,
+      "score": 0.9108
+    },
+    {
+      "prompt": "我想VoiceStudio 语音工作室状态与现有模块接口，请选择对应工具。",
+      "gold": "studio.voice",
+      "pred": "studio.voice",
+      "top1": true,
+      "top3": true,
+      "score": 0.9451
+    },
+    {
+      "prompt": "用户需求：VoiceStudio 语音工作室状态与现有模块接口",
+      "gold": "studio.voice",
+      "pred": "studio.voice",
+      "top1": true,
+      "top3": true,
+      "score": 0.9594
+    },
+    {
+      "prompt": "能不能亮度查询/调节？",
+      "gold": "sys.brightness",
+      "pred": "sys.brightness",
+      "top1": true,
+      "top3": true,
+      "score": 0.8894
+    },
+    {
+      "prompt": "如果要亮度查询/调节，应该用哪个能力？",
+      "gold": "sys.brightness",
+      "pred": "sys.brightness",
+      "top1": true,
+      "top3": true,
+      "score": 0.679
+    },
+    {
+      "prompt": "我想亮度查询/调节，请选择对应工具。",
+      "gold": "sys.brightness",
+      "pred": "sys.brightness",
+      "top1": true,
+      "top3": true,
+      "score": 0.6752
+    },
+    {
+      "prompt": "用户需求：亮度查询/调节",
+      "gold": "sys.brightness",
+      "pred": "sys.brightness",
+      "top1": true,
+      "top3": true,
+      "score": 0.8651
+    },
+    {
+      "prompt": "能不能系统信息？",
+      "gold": "sys.info",
+      "pred": "sys.info",
+      "top1": true,
+      "top3": true,
+      "score": 0.824
+    },
+    {
+      "prompt": "如果要系统信息，应该用哪个能力？",
+      "gold": "sys.info",
+      "pred": "sys.info",
+      "top1": true,
+      "top3": true,
+      "score": 0.7382
+    },
+    {
+      "prompt": "我想系统信息，请选择对应工具。",
+      "gold": "sys.info",
+      "pred": "sys.info",
+      "top1": true,
+      "top3": true,
+      "score": 0.6531
+    },
+    {
+      "prompt": "用户需求：系统信息",
+      "gold": "sys.info",
+      "pred": "sys.info",
+      "top1": true,
+      "top3": true,
+      "score": 0.8287
+    },
+    {
+      "prompt": "能不能打开文件/目录/网址？",
+      "gold": "sys.open",
+      "pred": "sys.open",
+      "top1": true,
+      "top3": true,
+      "score": 0.9161
+    },
+    {
+      "prompt": "如果要打开文件/目录/网址，应该用哪个能力？",
+      "gold": "sys.open",
+      "pred": "sys.open",
+      "top1": true,
+      "top3": true,
+      "score": 0.7445
+    },
+    {
+      "prompt": "我想打开文件/目录/网址，请选择对应工具。",
+      "gold": "sys.open",
+      "pred": "sys.open",
+      "top1": true,
+      "top3": true,
+      "score": 0.7766
+    },
+    {
+      "prompt": "用户需求：打开文件/目录/网址",
+      "gold": "sys.open",
+      "pred": "sys.open",
+      "top1": true,
+      "top3": true,
+      "score": 0.9017
+    },
+    {
+      "prompt": "能不能受限系统操作（高危需确认）？",
+      "gold": "sys.perform",
+      "pred": "sys.perform",
+      "top1": true,
+      "top3": true,
+      "score": 0.9377
+    },
+    {
+      "prompt": "如果要受限系统操作（高危需确认），应该用哪个能力？",
+      "gold": "sys.perform",
+      "pred": "sys.perform",
+      "top1": true,
+      "top3": true,
+      "score": 0.8347
+    },
+    {
+      "prompt": "我想受限系统操作（高危需确认），请选择对应工具。",
+      "gold": "sys.perform",
+      "pred": "sys.perform",
+      "top1": true,
+      "top3": true,
+      "score": 0.8816
+    },
+    {
+      "prompt": "用户需求：受限系统操作（高危需确认）",
+      "gold": "sys.perform",
+      "pred": "sys.perform",
+      "top1": true,
+      "top3": true,
+      "score": 0.9279
+    },
+    {
+      "prompt": "能不能进程列表？",
+      "gold": "sys.processes",
+      "pred": "sys.processes",
+      "top1": true,
+      "top3": true,
+      "score": 0.8209
+    },
+    {
+      "prompt": "如果要进程列表，应该用哪个能力？",
+      "gold": "sys.processes",
+      "pred": "sys.processes",
+      "top1": true,
+      "top3": true,
+      "score": 0.6487
+    },
+    {
+      "prompt": "我想进程列表，请选择对应工具。",
+      "gold": "sys.processes",
+      "pred": "sys.processes",
+      "top1": true,
+      "top3": true,
+      "score": 0.811
+    },
+    {
+      "prompt": "用户需求：进程列表",
+      "gold": "sys.processes",
+      "pred": "sys.processes",
+      "top1": true,
+      "top3": true,
+      "score": 0.7963
+    },
+    {
+      "prompt": "能不能音量查询/调节？",
+      "gold": "sys.volume",
+      "pred": "sys.volume",
+      "top1": true,
+      "top3": true,
+      "score": 0.9248
+    },
+    {
+      "prompt": "如果要音量查询/调节，应该用哪个能力？",
+      "gold": "sys.volume",
+      "pred": "sys.volume",
+      "top1": true,
+      "top3": true,
+      "score": 0.777
+    },
+    {
+      "prompt": "我想音量查询/调节，请选择对应工具。",
+      "gold": "sys.volume",
+      "pred": "sys.volume",
+      "top1": true,
+      "top3": true,
+      "score": 0.7351
+    },
+    {
+      "prompt": "用户需求：音量查询/调节",
+      "gold": "sys.volume",
+      "pred": "sys.volume",
+      "top1": true,
+      "top3": true,
+      "score": 0.8922
+    },
+    {
+      "prompt": "能不能会话整理为任务看板（目标/阻塞/交付/验收/草稿）？",
+      "gold": "task.kanban",
+      "pred": "task.kanban",
+      "top1": true,
+      "top3": true,
+      "score": 0.9618
+    },
+    {
+      "prompt": "如果要会话整理为任务看板（目标/阻塞/交付/验收/草稿），应该用哪个能力？",
+      "gold": "task.kanban",
+      "pred": "task.kanban",
+      "top1": true,
+      "top3": true,
+      "score": 0.9057
+    },
+    {
+      "prompt": "我想会话整理为任务看板（目标/阻塞/交付/验收/草稿），请选择对应工具。",
+      "gold": "task.kanban",
+      "pred": "task.kanban",
+      "top1": true,
+      "top3": true,
+      "score": 0.9103
+    },
+    {
+      "prompt": "用户需求：会话整理为任务看板（目标/阻塞/交付/验收/草稿）",
+      "gold": "task.kanban",
+      "pred": "task.kanban",
+      "top1": true,
+      "top3": true,
+      "score": 0.9611
+    },
+    {
+      "prompt": "能不能多阶段深度思考（计划→求解→核查→定稿）？",
+      "gold": "think.deep",
+      "pred": "think.deep",
+      "top1": true,
+      "top3": true,
+      "score": 0.9532
+    },
+    {
+      "prompt": "如果要多阶段深度思考（计划→求解→核查→定稿），应该用哪个能力？",
+      "gold": "think.deep",
+      "pred": "think.deep",
+      "top1": true,
+      "top3": true,
+      "score": 0.8917
+    },
+    {
+      "prompt": "我想多阶段深度思考（计划→求解→核查→定稿），请选择对应工具。",
+      "gold": "think.deep",
+      "pred": "think.deep",
+      "top1": true,
+      "top3": true,
+      "score": 0.8919
+    },
+    {
+      "prompt": "用户需求：多阶段深度思考（计划→求解→核查→定稿）",
+      "gold": "think.deep",
+      "pred": "think.deep",
+      "top1": true,
+      "top3": true,
+      "score": 0.9433
+    },
+    {
+      "prompt": "能不能深度思考配置状态？",
+      "gold": "think.status",
+      "pred": "think.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9345
+    },
+    {
+      "prompt": "如果要深度思考配置状态，应该用哪个能力？",
+      "gold": "think.status",
+      "pred": "think.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.8453
+    },
+    {
+      "prompt": "我想深度思考配置状态，请选择对应工具。",
+      "gold": "think.status",
+      "pred": "think.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.8534
+    },
+    {
+      "prompt": "用户需求：深度思考配置状态",
+      "gold": "think.status",
+      "pred": "think.status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9343
+    },
+    {
+      "prompt": "能不能Vibe-Trading 式离线量化回测研究（仅模拟）？",
+      "gold": "trade.research",
+      "pred": "trade.research",
+      "top1": true,
+      "top3": true,
+      "score": 0.9588
+    },
+    {
+      "prompt": "如果要Vibe-Trading 式离线量化回测研究（仅模拟），应该用哪个能力？",
+      "gold": "trade.research",
+      "pred": "trade.research",
+      "top1": true,
+      "top3": true,
+      "score": 0.8891
+    },
+    {
+      "prompt": "我想Vibe-Trading 式离线量化回测研究（仅模拟），请选择对应工具。",
+      "gold": "trade.research",
+      "pred": "trade.research",
+      "top1": true,
+      "top3": true,
+      "score": 0.9124
+    },
+    {
+      "prompt": "用户需求：Vibe-Trading 式离线量化回测研究（仅模拟）",
+      "gold": "trade.research",
+      "pred": "trade.research",
+      "top1": true,
+      "top3": true,
+      "score": 0.9468
+    },
+    {
+      "prompt": "能不能统一桌面/网页/移动端/桌宠交互面状态？",
+      "gold": "ui.surfaces",
+      "pred": "ui.surfaces",
+      "top1": true,
+      "top3": true,
+      "score": 0.9489
+    },
+    {
+      "prompt": "如果要统一桌面/网页/移动端/桌宠交互面状态，应该用哪个能力？",
+      "gold": "ui.surfaces",
+      "pred": "ui.surfaces",
+      "top1": true,
+      "top3": true,
+      "score": 0.9039
+    },
+    {
+      "prompt": "我想统一桌面/网页/移动端/桌宠交互面状态，请选择对应工具。",
+      "gold": "ui.surfaces",
+      "pred": "ui.surfaces",
+      "top1": true,
+      "top3": true,
+      "score": 0.9098
+    },
+    {
+      "prompt": "用户需求：统一桌面/网页/移动端/桌宠交互面状态",
+      "gold": "ui.surfaces",
+      "pred": "ui.surfaces",
+      "top1": true,
+      "top3": true,
+      "score": 0.9513
+    },
+    {
+      "prompt": "能不能UI/UX Pro Max 式设计系统/预览/无障碍规则？",
+      "gold": "uiux.design",
+      "pred": "uiux.design",
+      "top1": true,
+      "top3": true,
+      "score": 0.9486
+    },
+    {
+      "prompt": "如果要UI/UX Pro Max 式设计系统/预览/无障碍规则，应该用哪个能力？",
+      "gold": "uiux.design",
+      "pred": "uiux.design",
+      "top1": true,
+      "top3": true,
+      "score": 0.8868
+    },
+    {
+      "prompt": "我想UI/UX Pro Max 式设计系统/预览/无障碍规则，请选择对应工具。",
+      "gold": "uiux.design",
+      "pred": "uiux.design",
+      "top1": true,
+      "top3": true,
+      "score": 0.9032
+    },
+    {
+      "prompt": "用户需求：UI/UX Pro Max 式设计系统/预览/无障碍规则",
+      "gold": "uiux.design",
+      "pred": "uiux.design",
+      "top1": true,
+      "top3": true,
+      "score": 0.9177
+    },
+    {
+      "prompt": "能不能LongCat-Video 式文/图/续写/数字人视频生成规划？",
+      "gold": "video.plan",
+      "pred": "video.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9607
+    },
+    {
+      "prompt": "如果要LongCat-Video 式文/图/续写/数字人视频生成规划，应该用哪个能力？",
+      "gold": "video.plan",
+      "pred": "video.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.902
+    },
+    {
+      "prompt": "我想LongCat-Video 式文/图/续写/数字人视频生成规划，请选择对应工具。",
+      "gold": "video.plan",
+      "pred": "video.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.8843
+    },
+    {
+      "prompt": "用户需求：LongCat-Video 式文/图/续写/数字人视频生成规划",
+      "gold": "video.plan",
+      "pred": "video.plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9487
+    },
+    {
+      "prompt": "能不能自研视觉引擎分析图片？",
+      "gold": "vision.analyze",
+      "pred": "vision.analyze",
+      "top1": true,
+      "top3": true,
+      "score": 0.9535
+    },
+    {
+      "prompt": "如果要自研视觉引擎分析图片，应该用哪个能力？",
+      "gold": "vision.analyze",
+      "pred": "vision.analyze",
+      "top1": true,
+      "top3": true,
+      "score": 0.8903
+    },
+    {
+      "prompt": "我想自研视觉引擎分析图片，请选择对应工具。",
+      "gold": "vision.analyze",
+      "pred": "vision.analyze",
+      "top1": true,
+      "top3": true,
+      "score": 0.8874
+    },
+    {
+      "prompt": "用户需求：自研视觉引擎分析图片",
+      "gold": "vision.analyze",
+      "pred": "vision.analyze",
+      "top1": true,
+      "top3": true,
+      "score": 0.949
+    },
+    {
+      "prompt": "能不能读取 CAD 图层信息？",
+      "gold": "vision.cad_layers",
+      "pred": "vision.cad_layers",
+      "top1": true,
+      "top3": true,
+      "score": 0.9191
+    },
+    {
+      "prompt": "如果要读取 CAD 图层信息，应该用哪个能力？",
+      "gold": "vision.cad_layers",
+      "pred": "vision.cad_layers",
+      "top1": true,
+      "top3": true,
+      "score": 0.7279
+    },
+    {
+      "prompt": "我想读取 CAD 图层信息，请选择对应工具。",
+      "gold": "vision.cad_layers",
+      "pred": "vision.cad_layers",
+      "top1": true,
+      "top3": true,
+      "score": 0.6275
+    },
+    {
+      "prompt": "用户需求：读取 CAD 图层信息",
+      "gold": "vision.cad_layers",
+      "pred": "vision.cad_layers",
+      "top1": true,
+      "top3": true,
+      "score": 0.855
+    },
+    {
+      "prompt": "能不能读取 DXF/CAD 图纸摘要？",
+      "gold": "vision.cad_summary",
+      "pred": "vision.cad_summary",
+      "top1": true,
+      "top3": true,
+      "score": 0.916
+    },
+    {
+      "prompt": "如果要读取 DXF/CAD 图纸摘要，应该用哪个能力？",
+      "gold": "vision.cad_summary",
+      "pred": "vision.cad_summary",
+      "top1": true,
+      "top3": true,
+      "score": 0.7273
+    },
+    {
+      "prompt": "我想读取 DXF/CAD 图纸摘要，请选择对应工具。",
+      "gold": "vision.cad_summary",
+      "pred": "vision.cad_summary",
+      "top1": true,
+      "top3": true,
+      "score": 0.6806
+    },
+    {
+      "prompt": "用户需求：读取 DXF/CAD 图纸摘要",
+      "gold": "vision.cad_summary",
+      "pred": "vision.cad_summary",
+      "top1": true,
+      "top3": true,
+      "score": 0.8744
+    },
+    {
+      "prompt": "能不能摄像头看外面并理解画面？",
+      "gold": "vision.camera",
+      "pred": "vision.camera",
+      "top1": true,
+      "top3": true,
+      "score": 0.9502
+    },
+    {
+      "prompt": "如果要摄像头看外面并理解画面，应该用哪个能力？",
+      "gold": "vision.camera",
+      "pred": "vision.camera",
+      "top1": true,
+      "top3": true,
+      "score": 0.8917
+    },
+    {
+      "prompt": "我想摄像头看外面并理解画面，请选择对应工具。",
+      "gold": "vision.camera",
+      "pred": "vision.camera",
+      "top1": true,
+      "top3": true,
+      "score": 0.8836
+    },
+    {
+      "prompt": "用户需求：摄像头看外面并理解画面",
+      "gold": "vision.camera",
+      "pred": "vision.camera",
+      "top1": true,
+      "top3": true,
+      "score": 0.9334
+    },
+    {
+      "prompt": "能不能分析指定图片（分类/文字/颜色/OCR）？",
+      "gold": "vision.image",
+      "pred": "vision.image",
+      "top1": true,
+      "top3": true,
+      "score": 0.9409
+    },
+    {
+      "prompt": "如果要分析指定图片（分类/文字/颜色/OCR），应该用哪个能力？",
+      "gold": "vision.image",
+      "pred": "vision.image",
+      "top1": true,
+      "top3": true,
+      "score": 0.8388
+    },
+    {
+      "prompt": "我想分析指定图片（分类/文字/颜色/OCR），请选择对应工具。",
+      "gold": "vision.image",
+      "pred": "vision.image",
+      "top1": true,
+      "top3": true,
+      "score": 0.8559
+    },
+    {
+      "prompt": "用户需求：分析指定图片（分类/文字/颜色/OCR）",
+      "gold": "vision.image",
+      "pred": "vision.image",
+      "top1": true,
+      "top3": true,
+      "score": 0.9375
+    },
+    {
+      "prompt": "能不能查看屏幕画面并理解？",
+      "gold": "vision.screen",
+      "pred": "vision.screen",
+      "top1": true,
+      "top3": true,
+      "score": 0.9291
+    },
+    {
+      "prompt": "如果要查看屏幕画面并理解，应该用哪个能力？",
+      "gold": "vision.screen",
+      "pred": "vision.screen",
+      "top1": true,
+      "top3": true,
+      "score": 0.8885
+    },
+    {
+      "prompt": "我想查看屏幕画面并理解，请选择对应工具。",
+      "gold": "vision.screen",
+      "pred": "vision.screen",
+      "top1": true,
+      "top3": true,
+      "score": 0.8419
+    },
+    {
+      "prompt": "用户需求：查看屏幕画面并理解",
+      "gold": "vision.screen",
+      "pred": "vision.screen",
+      "top1": true,
+      "top3": true,
+      "score": 0.9373
+    },
+    {
+      "prompt": "能不能融合 TTS 语义/风格规划？",
+      "gold": "voice.fusion_plan",
+      "pred": "voice.fusion_plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9082
+    },
+    {
+      "prompt": "如果要融合 TTS 语义/风格规划，应该用哪个能力？",
+      "gold": "voice.fusion_plan",
+      "pred": "voice.fusion_plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.7612
+    },
+    {
+      "prompt": "我想融合 TTS 语义/风格规划，请选择对应工具。",
+      "gold": "voice.fusion_plan",
+      "pred": "voice.fusion_plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.763
+    },
+    {
+      "prompt": "用户需求：融合 TTS 语义/风格规划",
+      "gold": "voice.fusion_plan",
+      "pred": "voice.fusion_plan",
+      "top1": true,
+      "top3": true,
+      "score": 0.8782
+    },
+    {
+      "prompt": "能不能融合 TTS 合成？",
+      "gold": "voice.fusion_synth",
+      "pred": "voice.fusion_synth",
+      "top1": true,
+      "top3": true,
+      "score": 0.7866
+    },
+    {
+      "prompt": "如果要融合 TTS 合成，应该用哪个能力？",
+      "gold": "voice.fusion_synth",
+      "pred": "voice.fusion_synth",
+      "top1": true,
+      "top3": true,
+      "score": 0.5659
+    },
+    {
+      "prompt": "我想融合 TTS 合成，请选择对应工具。",
+      "gold": "voice.fusion_synth",
+      "pred": "voice.fusion_synth",
+      "top1": true,
+      "top3": true,
+      "score": 0.4661
+    },
+    {
+      "prompt": "用户需求：融合 TTS 合成",
+      "gold": "voice.fusion_synth",
+      "pred": "voice.fusion_synth",
+      "top1": true,
+      "top3": true,
+      "score": 0.7384
+    },
+    {
+      "prompt": "能不能实时语音一轮：录音→ASR→超模型→TTS？",
+      "gold": "voice.listen",
+      "pred": "voice.listen",
+      "top1": true,
+      "top3": true,
+      "score": 0.9324
+    },
+    {
+      "prompt": "如果要实时语音一轮：录音→ASR→超模型→TTS，应该用哪个能力？",
+      "gold": "voice.listen",
+      "pred": "voice.listen",
+      "top1": true,
+      "top3": true,
+      "score": 0.829
+    },
+    {
+      "prompt": "我想实时语音一轮：录音→ASR→超模型→TTS，请选择对应工具。",
+      "gold": "voice.listen",
+      "pred": "voice.listen",
+      "top1": true,
+      "top3": true,
+      "score": 0.824
+    },
+    {
+      "prompt": "用户需求：实时语音一轮：录音→ASR→超模型→TTS",
+      "gold": "voice.listen",
+      "pred": "voice.listen",
+      "top1": true,
+      "top3": true,
+      "score": 0.9306
+    },
+    {
+      "prompt": "能不能纯标准库自研共振峰 TTS 状态？",
+      "gold": "voice.selfvoice_status",
+      "pred": "voice.selfvoice_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9401
+    },
+    {
+      "prompt": "如果要纯标准库自研共振峰 TTS 状态，应该用哪个能力？",
+      "gold": "voice.selfvoice_status",
+      "pred": "voice.selfvoice_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.8699
+    },
+    {
+      "prompt": "我想纯标准库自研共振峰 TTS 状态，请选择对应工具。",
+      "gold": "voice.selfvoice_status",
+      "pred": "voice.selfvoice_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.8707
+    },
+    {
+      "prompt": "用户需求：纯标准库自研共振峰 TTS 状态",
+      "gold": "voice.selfvoice_status",
+      "pred": "voice.selfvoice_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.9494
+    },
+    {
+      "prompt": "能不能自研 TTS 优先合成并播报？",
+      "gold": "voice.speak",
+      "pred": "voice.speak",
+      "top1": true,
+      "top3": true,
+      "score": 0.928
+    },
+    {
+      "prompt": "如果要自研 TTS 优先合成并播报，应该用哪个能力？",
+      "gold": "voice.speak",
+      "pred": "voice.speak",
+      "top1": true,
+      "top3": true,
+      "score": 0.8796
+    },
+    {
+      "prompt": "我想自研 TTS 优先合成并播报，请选择对应工具。",
+      "gold": "voice.speak",
+      "pred": "voice.speak",
+      "top1": true,
+      "top3": true,
+      "score": 0.8151
+    },
+    {
+      "prompt": "用户需求：自研 TTS 优先合成并播报",
+      "gold": "voice.speak",
+      "pred": "voice.speak",
+      "top1": true,
+      "top3": true,
+      "score": 0.9052
+    },
+    {
+      "prompt": "能不能自研 TTS 优先合成（不播放）？",
+      "gold": "voice.synthesize",
+      "pred": "voice.synthesize",
+      "top1": true,
+      "top3": true,
+      "score": 0.9354
+    },
+    {
+      "prompt": "如果要自研 TTS 优先合成（不播放），应该用哪个能力？",
+      "gold": "voice.synthesize",
+      "pred": "voice.synthesize",
+      "top1": true,
+      "top3": true,
+      "score": 0.8113
+    },
+    {
+      "prompt": "我想自研 TTS 优先合成（不播放），请选择对应工具。",
+      "gold": "voice.synthesize",
+      "pred": "voice.synthesize",
+      "top1": true,
+      "top3": true,
+      "score": 0.8215
+    },
+    {
+      "prompt": "用户需求：自研 TTS 优先合成（不播放）",
+      "gold": "voice.synthesize",
+      "pred": "voice.synthesize",
+      "top1": true,
+      "top3": true,
+      "score": 0.9263
+    },
+    {
+      "prompt": "能不能自研 ASR 优先转写音频（可回退）？",
+      "gold": "voice.transcribe",
+      "pred": "voice.transcribe",
+      "top1": true,
+      "top3": true,
+      "score": 0.9312
+    },
+    {
+      "prompt": "如果要自研 ASR 优先转写音频（可回退），应该用哪个能力？",
+      "gold": "voice.transcribe",
+      "pred": "voice.transcribe",
+      "top1": true,
+      "top3": true,
+      "score": 0.8119
+    },
+    {
+      "prompt": "我想自研 ASR 优先转写音频（可回退），请选择对应工具。",
+      "gold": "voice.transcribe",
+      "pred": "voice.transcribe",
+      "top1": true,
+      "top3": true,
+      "score": 0.8127
+    },
+    {
+      "prompt": "用户需求：自研 ASR 优先转写音频（可回退）",
+      "gold": "voice.transcribe",
+      "pred": "voice.transcribe",
+      "top1": true,
+      "top3": true,
+      "score": 0.9359
+    },
+    {
+      "prompt": "能不能列出可用音色？",
+      "gold": "voice.voicebank_list",
+      "pred": "voice.voicebank_list",
+      "top1": true,
+      "top3": true,
+      "score": 0.9009
+    },
+    {
+      "prompt": "如果要列出可用音色，应该用哪个能力？",
+      "gold": "voice.voicebank_list",
+      "pred": "voice.voicebank_list",
+      "top1": true,
+      "top3": true,
+      "score": 0.8207
+    },
+    {
+      "prompt": "我想列出可用音色，请选择对应工具。",
+      "gold": "voice.voicebank_list",
+      "pred": "voice.voicebank_list",
+      "top1": true,
+      "top3": true,
+      "score": 0.7438
+    },
+    {
+      "prompt": "用户需求：列出可用音色",
+      "gold": "voice.voicebank_list",
+      "pred": "voice.voicebank_list",
+      "top1": true,
+      "top3": true,
+      "score": 0.8721
+    },
+    {
+      "prompt": "能不能音色库状态？",
+      "gold": "voice.voicebank_status",
+      "pred": "voice.voicebank_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.887
+    },
+    {
+      "prompt": "如果要音色库状态，应该用哪个能力？",
+      "gold": "voice.voicebank_status",
+      "pred": "voice.voicebank_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.7439
+    },
+    {
+      "prompt": "我想音色库状态，请选择对应工具。",
+      "gold": "voice.voicebank_status",
+      "pred": "voice.voicebank_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.7465
+    },
+    {
+      "prompt": "用户需求：音色库状态",
+      "gold": "voice.voicebank_status",
+      "pred": "voice.voicebank_status",
+      "top1": true,
+      "top3": true,
+      "score": 0.8587
+    },
+    {
+      "prompt": "能不能中英文学术润色，保护数据、引用与公式？",
+      "gold": "write.academic",
+      "pred": "write.academic",
+      "top1": true,
+      "top3": true,
+      "score": 0.962
+    },
+    {
+      "prompt": "如果要中英文学术润色，保护数据、引用与公式，应该用哪个能力？",
+      "gold": "write.academic",
+      "pred": "write.academic",
+      "top1": true,
+      "top3": true,
+      "score": 0.904
+    },
+    {
+      "prompt": "我想中英文学术润色，保护数据、引用与公式，请选择对应工具。",
+      "gold": "write.academic",
+      "pred": "write.academic",
+      "top1": true,
+      "top3": true,
+      "score": 0.9158
+    },
+    {
+      "prompt": "用户需求：中英文学术润色，保护数据、引用与公式",
+      "gold": "write.academic",
+      "pred": "write.academic",
+      "top1": true,
+      "top3": true,
+      "score": 0.9557
+    },
+    {
+      "prompt": "能不能生硬书面改口语直白并输出逐项改动清单？",
+      "gold": "write.plain",
+      "pred": "write.plain",
+      "top1": true,
+      "top3": true,
+      "score": 0.9601
+    },
+    {
+      "prompt": "如果要生硬书面改口语直白并输出逐项改动清单，应该用哪个能力？",
+      "gold": "write.plain",
+      "pred": "write.plain",
+      "top1": true,
+      "top3": true,
+      "score": 0.9355
+    },
+    {
+      "prompt": "我想生硬书面改口语直白并输出逐项改动清单，请选择对应工具。",
+      "gold": "write.plain",
+      "pred": "write.plain",
+      "top1": true,
+      "top3": true,
+      "score": 0.9238
+    },
+    {
+      "prompt": "用户需求：生硬书面改口语直白并输出逐项改动清单",
+      "gold": "write.plain",
+      "pred": "write.plain",
+      "top1": true,
+      "top3": true,
+      "score": 0.9613
+    },
+    {
+      "prompt": "能不能生成前补充反模板/具体化/保留事实约束？",
+      "gold": "write.prompt_enhance",
+      "pred": "write.prompt_enhance",
+      "top1": true,
+      "top3": true,
+      "score": 0.952
+    },
+    {
+      "prompt": "如果要生成前补充反模板/具体化/保留事实约束，应该用哪个能力？",
+      "gold": "write.prompt_enhance",
+      "pred": "write.prompt_enhance",
+      "top1": true,
+      "top3": true,
+      "score": 0.9253
+    },
+    {
+      "prompt": "我想生成前补充反模板/具体化/保留事实约束，请选择对应工具。",
+      "gold": "write.prompt_enhance",
+      "pred": "write.prompt_enhance",
+      "top1": true,
+      "top3": true,
+      "score": 0.9185
+    },
+    {
+      "prompt": "用户需求：生成前补充反模板/具体化/保留事实约束",
+      "gold": "write.prompt_enhance",
+      "pred": "write.prompt_enhance",
+      "top1": true,
+      "top3": true,
+      "score": 0.9457
+    },
+    {
+      "prompt": "能不能保守去模板味改写，保留数字/引用/公式/链接与术语？",
+      "gold": "write.rewrite",
+      "pred": "write.rewrite",
+      "top1": true,
+      "top3": true,
+      "score": 0.9658
+    },
+    {
+      "prompt": "如果要保守去模板味改写，保留数字/引用/公式/链接与术语，应该用哪个能力？",
+      "gold": "write.rewrite",
+      "pred": "write.rewrite",
+      "top1": true,
+      "top3": true,
+      "score": 0.9292
+    },
+    {
+      "prompt": "我想保守去模板味改写，保留数字/引用/公式/链接与术语，请选择对应工具。",
+      "gold": "write.rewrite",
+      "pred": "write.rewrite",
+      "top1": true,
+      "top3": true,
+      "score": 0.8997
+    },
+    {
+      "prompt": "用户需求：保守去模板味改写，保留数字/引用/公式/链接与术语",
+      "gold": "write.rewrite",
+      "pred": "write.rewrite",
+      "top1": true,
+      "top3": true,
+      "score": 0.9482
+    },
+    {
+      "prompt": "能不能扫描中英文模板化/套话/翻译腔表达并给修改建议？",
+      "gold": "write.scan",
+      "pred": "write.scan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9642
+    },
+    {
+      "prompt": "如果要扫描中英文模板化/套话/翻译腔表达并给修改建议，应该用哪个能力？",
+      "gold": "write.scan",
+      "pred": "write.scan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9415
+    },
+    {
+      "prompt": "我想扫描中英文模板化/套话/翻译腔表达并给修改建议，请选择对应工具。",
+      "gold": "write.scan",
+      "pred": "write.scan",
+      "top1": true,
+      "top3": true,
+      "score": 0.9254
+    },
+    {
+      "prompt": "用户需求：扫描中英文模板化/套话/翻译腔表达并给修改建议",
+      "gold": "write.scan",
+      "pred": "write.scan",
+      "top1": true,
+      "top3": true,
+      "score": 0.965
+    },
+    {
+      "prompt": "能不能ndarray 特征加权计算 0-100 模板味分数与句长节奏？",
+      "gold": "write.score",
+      "pred": "write.score",
+      "top1": true,
+      "top3": true,
+      "score": 0.9614
+    },
+    {
+      "prompt": "如果要ndarray 特征加权计算 0-100 模板味分数与句长节奏，应该用哪个能力？",
+      "gold": "write.score",
+      "pred": "write.score",
+      "top1": true,
+      "top3": true,
+      "score": 0.9289
+    },
+    {
+      "prompt": "我想ndarray 特征加权计算 0-100 模板味分数与句长节奏，请选择对应工具。",
+      "gold": "write.score",
+      "pred": "write.score",
+      "top1": true,
+      "top3": true,
+      "score": 0.9396
+    },
+    {
+      "prompt": "用户需求：ndarray 特征加权计算 0-100 模板味分数与句长节奏",
+      "gold": "write.score",
+      "pred": "write.score",
+      "top1": true,
+      "top3": true,
+      "score": 0.9568
+    },
+    {
+      "prompt": "能不能待写文本与文风画像相似度比对与修改建议？",
+      "gold": "write.style_audit",
+      "pred": "write.style_audit",
+      "top1": true,
+      "top3": true,
+      "score": 0.962
+    },
+    {
+      "prompt": "如果要待写文本与文风画像相似度比对与修改建议，应该用哪个能力？",
+      "gold": "write.style_audit",
+      "pred": "write.style_audit",
+      "top1": true,
+      "top3": true,
+      "score": 0.9405
+    },
+    {
+      "prompt": "我想待写文本与文风画像相似度比对与修改建议，请选择对应工具。",
+      "gold": "write.style_audit",
+      "pred": "write.style_audit",
+      "top1": true,
+      "top3": true,
+      "score": 0.9496
+    },
+    {
+      "prompt": "用户需求：待写文本与文风画像相似度比对与修改建议",
+      "gold": "write.style_audit",
+      "pred": "write.style_audit",
+      "top1": true,
+      "top3": true,
+      "score": 0.9617
+    },
+    {
+      "prompt": "能不能从参考文本蒸馏句长/标点/语气/常用短语文风画像？",
+      "gold": "write.style_distill",
+      "pred": "write.style_distill",
+      "top1": true,
+      "top3": true,
+      "score": 0.9597
+    },
+    {
+      "prompt": "如果要从参考文本蒸馏句长/标点/语气/常用短语文风画像，应该用哪个能力？",
+      "gold": "write.style_distill",
+      "pred": "write.style_distill",
+      "top1": true,
+      "top3": true,
+      "score": 0.9254
+    },
+    {
+      "prompt": "我想从参考文本蒸馏句长/标点/语气/常用短语文风画像，请选择对应工具。",
+      "gold": "write.style_distill",
+      "pred": "write.style_distill",
+      "top1": true,
+      "top3": true,
+      "score": 0.9267
+    },
+    {
+      "prompt": "用户需求：从参考文本蒸馏句长/标点/语气/常用短语文风画像",
+      "gold": "write.style_distill",
+      "pred": "write.style_distill",
+      "top1": true,
+      "top3": true,
+      "score": 0.962
+    },
+    {
+      "prompt": "能不能规划→初稿→审稿→修订多角色非虚构写作流程？",
+      "gold": "write.workflow",
+      "pred": "write.workflow",
+      "top1": true,
+      "top3": true,
+      "score": 0.9583
+    },
+    {
+      "prompt": "如果要规划→初稿→审稿→修订多角色非虚构写作流程，应该用哪个能力？",
+      "gold": "write.workflow",
+      "pred": "write.workflow",
+      "top1": true,
+      "top3": true,
+      "score": 0.9146
+    },
+    {
+      "prompt": "我想规划→初稿→审稿→修订多角色非虚构写作流程，请选择对应工具。",
+      "gold": "write.workflow",
+      "pred": "write.workflow",
+      "top1": true,
+      "top3": true,
+      "score": 0.9079
+    },
+    {
+      "prompt": "用户需求：规划→初稿→审稿→修订多角色非虚构写作流程",
+      "gold": "write.workflow",
+      "pred": "write.workflow",
+      "top1": true,
+      "top3": true,
+      "score": 0.9542
+    }
+  ],
+  "meta": {
+    "capabilities": 165,
+    "categories": 26,
+    "feature_dim": 2048,
+    "hidden": 128,
+    "params": 283557,
+    "train_examples": 990,
+    "eval_examples": 660,
+    "epochs": 240,
+    "elapsed_sec": 7.62,
+    "model_path": "C:\\Users\\Terry\\DoubaoWork\\chats\\2026-12-20\\new-chat\\AmikaNG\\data\\capability_router\\router.npz",
+    "note": "165 项能力全部在训练标签中；评测用未见 prompt 模板，不含能力本身泄漏。"
+  }
+}

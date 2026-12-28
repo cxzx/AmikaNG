@@ -16,7 +16,7 @@ Kaggle 日课（`amika_ng/selfmodel/trace_eval.py`）给的三条思想里，第
 
 ## 2. 落盘设计
 
-`team/trace_recorder.py`（参考实现同步在 `tools/trace_recorder.py`）：
+`team/trace_recorder.py`：
 
 | 产物 | 路径 | 用途 |
 | --- | --- | --- |

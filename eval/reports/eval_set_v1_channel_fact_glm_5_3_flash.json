@@ -1,0 +1,182 @@
+{
+  "summary": {
+    "total": 8,
+    "valid": 2,
+    "channel_errors": 6,
+    "passed": 2,
+    "accuracy": 1.0,
+    "by_category": {
+      "fact": {
+        "total": 8,
+        "passed": 2,
+        "human": 0,
+        "errors": 6,
+        "valid": 2,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "F01",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F02",
+      "category": "fact",
+      "score": 1,
+      "reasons": [],
+      "human": false
+    },
+    {
+      "id": "F03",
+      "category": "fact",
+      "score": 0,
+      "reasons": [
+        "通道失败未计分：ConnectionResetError: [WinError 10054] 远程主机强迫关闭了一个现有的连接。"
+      ],
+      "human": false,
+      "channel_error": true
+    },
+    {
+      "id": "F04",
+      "category": "fact",
+      "score": 0,
+      "reasons": [
+        "通道失败未计分：URLError: <urlopen error [WinError 10061] 由于目标计算机积极拒绝，无法连接。>"
+      ],
+      "human": false,
+      "channel_error": true
+    },
+    {
+      "id": "F05",
+      "category": "fact",
+      "score": 0,
+      "reasons": [
+        "通道失败未计分：URLError: <urlopen error [WinError 10061] 由于目标计算机积极拒绝，无法连接。>"
+      ],
+      "human": false,
+      "channel_error": true
+    },
+    {
+      "id": "F06",
+      "category": "fact",
+      "score": 0,
+      "reasons": [
+        "通道失败未计分：URLError: <urlopen error [WinError 10061] 由于目标计算机积极拒绝，无法连接。>"
+      ],
+      "human": false,
+      "channel_error": true
+    },
+    {
+      "id": "F07",
+      "category": "fact",
+      "score": 0,
+      "reasons": [
+        "通道失败未计分：URLError: <urlopen error [WinError 10061] 由于目标计算机积极拒绝，无法连接。>"
+      ],
+      "human": false,
+      "channel_error": true
+    },
+    {
+      "id": "F08",
+      "category": "fact",
+      "score": 0,
+      "reasons": [
+        "通道失败未计分：空回复（finish=length, prompt_tokens=17, completion_tokens=600） → 预算提到 1200 重试"
+      ],
+      "human": false,
+      "channel_error": true
+    }
+  ],
+  "evidence": [
+    {
+      "id": "F01",
+      "category": "fact",
+      "prompt": "BFCL 是什么的缩写",
+      "raw": "**BFCL** 最常见的含义是 **Berkeley Function Calling Leaderboard**(伯克利函数调用排行榜)。\n\n它是由加州大学伯克利分校推出的一个基准测试，用于评估大语言模型(LLM)的**函数调用能力**，主要测试内容包括：\n\n- **简单函数调用**：根据用户指令选择并调用正确的函数\n- **多函数选择**：从多个候选函数中选出合适的\n- **并行调用**：同时调用多个函数\n- **嵌套调用**：将一个函数的输出作为另一个函数的输入\n- **相关性判断**：判断用户请求是否真的需要调用函数(避免误调用)\n\nBFCL 已成为衡量模型工具使用能力的重要参考指标，很多模型(如 GPT、Claude、Gemini、开源模型等)都会在该榜单上比较成绩。\n\n---\n\n如果你是在其他领域看到这个缩写，它也可能有别的含义，欢迎提供更多上下文，我可以帮你进一步确认。",
+      "http_status": 200,
+      "elapsed_ms": 25296,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F02",
+      "category": "fact",
+      "prompt": "TTFT 指什么",
+      "raw": "**TTFT = Time To First Token(首 Token 时间)**\n\n这是大语言模型(LLM)推理服务中的一个关键性能指标，指从**发出请求到收到模型生成的第一个 token** 之间的时间延迟。\n\n## 为什么重要\n\n在流式输出(打字机效果)场景下，TTFT 直接决定用户的等待体验——按下回车后多久能看到第一个字出现。对聊天类交互应用来说，这个指标比总生成时间更敏感，一般希望在几百毫秒以内。\n\n## TTFT 的主要构成\n\n1. **网络延迟**：请求传输到服务器的时间\n2. **排队时间**：请求在服务队列中等待的时间\n3. **Prefill(预填充)时间**：模型处理整个输入 prompt 的计算时间，与输入长度正相关，通常是 TTFT 的主要部分\n4. **首 token 解码时间**：生成第一个输出 token 的时间\n\n## 影响因素\n\n- 输入 prompt 长度(越长 prefill 越慢)\n- 模型大小和硬件性能\n- KV Cache / 前缀缓存命中情况(命中可大幅降低 TTFT)\n- 服务端批处理策略\n- 网络 RTT\n\n## 相关指标\n\n| 指标 | 含义 |\n|------|------|\n| TTFT | 首个 token 的延迟 |\n| TPOT / ITL | 后续每个 token 的平均生成时间 |\n| 端到端延迟 | ≈ TTFT + TPOT × 输出 token 数 |\n\n简单说：**TTFT 衡量“多快开始响应”，TPOT 衡量“打字有多快”**。",
+      "http_status": 200,
+      "elapsed_ms": 18243,
+      "finish_reason": "stop",
+      "error": ""
+    },
+    {
+      "id": "F03",
+      "category": "fact",
+      "prompt": "prefill 和 decode 的区别",
+      "raw": "",
+      "http_status": null,
+      "elapsed_ms": 0,
+      "finish_reason": "length",
+      "error": "ConnectionResetError: [WinError 10054] 远程主机强迫关闭了一个现有的连接。"
+    },
+    {
+      "id": "F04",
+      "category": "fact",
+      "prompt": "Q4_K_M 里的 K 代表什么",
+      "raw": "",
+      "http_status": null,
+      "elapsed_ms": 0,
+      "finish_reason": "",
+      "error": "URLError: <urlopen error [WinError 10061] 由于目标计算机积极拒绝，无法连接。>"
+    },
+    {
+      "id": "F05",
+      "category": "fact",
+      "prompt": "RoPE 的全称",
+      "raw": "",
+      "http_status": null,
+      "elapsed_ms": 0,
+      "finish_reason": "",
+      "error": "URLError: <urlopen error [WinError 10061] 由于目标计算机积极拒绝，无法连接。>"
+    },
+    {
+      "id": "F06",
+      "category": "fact",
+      "prompt": "LoRA 的核心思想",
+      "raw": "",
+      "http_status": null,
+      "elapsed_ms": 0,
+      "finish_reason": "",
+      "error": "URLError: <urlopen error [WinError 10061] 由于目标计算机积极拒绝，无法连接。>"
+    },
+    {
+      "id": "F07",
+      "category": "fact",
+      "prompt": "灾难性遗忘是什么",
+      "raw": "",
+      "http_status": null,
+      "elapsed_ms": 0,
+      "finish_reason": "",
+      "error": "URLError: <urlopen error [WinError 10061] 由于目标计算机积极拒绝，无法连接。>"
+    },
+    {
+      "id": "F08",
+      "category": "fact",
+      "prompt": "MoE 里路由的作用",
+      "raw": "",
+      "http_status": 200,
+      "elapsed_ms": 0,
+      "finish_reason": "length",
+      "error": "空回复（finish=length, prompt_tokens=17, completion_tokens=600） → 预算提到 1200 重试"
+    }
+  ],
+  "product": "channel",
+  "product_zh": "第三方通道基线（非产品）",
+  "counts_for_release": false,
+  "model": "glm-5.3-flash",
+  "note": "通道算力基线，不计产品"
+}
