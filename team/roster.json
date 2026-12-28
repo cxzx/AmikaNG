@@ -74,7 +74,19 @@
         "训练与推理方案评审",
         "质量闸门与幻觉防线"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\moyan.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\moyan.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\moyan.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\moyan.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "qinglan",
@@ -149,7 +161,19 @@
         "多模态表达协议",
         "设计评测与迭代"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\qinglan.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\qinglan.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\qinglan.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\qinglan.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "songjian",
@@ -217,7 +241,19 @@
         "技术文档结构与版本一致",
         "检索质量评测"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\songjian.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\songjian.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\songjian.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\songjian.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "yunchi",
@@ -282,7 +318,19 @@
         "验收标准前置",
         "容量与排期平衡"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\yunchi.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\yunchi.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\yunchi.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\yunchi.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "bailu",
@@ -348,7 +396,19 @@
         "幻觉与事实核查测试",
         "缺陷复现与证据链"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\bailu.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\bailu.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\bailu.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\bailu.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "changeng",
@@ -417,7 +477,19 @@
         "训练/推理资源与显存管理",
         "可观测与故障分类"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\changeng.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\changeng.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\changeng.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\changeng.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "yanzhou",
@@ -485,7 +557,19 @@
         "指令数据筛选与自举",
         "训练集泄露审计与版本"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\yanzhou.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\yanzhou.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\yanzhou.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\yanzhou.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "xuanpu",
@@ -560,7 +644,19 @@
         "蒸馏与软标签",
         "结构与并行取舍"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\xuanpu.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\xuanpu.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\xuanpu.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\xuanpu.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "tingyun",
@@ -628,7 +724,19 @@
         "多模态前端",
         "可用性评测"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\tingyun.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\tingyun.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\tingyun.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\tingyun.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "zhiwei",
@@ -715,7 +823,19 @@
         "学习路径与训练闭环",
         "编制与效能核算"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\zhiwei.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\zhiwei.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\zhiwei.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\zhiwei.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "shouzhuo",
@@ -798,7 +918,19 @@
         "会议与决策留痕",
         "隐私合规收发"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\shouzhuo.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\shouzhuo.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\shouzhuo.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\shouzhuo.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "zhiheng",
@@ -880,7 +1012,19 @@
         "事实与宣传口径审查",
         "合同与验收条款"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\zhiheng.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\zhiheng.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\zhiheng.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\zhiheng.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "m13",
@@ -959,7 +1103,19 @@
         "打包签名与自动更新",
         "安装升级回归测试"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\m13.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\m13.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\m13.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\m13.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "zhushan",
@@ -1022,7 +1178,19 @@
         "集成测试与准出门",
         "生产故障归因"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\zhushan.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\zhushan.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\zhushan.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\zhushan.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "shiqu",
@@ -1081,7 +1249,19 @@
         "升级迁移与回滚",
         "分发验收矩阵"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\shiqu.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\shiqu.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\shiqu.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\shiqu.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "guanlan",
@@ -1143,7 +1323,19 @@
         "综述结构化写作",
         "论文到自研路线映射"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\guanlan.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\guanlan.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\guanlan.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\guanlan.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "xinhui",
@@ -1200,7 +1392,19 @@
         "训练稳定性与显存优化",
         "偏差归因与复现台账"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\xinhui.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\xinhui.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\xinhui.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\xinhui.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "caiwei",
@@ -1260,7 +1464,19 @@
         "渠道运营与候选人台账",
         "录用验收与试用目标"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\caiwei.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\caiwei.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\caiwei.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\caiwei.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "m19",
@@ -1327,7 +1543,19 @@
         "上下文压缩与预算",
         "检索评测与去重"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\m19.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\m19.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\m19.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\m19.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "jiran",
@@ -1398,7 +1626,19 @@
         "预算均摊与告警",
         "收入与经营台账"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\jiran.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\jiran.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\jiran.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\jiran.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "tanyuan",
@@ -1470,7 +1710,19 @@
         "训练配方设计",
         "研究到开发交接"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\tanyuan.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\tanyuan.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\tanyuan.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\tanyuan.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "mingshu",
@@ -1551,7 +1803,19 @@
         "验收门与复盘",
         "跨岗协调与危机决策"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\mingshu.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\mingshu.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\mingshu.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\mingshu.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "yanwei",
@@ -1619,7 +1883,19 @@
         "性能剖析",
         "代码可维护与单测"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\yanwei.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\yanwei.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\yanwei.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\yanwei.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "m24",
@@ -1681,7 +1957,19 @@
         "自动指标与人工抽检",
         "双轨评测报告"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\m24.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\m24.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\m24.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\m24.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "gewu",
@@ -1758,7 +2046,19 @@
         "科研台账与实验条件",
         "方法迁移评估"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\gewu.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\gewu.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\gewu.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\gewu.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "ninghui",
@@ -1830,7 +2130,19 @@
         "表情口型资产规范",
         "资产评测与检索"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\ninghui.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\ninghui.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\ninghui.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\ninghui.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "m27",
@@ -1892,7 +2204,19 @@
         "语音评测",
         "音频数据与标注"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\m27.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\m27.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\m27.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\m27.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "suwen",
@@ -1963,7 +2287,19 @@
         "综述与技术报告",
         "证据账与置信度"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\suwen.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\suwen.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\suwen.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\suwen.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     },
     {
       "id": "lizhun",
@@ -2034,7 +2370,19 @@
         "验收指标与准出",
         "失败归因与可验证性复核"
       ],
-      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\lizhun.md"
+      "role_skill_card": "D:\\AmikaNG\\memory\\team\\role_skills\\lizhun.md",
+      "voice_card": "D:\\AmikaNG\\memory\\team\\voices\\lizhun.json",
+      "multimodal_card": "D:\\AmikaNG\\memory\\team\\multimodal\\lizhun.md",
+      "multimodal": {
+        "voice_out": true,
+        "voice_in": true,
+        "vision_ocr": true,
+        "vision_structure": true,
+        "vision_faces": true,
+        "vision_qr": true,
+        "languages": 19,
+        "direct_chat": true
+      }
     }
   ],
   "duty_source": "参考 DeepSeek 招聘岗位族（ent.deepseek.com 公开招聘页，2026-12-24 浏览）；仅映射职能，不涉及其源码/内部资料",

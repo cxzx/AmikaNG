@@ -39,6 +39,7 @@ HERE = Path(__file__).resolve().parent
 PY = sys.executable
 VOICE_DIR = Path(r"D:\AmikaNG\memory\team\voices")
 OUTBOX = Path(r"D:\AmikaNG\artifacts\voice\outbox")
+MODELS = Path(r"D:\AmikaNG\models")
 JOURNAL = HERE / "logs" / "journal.jsonl"
 
 SAPI_MALE = "Microsoft Kangkang"
@@ -454,9 +455,10 @@ def main(argv: list[str]) -> int:
     if cmd == "all":
         for mid in _roster():
             p = profile(mid)
-            f = (2 ** (p["semi"] / 12.0)) * p["formant"]
+            formant = float(p.get("formant_dev", p.get("formant", 1.0)))
+            f = (2 ** (p["semi"] / 12.0)) * formant
             print(f"{mid:<9} {p['base'].replace('Microsoft ','')}  半音 {p['semi']:+.2f}  "
-                  f"共振峰 {p['formant']:.3f}  倾斜 {p['tilt']:+.2f}  实际 f={f:.3f}")
+                  f"共振峰 {formant:.3f}  倾斜 {p['tilt']:+.2f}  实际 f={f:.3f}")
         return 0
     if cmd == "profile":
         print(json.dumps(profile(argv[2]), ensure_ascii=False, indent=1))

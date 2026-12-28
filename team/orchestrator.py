@@ -732,7 +732,7 @@ BANNED_MODELS: tuple = ()  # 已不再封禁；保留变量名兼容旧引用
 # 2026-12-26 老板定调：DeepSeek 网页版整体不再使用，已从免费通道池移除
 # 交互线（人在等）与批量线（可以慢慢跑）分两条配额：交互优先 glm-flash，实测 26–44s；
 # 批量仍走本地两槽与成员主模型，互不抢额度（2026-12-27 实测 24 分钟单轮就是被抢出来的）。
-INTERACTIVE_TAGS = {"voice", "ask", "review", "standup", "meet", "latency", "probe"}
+INTERACTIVE_TAGS = {"voice", "ask", "review", "standup", "meet", "latency", "probe", "chat"}
 INTERACTIVE_MODELS = ["copilot", "glm-5.3-flash"]   # Copilot 恢复后优先它（实测 6.1s）
 
 FREE_CHANNELS = ["copilot", "amika-super-1", "deepseek-local-1", "deepseek-local-2",
@@ -1090,10 +1090,11 @@ def dispatch(member_id: str, prompt: str, tag: str = "task", max_tokens: int = 2
         if code != "zh":
             senses += _lang.instruction(prompt, member_id)
         senses += _acad.instruction(prompt)
-        senses += ("\n【感官能力·按需用】看屏幕：在正文写 [[screen:你想找什么]]，"
-                   "系统会把当前屏幕上的文字回贴给你（只读、不改动）。"
-                   "说话：想让老板听见，就在正文写 [[speak:要说的一句话]]，"
-                   "会按你自己的音色合成语音。听：老板语音转写会作为任务内容给你。")
+        senses += ("\n【感官能力·按需用（每人都有独立音色，能听、能识屏、能识图）】"
+                   "看屏幕：在正文写 [[screen:你想找什么]]，系统会把当前屏幕的文字/图像分析回贴给你（只读、不改动）。"
+                   "看图片：在正文写 [[look:图片路径|你想看什么]]，系统会做 OCR + 尺寸/类型/主色/人脸/二维码分析并回贴。"
+                   "说话：想让老板听见，就在正文写 [[speak:要说的一句话]]，会按你自己的音色合成语音。"
+                   "听：老板语音转写会作为任务内容给你。")
     except Exception as exc:  # noqa: BLE001
         senses = ""
         journal("senses_fail", member=member_id, tag=tag, err=repr(exc)[:160])
@@ -2226,6 +2227,7 @@ def repo_observe(text: str, repo: Path, tag: str = "", member: str = "") -> str:
     fetchs = re.findall(r"\[\[fetch:([^\]\n]+)\]\]", text or "")
     searches = re.findall(r"\[\[(?:search|websearch):([^\]\n]+)\]\]", text or "")
     screens = re.findall(r"\[\[screen:([^\]\n]*)\]\]", text or "") or ([""] if "[[screen:]]" in (text or "") else [])
+    looks = re.findall(r"\[\[(?:look|image):([^\]\n]+)\]\]", text or "")
     windows_l = ["1"] if "[[windows:" in (text or "") else []
     ssize = ["1"] if "[[ssize:" in (text or "") else []
     rems = re.findall(r"\[\[remember:([^\]\n]+)\]\]", text or "")
@@ -2335,16 +2337,25 @@ def repo_observe(text: str, repo: Path, tag: str = "", member: str = "") -> str:
     plugin_calls = {"find": finds, "digest": digests, "fetch": fetchs,
                     "windows": windows_l, "ssize": ssize,
                     "remember": rems, "mrd": mrds, "shop": shops}
-    # 识屏（2026-12-27 老板「他们需要能识屏」）：不只截图，直接给屏幕上的文字，
-    # 成员才能真的"看懂老板屏幕在讲什么"。只读，截下来的图留在 D 盘备查。
+    # 识屏/识图（2026-12-28 多模态升级）：屏幕走 OCR + 图像结构/人脸/二维码分析；
+    # 本机图片走 [[look:路径|问题]]。只读，截下来的图留在 D 盘备查。
     if screens:
         try:
-            import screen as _screen
+            import multimodal as _mm
             for q in screens[:2]:
-                obs.append("### 屏幕\n" + _screen.look(q or ""))
+                obs.append("### 屏幕\n" + _mm.see_screen(q or ""))
             journal("screen_ocr", tag=tag, member=member, n=len(screens))
         except Exception as exc:  # noqa: BLE001
             obs.append(f"### 屏幕\n[失败] {type(exc).__name__}: {exc}")
+    if looks:
+        try:
+            import multimodal as _mm
+            for spec in looks[:2]:
+                parts = (spec.split("|", 1) + [""])[:2]
+                obs.append("### 识图 " + parts[0].strip() + "\n" + _mm.see_image(parts[0].strip(), parts[1].strip()))
+            journal("image_look_tool", tag=tag, member=member, n=len(looks))
+        except Exception as exc:  # noqa: BLE001
+            obs.append(f"### 识图\n[失败] {type(exc).__name__}: {exc}")
     if any(plugin_calls.values()):
         try:
             tp = plugin_layer()
@@ -2569,7 +2580,7 @@ def run_code_agent(t: dict, brief: str) -> tuple[str, dict]:
         "       mrd:corpus 语料体检 ｜ mrd:tok vocab=760 分词检查 ｜ mrd:quant bits=4 量化压缩与误差\n"
         "       mrd:ckpt 检查点体检 ｜ mrd:train steps=10 小步真训练 ｜ mrd:eval n=200 验证集 loss\n"
         "  [[fetch:url]] 取网页/接口文档正文（限 200KB，1 天缓存，拒内网；查不到就说不确定，别编）\n"
-        "  [[screen:]] 截屏存 runtime/screens/ ｜[[windows:]] 列窗口 ｜[[ssize:]] 取分辨率\n"
+        "  [[screen:]] 截屏+OCR+图像结构（存 D:\\AmikaNG\\artifacts\\screen\\）｜[[look:图片路径|关注点]] 识图（OCR+人脸/二维码/主色）｜[[windows:]] 列窗口 ｜[[ssize:]] 取分辨率\n"
         "  [[remember:一句话结论]] 写进你自己的长期记忆（跨任务可见）\n"
         "  [[shell:命令]] 在本机仓库目录跑一条命令（白名单：python/pytest/git/node/npm/dir/type/Get-ChildItem/Get-Content/Select-String；危险命令被拒）\n"
         "【格式硬规则】工具一律写成上面这种单行 [[标签:参数]]，一封回复里可以写多条；"
