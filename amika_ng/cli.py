@@ -313,6 +313,33 @@ def cmd_copilot(args) -> int:
             print("  通道场景：沿用默认免费消费者版参数")
         print("  可用性取决于该微软帐号实际拥有的 Copilot 权益；可用 `copilot ask \"你好\"` 或设置中心『测试对话』验证。")
         return 0
+    if action == "login-browser":
+        from .backends import copilot_direct as cd
+        raw = " ".join(getattr(args, "message", None) or []).strip()
+        res = cd.start_browser_login(None, config, prompt=("none" if raw == "none" else "select_account"))
+        if args.json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+            return 0 if res.get("ok") else 2
+        print("① 在已登录微软帐号的浏览器里打开下面的链接（login-browser none 可免手动选帐户）：")
+        print(f"   {res.get('authorize_url')}")
+        print("② 授权后浏览器会跳到 https://copilot.com/spalanding?code=...&state=...")
+        print("③ 把整条回调地址交给：python -m amika_ng copilot finish-browser \"<回调地址>\"")
+        return 0 if res.get("ok") else 2
+    if action == "finish-browser":
+        from .backends import copilot_direct as cd
+        raw = " ".join(getattr(args, "message", None) or []).strip()
+        if not raw:
+            print("用法：copilot finish-browser <回调地址或 code>")
+            return 2
+        res = cd.complete_browser_login(raw, None, config)
+        if args.json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+            return 0 if res.get("ok") else 2
+        if res.get("ok"):
+            print(f"✓ 已登录 Microsoft Copilot（帐号：{res.get('account') or ''}）；令牌由 broker 客户端签发，可直接连聊天通道")
+            return 0
+        print(f"✗ {res.get('error')}")
+        return 2
     if action == "import-login":
         print("直连引擎不依赖 Edge 浏览器：请直接运行 `python -m amika_ng copilot login` 用设备码登录")
         return 0
@@ -3067,8 +3094,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_service.set_defaults(func=cmd_service)
 
     p_copilot = sub.add_parser(
-        "copilot", help="Microsoft Copilot（自研直连引擎，内置进程，不依赖 Edge / 浏览器）：status / models / use / login / poll / logout / ask")
-    p_copilot.add_argument("action", choices=["status", "models", "use", "login", "poll", "logout", "import-login", "ask", "close"])
+        "copilot", help="Microsoft Copilot（自研直连引擎，内置进程，不依赖 Edge / 浏览器）：status / models / use / login / poll / login-browser / finish-browser / logout / ask")
+    p_copilot.add_argument("action", choices=["status", "models", "use", "login", "poll", "login-browser", "finish-browser", "logout", "import-login", "ask", "close"])
     p_copilot.add_argument("message", nargs="*", help="ask 时发送的话；use 时为模型 id 或名称")
     p_copilot.add_argument("--model", help="ask 时临时指定模型（auto / claude-sonnet-5.5 / claude-opus-5.5 / claude-fable-5 / gpt-6.2-sol / gpt-6.1-sol）")
     p_copilot.add_argument("--config")

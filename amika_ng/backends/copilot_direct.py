@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import logging
 import os
@@ -44,6 +45,7 @@ COPILOT_TYPES = ("copilot", "edge_copilot", "ms_copilot", "microsoft_copilot")
 DEFAULT_URL = "https://copilot.com/"
 TOKEN_REL = "data/copilot/token.json"
 DEVICE_REL = "data/copilot/device_login.json"
+BROWSER_REL = "data/copilot/browser_login.json"
 LEGACY_STATE_REL = "data/copilot/edge.json"
 LEGACY_PROFILE_REL = "data/copilot_edge"
 
@@ -664,6 +666,116 @@ def poll_device_login(root: Optional[str | os.PathLike] = None, cfg: Optional[di
 
 def copilot_poll_login(root: Optional[str | os.PathLike] = None, cfg: Optional[dict] = None) -> dict:
     return poll_device_login(root, cfg)
+
+
+# ====================================================================== 浏览器授权码 + PKCE 登录（broker 客户端）
+# 背景（实测 2026-12-28）：设备码客户端（CLIENT_ID）换来的令牌能拿到 sydney.readwrite 作用域，
+# 但连 Copilot 聊天通道会被 403；只有 copilot.com 网页自己用的 broker 客户端（BROKER_CLIENT_ID）
+# 走「授权码 + PKCE」换到的令牌才能握手成功。SPA 公共客户端不能做设备码，只能在已登录微软帐号的
+# 浏览器里完成一次授权、把回调地址交回来换令牌。
+def _browser_path(root_p: Path) -> Path:
+    return root_p / BROWSER_REL
+
+
+def _pkce_pair() -> tuple[str, str]:
+    """生成 PKCE 的 code_verifier / code_challenge（S256，RFC 7636）。"""
+    verifier = base64.urlsafe_b64encode(os.urandom(48)).decode("ascii").rstrip("=")
+    return verifier, _pkce_challenge(verifier)
+
+
+def _pkce_challenge(verifier: str) -> str:
+    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).decode("ascii").rstrip("=")
+
+
+def build_browser_authorize_url(verifier: str, state: str, *, prompt: str = "select_account") -> str:
+    """拼出 copilot.com 同款 broker 授权链接（含 PKCE challenge，回跳 redirect_uri 为 copilot.com/spalanding）。"""
+    challenge = _pkce_challenge(verifier)
+    query = {
+        "client_id": BROKER_CLIENT_ID,
+        "response_type": "code",
+        "redirect_uri": BROKER_REDIRECT_URI,
+        "scope": CHAT_SCOPE,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "prompt": prompt,
+        "response_mode": "query",
+        "state": state,
+    }
+    return f"{BROKER_AUTHORITY}/oauth2/v2.0/authorize?" + urllib.parse.urlencode(query)
+
+
+def _pkce_pair_from_verifier(verifier: str) -> tuple[str, str]:
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).decode("ascii").rstrip("=")
+    return verifier, challenge
+
+
+def start_browser_login(root: Optional[str | os.PathLike] = None, cfg: Optional[dict] = None, *,
+                        prompt: str = "select_account") -> dict:
+    """生成一次 broker 授权码登录的链接（PKCE），把 verifier/state 暂存到 data/copilot/browser_login.json。
+
+    在已登录微软帐号的浏览器里打开 authorize_url；浏览器回跳到 copilot.com/spalanding?code=...&state=...
+    后，把整条地址或 code 交给 complete_browser_login()。没有浏览器环境时用 prompt="none" 可免手动选帐户。
+    """
+    root_p, _pcfg = _resolve_ctx(root, cfg)
+    verifier, challenge = _pkce_pair()
+    state = base64.urlsafe_b64encode(os.urandom(12)).decode("ascii").rstrip("=")
+    now = time.time()
+    _write_json(_browser_path(root_p), {"verifier": verifier, "state": state, "created_at": now,
+                                        "expires_at": now + 600})
+    url = build_browser_authorize_url(verifier, state, prompt=prompt)
+    return {"ok": True, "state": state, "authorize_url": url, "redirect_uri": BROKER_REDIRECT_URI,
+            "expires_in": 600,
+            "instructions": ("在已登录微软帐号的浏览器里打开 authorize_url；跳转到 copilot.com/spalanding?code=... 后，"
+                             "把整条回调地址（或其中的 code）交给 complete_browser_login()。")}
+
+
+def _extract_auth_code(code_or_url: str) -> tuple[str, str]:
+    """入参可以是整条回调 URL，也可以只是 code；返回 (code, state)。"""
+    raw = str(code_or_url or "").strip()
+    if "code=" in raw and ("?" in raw or "&" in raw):
+        query = urllib.parse.urlsplit(raw).query if "://" in raw else raw.split("?", 1)[-1]
+        parsed = urllib.parse.parse_qs(query)
+        return (parsed.get("code") or [""])[0], (parsed.get("state") or [""])[0]
+    return raw, ""
+
+
+def complete_browser_login(code_or_url: str, root: Optional[str | os.PathLike] = None,
+                           cfg: Optional[dict] = None, *, fallback_account: str = "") -> dict:
+    """用 broker 授权码换令牌并保存（client_id 记为 BROKER_CLIENT_ID，后续 refresh 自动续期）。"""
+    root_p, pcfg = _resolve_ctx(root, cfg)
+    pending = _read_json(_browser_path(root_p))
+    if not pending or not pending.get("verifier"):
+        return {"ok": False, "state": "error",
+                "error": "没有进行中的浏览器授权登录；请先调用 start_browser_login 生成授权链接"}
+    code, state = _extract_auth_code(code_or_url)
+    if not code:
+        return {"ok": False, "state": "error", "error": "没有从回调地址里解析到授权码 code"}
+    if pending.get("state") and state and state != pending["state"]:
+        return {"ok": False, "state": "error", "error": "回调里的 state 与本次登录的 state 不一致，已拒绝换取令牌"}
+    acct = str(fallback_account or pcfg.get("account") or "").strip()
+    status, body = _http_post_form(BROKER_AUTHORITY + "/oauth2/v2.0/token", {
+        "client_id": BROKER_CLIENT_ID,
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": BROKER_REDIRECT_URI,
+        "code_verifier": pending["verifier"],
+    })
+    if status != 200 or not body.get("access_token"):
+        detail = body.get("error_description") or body.get("error") or f"HTTP {status}"
+        return {"ok": False, "state": "error", "error": f"浏览器授权换令牌失败：{str(detail)[:300]}"}
+    token = parse_token_response(body, acct)
+    if not token or not token.get("oid"):
+        return {"ok": False, "state": "error",
+                "error": "微软已返回令牌，但无法解析帐号标识（oid）；请确认登录的是个人微软帐号"}
+    token["client_id"] = BROKER_CLIENT_ID
+    token["account"] = token.get("account") or acct
+    save_token(root_p, token)
+    try:
+        _browser_path(root_p).unlink()
+    except OSError:
+        pass
+    return {"ok": True, "state": "ready", "state_label": STATE_LABELS["ready"],
+            "account": token["account"], "token_expires_at": token.get("expires_at")}
 
 
 def open_login_window(root: Optional[str | os.PathLike] = None, cfg: Optional[dict] = None,
@@ -1556,6 +1668,7 @@ __all__ = [
     "WsError", "WsClosed", "parse_token_response", "load_token", "save_token", "refresh_access_token",
     "ensure_access_token", "start_device_login", "poll_device_login", "device_login_status",
     "copilot_poll_login", "open_login_window", "copilot_sign_out", "copilot_status", "close_browser",
+    "start_browser_login", "complete_browser_login", "build_browser_authorize_url",
     "import_edge_login", "flatten_messages", "chat_frame", "build_chat_url", "encode_record", "ask",
     "AUTO_MODEL", "COPILOT_MODELS", "SCENARIO_FREE", "SCENARIO_INCLUDED", "SCENARIO_PAID",
     "LICENSE_FREE", "LICENSE_INCLUDED", "LICENSE_PAID",
