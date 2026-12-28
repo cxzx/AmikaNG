@@ -73,7 +73,7 @@ class ProviderRouter:
                 merged = dict(item)
                 merged.setdefault("timeout_s", 120)
                 backends.append(OpenAICompatBackend(name or "openai", merged))
-            elif ptype in ("copilot", "edge_copilot", "ms_copilot", "microsoft_copilot"):
+            elif ptype in ("copilot", "ms_copilot", "microsoft_copilot"):
                 from .backends.copilot_direct import CopilotDirectBackend
                 merged = dict(item)
                 merged.setdefault("timeout_s", 180)

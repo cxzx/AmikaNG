@@ -157,7 +157,7 @@ def _copilot_provider(config: dict):
     """找到（或 None）配置里的 Microsoft Copilot provider 字典。"""
     for p in config.get("providers") or []:
         if isinstance(p, dict) and (p.get("name") == "copilot" or
-                                    str(p.get("type") or "").lower() in ("copilot", "edge_copilot", "ms_copilot")):
+                                    str(p.get("type") or "").lower() in ("copilot", "ms_copilot")):
             return p
     return None
 

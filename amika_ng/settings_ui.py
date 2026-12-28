@@ -224,7 +224,7 @@ def form_from_config(cfg: dict) -> dict:
     copilot = _find_provider(providers, COPILOT_PROVIDER_NAME) or {}
     if not copilot:
         for item in providers:
-            if isinstance(item, dict) and str(item.get("type") or "").lower() in ("copilot", "edge_copilot", "ms_copilot"):
+            if isinstance(item, dict) and str(item.get("type") or "").lower() in ("copilot", "ms_copilot"):
                 copilot = item
                 break
     local_on = bool(local.get("enabled", True)) or not (api or copilot)
@@ -351,7 +351,7 @@ def apply_form(cfg: dict, form: dict) -> dict:
     copilot = _find_provider(providers, COPILOT_PROVIDER_NAME)
     if copilot is None:
         for item in providers:
-            if str(item.get("type") or "").lower() in ("copilot", "edge_copilot", "ms_copilot"):
+            if str(item.get("type") or "").lower() in ("copilot", "ms_copilot"):
                 copilot = item
                 break
     if copilot is None:

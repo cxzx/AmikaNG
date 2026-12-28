@@ -39,14 +39,14 @@ from .. import netguard
 log = logging.getLogger("amika_ng.copilot")
 
 PROVIDER_NAME = "copilot"
-COPILOT_TYPES = ("copilot", "edge_copilot", "ms_copilot", "microsoft_copilot")
+COPILOT_TYPES = ("copilot", "ms_copilot", "microsoft_copilot")
 DEFAULT_URL = "https://copilot.com/"
 TOKEN_REL = "data/copilot/token.json"
 BROWSER_REL = "data/copilot/browser_login.json"
 
 # ------------------------------------------------------------------ OAuth（copilot.com 网页同款 broker 客户端，SPA + PKCE）
 # 只有 copilot.com 网页自己用的 broker 客户端换到的令牌才能连上 substrate.office.com 的
-# Copilot 聊天通道（实测：公共设备码客户端的令牌会被通道 403，该流程已移除）。
+# Copilot 聊天通道（实测：旧的公共客户端流程换到的令牌会被通道 403，该流程已移除）。
 BROKER_CLIENT_ID = "4765445b-32c6-49b0-83e6-1d93765276ca"
 BROKER_REDIRECT_URI = "https://copilot.com/spalanding"
 BROKER_AUTHORITY = "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad"
@@ -542,8 +542,8 @@ def ensure_access_token(root: Optional[str | os.PathLike], cfg: Optional[dict] =
 
 # ====================================================================== 浏览器授权码 + PKCE 登录（broker 客户端）
 # 实测 2026-12-28：只有 copilot.com 网页用的 broker 客户端（BROKER_CLIENT_ID，SPA + PKCE）
-# 换到的令牌才能连上 substrate.office.com 的 Copilot 聊天通道；公共设备码客户端的令牌会被 403。
-# SPA 客户端不支持设备码流程：在已登录微软帐号的浏览器里完成一次授权、把回跳地址交回来换令牌。
+# 换到的令牌才能连上 substrate.office.com 的 Copilot 聊天通道；旧公共客户端流程的令牌会被 403。
+# 统一走浏览器授权码 + PKCE：在已登录微软帐号的浏览器里完成一次授权、把回跳地址交回来换令牌。
 def _browser_path(root_p: Path) -> Path:
     return root_p / BROWSER_REL
 
