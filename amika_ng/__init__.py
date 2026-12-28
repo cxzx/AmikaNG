@@ -11,8 +11,8 @@
        显存阶梯 / SSE 流式，不再依赖 llama-cpp-python）；Windows ML 运行时（onnxruntime-directml）
        收编到程序私有目录 runtime/pydeps；原生 Win32 托盘（0.5.0 起无 pystray / Pillow）；
        写入 Windows 后台进程（系统服务 / 当前用户登录自启动）。
-0.6.1：接入 Microsoft Copilot（自研直连引擎 copilot_direct：OAuth 2.0 设备码登录微软帐号 + 直连
-       Copilot 官方 SignalR WebSocket 聊天通道；完整内置在 AmikaNG 进程里，不依赖 Edge / 浏览器 / 子进程，
+0.6.1：接入 Microsoft Copilot（自研直连引擎 copilot_direct：OAuth 2.0 浏览器授权码 + PKCE 登录微软帐号 + 直连
+       Copilot 官方 SignalR WebSocket 聊天通道；完整内置在 AmikaNG 进程里，不依赖 Edge / 子进程，
        零第三方依赖；设置中心 AI 接口可直接登录微软帐号并作为 AI 推理后端使用）。
 0.6.2：离线同传高精度模块落地（highprec.py：两遍识别 + 热词/术语注入 ASR/翻译 + 关键信息保护自动重译
        + 回译复核重试 + 领域记忆上下文 + 人工修正写回术语表）；全语种扩展（whisper 全部 100 种语言/方言，

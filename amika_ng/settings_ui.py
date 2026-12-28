@@ -62,8 +62,8 @@ LIVE2D_RENDERER_LABELS = {"auto": "自动（OpenGL GPU → 软件 3D → 2D）",
                           "soft": "软件 3D（CPU 光栅化）", "2d": "2D GDI 平面（兜底）"}
 _COPILOT_STATE_TEXT = {
     "ready": "已登录，可直连对话（无浏览器 / 无窗口）",
-    "need_login": "未登录：请在设置中心『AI 接口』的 Microsoft Copilot 区域填微软帐号并点『登录此微软帐号』",
-    "signing_in": "等待完成微软帐号登录（设备码）",
+    "need_login": "未登录：请在设置中心『AI 接口』的 Microsoft Copilot 区域点『登录此微软帐号』（浏览器授权登录）",
+    "signing_in": "等待完成浏览器授权登录（打开授权链接并把回调地址交回 AmikaNG）",
     "loading": "正在连接 Microsoft Copilot…",
     "not_started": "尚未登录（首次使用需在设置中心登录一次）",
 }
@@ -857,15 +857,15 @@ class SettingsWindow:
         self.lbl_api_result = ttk.Label(self.frm_api, text="", wraplength=760)
         self.lbl_api_result.grid(row=3, column=1, columnspan=3, sticky="w", padx=8, pady=(8, 0))
 
-        # ---- Microsoft Copilot（自研直连引擎 · 不依赖浏览器/Edge） ----
-        self.frm_copilot = ttk.LabelFrame(self.tab_ai, text=" Microsoft Copilot（自研直连引擎 · 你的微软帐号 · 不依赖 Edge / 浏览器） ", padding=12)
+        # ---- Microsoft Copilot（自研直连引擎） ----
+        self.frm_copilot = ttk.LabelFrame(self.tab_ai, text=" Microsoft Copilot（自研直连引擎 · 你的微软帐号） ", padding=12)
         self.frm_copilot.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(12, 0))
         self.frm_copilot.columnconfigure(1, weight=1)
         ttk.Label(self.frm_copilot,
-                  text="原理：AmikaNG 自研的 Copilot 直连引擎，直接内置在 AmikaNG 进程里（纯 Python 标准库线程，零第三方依赖，"
-                       "不启动、不依赖任何浏览器 / Edge / 窗口 / 子进程）："
-                       "① 登录用 OAuth 2.0 设备码流程——点『登录此微软帐号』后这里会显示 8 位验证码，你在手机或任意电脑打开微软验证码页登录一次即可，"
-                       "AmikaNG 后台自动保存并续期令牌（私有文件 data\\copilot\\token.json）；"
+                  text="原理：AmikaNG 自研的 Copilot 直连引擎，直接内置在 AmikaNG 进程里（纯 Python 标准库线程，零第三方依赖，不启动后台进程）："
+                       "① 登录用 OAuth 2.0 浏览器授权码 + PKCE——点『登录此微软帐号』后生成授权链接，在浏览器里用微软帐号同意授权，"
+                       "把跳转后的地址（https://copilot.com/spalanding?code=...）粘回来点『完成登录』即可，"
+                       "AmikaNG 自动保存并续期令牌（私有文件 data\\copilot\\token.json）；"
                        "② 对话由进程内的直连引擎走 Copilot 官方聊天通道（SignalR WebSocket）流式返回，作为与本地模型 / 外部 API 并列的 AI 推理后端接入网关、对话、翻译和纪要，无需 API Key。",
                   wraplength=840, foreground="#555", justify="left").grid(row=0, column=0, columnspan=4, sticky="w")
         self.var_copilot_url = tk.StringVar(value=f.get("copilot_url") or DEFAULT_COPILOT_URL)
@@ -897,18 +897,24 @@ class SettingsWindow:
         ttk.Label(self.frm_copilot, text="微软帐号").grid(row=4, column=0, sticky="w", pady=(2, 4))
         self.var_copilot_account = tk.StringVar(value=f.get("copilot_account") or "")
         ttk.Entry(self.frm_copilot, textvariable=self.var_copilot_account, width=36).grid(row=4, column=1, sticky="w", padx=8, pady=(2, 4))
-        ttk.Label(self.frm_copilot, text="填写要登录的微软帐号（邮箱，如 xxx@outlook.com）；登录时在微软验证码页用该帐号确认，留空则在验证码页自行选择帐号",
+        ttk.Label(self.frm_copilot, text="留作帐号标识备注（浏览器授权时以你实际登录的微软帐号为准）",
                   foreground="#777").grid(row=4, column=2, columnspan=2, sticky="w", pady=(2, 4))
         self.lbl_copilot_status = ttk.Label(self.frm_copilot, text="登录状态：未检查", wraplength=840, foreground="#1a4f8b")
         self.lbl_copilot_status.grid(row=5, column=0, columnspan=4, sticky="w", pady=(4, 6))
+        # 浏览器授权回调地址：点『登录此微软帐号』生成授权链接，授权后把回调地址粘回来点『完成登录』
+        ttk.Label(self.frm_copilot, text="授权回调地址").grid(row=6, column=0, sticky="w", pady=(2, 4))
+        self.var_copilot_callback = tk.StringVar(value="")
+        self.ent_copilot_callback = ttk.Entry(self.frm_copilot, textvariable=self.var_copilot_callback, width=64)
+        self.ent_copilot_callback.grid(row=6, column=1, columnspan=2, sticky="ew", padx=8, pady=(2, 4))
+        ttk.Button(self.frm_copilot, text="完成登录", command=self._copilot_finish_login).grid(row=6, column=3, sticky="w", pady=(2, 4))
         bar_c = ttk.Frame(self.frm_copilot)
-        bar_c.grid(row=6, column=0, columnspan=4, sticky="w", pady=(2, 0))
+        bar_c.grid(row=7, column=0, columnspan=4, sticky="w", pady=(2, 0))
         ttk.Button(bar_c, text="登录此微软帐号", command=self._copilot_login).pack(side="left")
         ttk.Button(bar_c, text="退出登录 / 切换帐号", command=self._copilot_logout).pack(side="left", padx=(8, 0))
         ttk.Button(bar_c, text="检查登录状态", command=self._copilot_refresh).pack(side="left", padx=(8, 0))
         ttk.Button(bar_c, text="测试对话", command=self._copilot_test).pack(side="left", padx=(8, 0))
         self.lbl_copilot_result = ttk.Label(self.frm_copilot, text="", wraplength=840, foreground="#444")
-        self.lbl_copilot_result.grid(row=7, column=0, columnspan=4, sticky="w", pady=(6, 0))
+        self.lbl_copilot_result.grid(row=8, column=0, columnspan=4, sticky="w", pady=(6, 0))
 
         self.lbl_ai_note = ttk.Label(self.tab_ai, text="", foreground="#1a6b2d", wraplength=860)
         self.lbl_ai_note.grid(row=5, column=0, columnspan=3, sticky="w", pady=(12, 0))
@@ -931,7 +937,7 @@ class SettingsWindow:
         self.lbl_ai_note.configure(
             text=self._T("当前：内置自研模型 —— 全部推理在本机完成（Amika-Super + NumPy 主核），断网可用，数据不出本机。")
             if mode == "local" else
-            self._T("当前：Microsoft Copilot（自研接入）—— 已融入 AmikaNG 的 AI 推理后端，和本地模型 / 外部 API 用法一致；在下方填好微软帐号并点『登录此微软帐号』登录一次即可（之后长期自动保持）。")
+            self._T("当前：Microsoft Copilot（自研接入）—— 已融入 AmikaNG 的 AI 推理后端，和本地模型 / 外部 API 用法一致；点下方『登录此微软帐号』完成浏览器授权登录一次即可（之后长期自动保持）。")
             if mode == "copilot" else
             self._T("当前：外部接口 —— 请求将发送到上面配置的服务商；本地模型仍可用于离线同传兜底。"))
 
@@ -998,66 +1004,70 @@ class SettingsWindow:
         threading.Thread(target=work, daemon=True, name="amika-copilot-status").start()
 
     def _copilot_login(self) -> None:
-        """设备码登录：在设置里直接显示验证码，用户用手机/任意浏览器登录一次，全程不打开浏览器窗口。"""
-        acct = self.var_copilot_account.get().strip()
-        who = self._T("微软帐号 {account}", account=acct) if acct else self._T("你的微软帐号")
-        cancel = threading.Event()
-        self._copilot_login_cancel = cancel
-        self.lbl_copilot_result.configure(
-            text=self._T("正在向微软申请登录验证码（设备码登录 {who}，不打开任何窗口 / 不依赖 Edge）…", who=who),
-            foreground="#444")
-        _tmp, pcfg = self._copilot_ctx()
+        """浏览器授权登录：生成授权链接并复制到剪贴板；用户在浏览器里同意授权后把回调地址粘回来点『完成登录』。"""
+        self.lbl_copilot_result.configure(text=self._T("正在生成微软授权链接…"), foreground="#444")
 
         def work():
             try:
                 from .backends import copilot_edge as ce
-                res = ce.open_login_window(self.root_dir, {"providers": [pcfg]}, account=acct, wait_ready_s=0.0)
+                _tmp, pcfg = self._copilot_ctx()
+                res = ce.start_browser_login(self.root_dir, {"providers": [pcfg]})
                 if not res.get("ok"):
-                    msg, color = self._T("登录失败：{detail}", detail=res.get("error")), "#b3261e"
-                    self._post(lambda: (self.lbl_copilot_result.configure(text=msg, foreground=color),
-                                        self.lbl_copilot_status.configure(text=self._T("登录状态：未登录"), foreground=color)))
+                    msg = self._T("登录失败：{detail}", detail=res.get("error"))
+                    self._post(lambda: self.lbl_copilot_result.configure(text=msg, foreground="#b3261e"))
                     return
-                code = res.get("user_code") or ""
-                uri = res.get("verification_uri") or "https://www.microsoft.com/link"
-                mins = max(1, int(round(float(res.get("expires_in") or 900) / 60.0)))
-                msg = self._T("① 在手机或任意电脑打开 {uri}  ② 输入验证码 {code}  ③ 用{who}登录并确认授权（{minutes} 分钟内有效）。完成后这里会自动显示“已登录”，无需再点其他按钮。",
-                              uri=uri, code=code, who=who, minutes=mins)
+                url = res.get("authorize_url") or ""
+                try:
+                    self._post(lambda: (self.clipboard_clear(), self.clipboard_append(url)))
+                except Exception:
+                    pass
+                msg = self._T("① 在已登录微软帐号的浏览器里打开授权链接（已复制到剪贴板）：{url}\n② 同意后浏览器会跳到 https://copilot.com/spalanding?code=...&state=...\n③ 把整条跳转地址粘贴到『授权回调地址』输入框，再点『完成登录』（10 分钟内有效）。",
+                              url=url)
                 self._post(lambda: (self.lbl_copilot_result.configure(text=msg, foreground="#1a4f8b"),
                                     self.lbl_copilot_status.configure(
-                                        text=self._T("登录状态：等待完成设备码登录（验证码 {code}）", code=code),
-                                        foreground="#1a4f8b")))
-                deadline = time.time() + float(res.get("expires_in") or 900)
-                interval = max(2.0, float(res.get("interval") or 5))
-                while time.time() < deadline and not cancel.is_set():
-                    time.sleep(min(interval, 5.0))
-                    if cancel.is_set():
-                        return
-                    out = ce.copilot_poll_login(self.root_dir, {"providers": [pcfg]})
-                    st = out.get("state")
-                    if st == "ready":
-                        acc = out.get("account") or acct
-                        suffix = self._T("（帐号：{account}）", account=acc) if acc else ""
-                        ok_msg = self._T("✓ 已登录 Microsoft Copilot{account_suffix}。直连引擎内置在 AmikaNG 进程里，不依赖 Edge / 浏览器；可以点『测试对话』验证",
-                                         account_suffix=suffix)
-                        self._post(lambda: (self.lbl_copilot_result.configure(text=ok_msg, foreground="#1a6b2d"),
-                                            self.lbl_copilot_status.configure(
-                                                text=self._T("登录状态：已登录，可直连对话（无浏览器 / 无窗口）"),
-                                                foreground="#1a6b2d")))
-                        return
-                    if not out.get("ok"):
-                        err = out.get("error") or self._T("登录失败：{detail}", detail="")
-                        self._post(lambda: (self.lbl_copilot_result.configure(
-                                                text=self._T("登录未完成：{detail}", detail=err), foreground="#b3261e"),
-                                            self.lbl_copilot_status.configure(text=self._T("登录状态：未登录"), foreground="#b3261e")))
-                        return
-                if not cancel.is_set():
-                    self._post(lambda: self.lbl_copilot_result.configure(
-                        text=self._T("登录验证码已超时，请重新点『登录此微软帐号』获取新验证码"), foreground="#b3261e"))
+                                        text=self._T("登录状态：等待完成浏览器授权登录"), foreground="#1a4f8b")))
             except Exception as exc:
                 msg = self._T("登录失败：{detail}", detail=f"{type(exc).__name__}: {exc}")
                 self._post(lambda: self.lbl_copilot_result.configure(text=msg, foreground="#b3261e"))
 
         threading.Thread(target=work, daemon=True, name="amika-copilot-login").start()
+
+    def _copilot_finish_login(self) -> None:
+        """用粘贴回来的回调地址（或其中的 code）完成浏览器授权登录。"""
+        raw = (self.var_copilot_callback.get() or "").strip()
+        if not raw:
+            self.lbl_copilot_result.configure(
+                text=self._T("请先点『登录此微软帐号』打开授权链接，再把跳转后的地址粘贴到『授权回调地址』输入框"),
+                foreground="#b3261e")
+            return
+        self.lbl_copilot_result.configure(text=self._T("正在用授权码换取令牌…"), foreground="#444")
+
+        def work():
+            try:
+                from .backends import copilot_edge as ce
+                _tmp, pcfg = self._copilot_ctx()
+                out = ce.complete_browser_login(raw, self.root_dir, {"providers": [pcfg]})
+                if out.get("ok"):
+                    acc = out.get("account") or ""
+                    suffix = self._T("（帐号：{account}）", account=acc) if acc else ""
+                    ok_msg = self._T("✓ 已登录 Microsoft Copilot{account_suffix}。直连引擎内置在 AmikaNG 进程里；可以点『测试对话』验证",
+                                     account_suffix=suffix)
+                    self._post(lambda: (self.lbl_copilot_result.configure(text=ok_msg, foreground="#1a6b2d"),
+                                        self.lbl_copilot_status.configure(
+                                            text=self._T("登录状态：已登录，可直连对话（无浏览器 / 无窗口）"),
+                                            foreground="#1a6b2d"),
+                                        self.var_copilot_callback.set("")))
+                    return
+                err = out.get("error") or self._T("登录失败：{detail}", detail="")
+                msg = self._T("登录未完成：{detail}", detail=err)
+                self._post(lambda: (self.lbl_copilot_result.configure(text=msg, foreground="#b3261e"),
+                                    self.lbl_copilot_status.configure(
+                                        text=self._T("登录状态：未登录"), foreground="#b3261e")))
+            except Exception as exc:
+                msg = self._T("登录失败：{detail}", detail=f"{type(exc).__name__}: {exc}")
+                self._post(lambda: self.lbl_copilot_result.configure(text=msg, foreground="#b3261e"))
+
+        threading.Thread(target=work, daemon=True, name="amika-copilot-finish-login").start()
 
     def _copilot_logout(self) -> None:
         try:
@@ -1074,7 +1084,7 @@ class SettingsWindow:
                 from .backends import copilot_edge as ce
                 res = ce.copilot_sign_out(self.root_dir, {"providers": [pcfg]})
                 if res.get("ok"):
-                    msg, color = (self._T("✓ 已退出登录并删除本地保存的 Copilot 令牌；在『微软帐号』里填另一个帐号再点『登录此微软帐号』即可切换"), "#1a6b2d")
+                    msg, color = (self._T("✓ 已退出登录并删除本地保存的 Copilot 令牌；再点『登录此微软帐号』在浏览器里换一个微软帐号授权即可切换"), "#1a6b2d")
                     st_txt = self._T("登录状态：已退出，需要重新登录")
                 else:
                     msg, color = self._T("退出失败：{detail}", detail=res.get("error")), "#b3261e"

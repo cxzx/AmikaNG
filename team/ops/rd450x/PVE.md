@@ -100,5 +100,5 @@ cd /home/terry/AmikaTest/team && python3 -m venv .venv && .venv/bin/pip install 
 ## 六、先别做的事
 
 - 不要在容器里接 DeepSeek 无头浏览器（Windows 的 msedge + 登录档案在 Linux 上不成立，要重做 Playwright + 重新登录）
-- 不要切 Copilot 主通道（登录态在笔记本浏览器档案里，切之前要挑你在电脑前的时间重新过设备码）
+- 不要切 Copilot 主通道（登录态在笔记本浏览器档案里，切之前要挑你在电脑前的时间重新走一遍浏览器授权）
 - 不要把 36 盘位、GPU、万兆一起搞进来——这台机器现在的任务只有一个：让团队 24 小时不停

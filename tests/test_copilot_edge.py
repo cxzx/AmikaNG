@@ -1,6 +1,6 @@
 """Microsoft Copilot 自研直连引擎（copilot_direct）单元测试。
 
-覆盖：消息压平、令牌解析/刷新、设备码登录流程、SignalR 协议解析、WebSocket 握手与收发、
+覆盖：消息压平、令牌解析/刷新、SignalR 协议解析、WebSocket 握手与收发、
 后端 chat / stream_chat / 令牌过期自动续期重试、状态与退出登录、路由与设置表单集成。
 """
 import base64
@@ -48,7 +48,7 @@ def save_valid_token(root, **overrides) -> dict:
         "refresh_token": "ref-1",
         "oid": "oid-12345678",
         "account": "user@outlook.com",
-        "client_id": cd.CLIENT_ID,
+        "client_id": cd.BROKER_CLIENT_ID,
         "expires_at": now + 3600,
         "saved_at": now,
     }
@@ -115,9 +115,9 @@ class FlattenTests(unittest.TestCase):
             {"role": "assistant", "content": "第一答"},
             {"role": "user", "content": "第二问"},
         ])
-        self.assertIn("【对话历史】", out)
+        self.assertIn("【较早的消息·只需理解，不必逐条回应】", out)
         self.assertIn("助手：第一答", out)
-        self.assertIn("【当前用户消息】", out)
+        self.assertIn("【需要你回复的这一条】", out)
         self.assertIn("第二问", out)
 
     def test_list_content_and_truncate(self):
@@ -179,7 +179,7 @@ class TokenTests(unittest.TestCase):
                 self.assertEqual(url, cd.TOKEN_URL)
                 self.assertEqual(data["grant_type"], "refresh_token")
                 self.assertEqual(data["refresh_token"], "ref-1")
-                self.assertEqual(data["client_id"], cd.CLIENT_ID)
+                self.assertEqual(data["client_id"], cd.BROKER_CLIENT_ID)
             self.assertEqual(got["access_token"], "at-new")
             self.assertEqual(cd.load_token(tmp)["access_token"], "at-new")
             self.assertEqual(cd.load_token(tmp)["refresh_token"], "rt-new")
@@ -196,90 +196,6 @@ class TokenTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(BackendUnavailable):
                 cd.ensure_access_token(tmp, None)
-
-
-class DeviceLoginTests(unittest.TestCase):
-    DEVICE_RESP = {
-        "device_code": "dc-1", "user_code": "ABCD-EFGH", "verification_uri": "https://www.microsoft.com/link",
-        "expires_in": 900, "interval": 5, "message": "go to link",
-    }
-
-    def test_start_device_login_writes_pending(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.object(cd, "_http_post_form", return_value=(200, self.DEVICE_RESP)) as http:
-                res = cd.start_device_login(tmp, None, account="a@outlook.com")
-                http.assert_called_once_with(cd.DEVICECODE_URL, {"client_id": cd.CLIENT_ID, "scope": cd.CHAT_SCOPE})
-            self.assertTrue(res["ok"])
-            self.assertEqual(res["user_code"], "ABCD-EFGH")
-            self.assertEqual(res["verification_uri"], "https://www.microsoft.com/link")
-            self.assertEqual(res["state"], "signing_in")
-            self.assertGreaterEqual(res["interval"], 5)
-            st = cd.copilot_status(tmp, None)
-            self.assertTrue(st["pending_login"])
-            self.assertEqual(st["state"], "signing_in")
-            self.assertIn("ABCD-EFGH", st["state_label"])
-            self.assertFalse(st["logged_in"])
-
-    def test_start_device_login_error(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.object(cd, "_http_post_form", return_value=(401, {"error_description": "bad client"})):
-                res = cd.start_device_login(tmp, None)
-            self.assertFalse(res["ok"])
-            self.assertIn("bad client", res["error"])
-
-    def test_poll_pending_then_ready(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.object(cd, "_http_post_form", return_value=(200, self.DEVICE_RESP)):
-                cd.start_device_login(tmp, None, account="a@outlook.com")
-            with mock.patch.object(cd, "_http_post_form", return_value=(400, {"error": "authorization_pending"})):
-                out = cd.poll_device_login(tmp, None)
-            self.assertEqual(out["state"], "signing_in")
-            self.assertTrue(out["ok"])
-            token_body = {"access_token": "at", "refresh_token": "rt", "expires_in": 3600,
-                          "id_token": make_jwt({"oid": "oid-9", "preferred_username": "a@outlook.com"})}
-            with mock.patch.object(cd, "_http_post_form", return_value=(200, token_body)) as http:
-                out = cd.poll_device_login(tmp, None)
-                _, data = http.call_args[0]
-                self.assertEqual(data["grant_type"], "urn:ietf:params:oauth:grant-type:device_code")
-                self.assertEqual(data["device_code"], "dc-1")
-            self.assertEqual(out["state"], "ready")
-            self.assertEqual(out["account"], "a@outlook.com")
-            tok = cd.load_token(tmp)
-            self.assertEqual((tok["access_token"], tok["oid"], tok["client_id"]), ("at", "oid-9", cd.CLIENT_ID))
-            self.assertFalse((cd._device_path(cd.Path(tmp))).exists())
-            st = cd.copilot_status(tmp, None)
-            self.assertTrue(st["logged_in"])
-            self.assertEqual(st["state"], "ready")
-            self.assertTrue(st["has_refresh_token"])
-
-    def test_poll_expired_and_declined(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.object(cd, "_http_post_form", return_value=(200, self.DEVICE_RESP)):
-                cd.start_device_login(tmp, None)
-            with mock.patch.object(cd, "_http_post_form", return_value=(400, {"error": "expired_token"})):
-                out = cd.poll_device_login(tmp, None)
-            self.assertFalse(out["ok"])
-            self.assertEqual(out["state"], "expired")
-            with mock.patch.object(cd, "_http_post_form", return_value=(200, self.DEVICE_RESP)):
-                cd.start_device_login(tmp, None)
-            with mock.patch.object(cd, "_http_post_form", return_value=(400, {"error": "authorization_declined"})):
-                out = cd.poll_device_login(tmp, None)
-            self.assertEqual(out["state"], "declined")
-
-    def test_open_login_window_wait_ready(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            token_body = {"access_token": "at", "refresh_token": "rt", "expires_in": 3600,
-                          "id_token": make_jwt({"oid": "oid-9", "preferred_username": "a@outlook.com"})}
-            seq = [(200, self.DEVICE_RESP), (400, {"error": "authorization_pending"}), (200, token_body)]
-
-            def fake_post(url, data, **kw):
-                return seq.pop(0)
-
-            with mock.patch.object(cd, "_http_post_form", side_effect=fake_post), \
-                    mock.patch.object(cd.time, "sleep"):
-                res = cd.open_login_window(tmp, None, wait_ready_s=20)
-            self.assertEqual(res["state"], "ready")
-            self.assertIsNone(res.get("error"))
 
 
 class TurnParserTests(unittest.TestCase):
@@ -573,34 +489,33 @@ class StateTests(unittest.TestCase):
             self.assertFalse(info["logged_in"])
             self.assertEqual(info["state"], "need_login")
             self.assertEqual(info["transport"], "direct_ws")
-            self.assertEqual(info["login_mode"], "device_code")
+            self.assertEqual(info["login_mode"], "browser_pkce")
             self.assertFalse(info["browser_running"])
 
     def test_sign_out_removes_token_and_pending(self):
         with tempfile.TemporaryDirectory() as tmp:
             save_valid_token(tmp)
-            cd.start_device_login(tmp, None) if False else None
-            (cd.Path(tmp) / cd.DEVICE_REL).parent.mkdir(parents=True, exist_ok=True)
-            (cd.Path(tmp) / cd.DEVICE_REL).write_text(json.dumps({"device_code": "x", "expires_at": time.time() + 100}), encoding="utf-8")
-            legacy = cd.Path(tmp) / cd.LEGACY_PROFILE_REL
-            legacy.mkdir(parents=True, exist_ok=True)
-            (legacy / "cookie").write_text("x", encoding="utf-8")
+            bp = cd.Path(tmp) / cd.BROWSER_REL
+            bp.parent.mkdir(parents=True, exist_ok=True)
+            bp.write_text(json.dumps({"verifier": "v", "state": "s", "expires_at": time.time() + 600}), encoding="utf-8")
             res = ce.copilot_sign_out(tmp, None)
             self.assertTrue(res["ok"])
             self.assertTrue(res["signed_out"])
             self.assertFalse(cd._token_path(cd.Path(tmp)).exists())
-            self.assertFalse((cd.Path(tmp) / cd.DEVICE_REL).exists())
-            self.assertFalse(legacy.exists())
+            self.assertFalse(bp.exists())
             self.assertEqual(cd.copilot_status(tmp, None)["state"], "need_login")
 
-    def test_noop_compat_helpers(self):
+    def test_pending_browser_login_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertTrue(ce.close_browser(tmp, None)["ok"])
-            self.assertFalse(ce.import_edge_login(tmp, None)["ok"])
+            cd.start_browser_login(tmp, None)
+            st = cd.copilot_status(tmp, None)
+            self.assertEqual(st["state"], "signing_in")
+            self.assertTrue(st["pending_login"])
+            self.assertFalse(st["logged_in"])
             self.assertEqual(ce.flatten_messages([{"role": "user", "content": "x"}]), "x")
 
     def test_resolve_ctx_reads_provider(self):
-        root, pcfg = ce._resolve_ctx(None, {"_config_path": os.path.join(tempfile.gettempdir(), "x", "config.json"),
+        root, pcfg = cd._resolve_ctx(None, {"_config_path": os.path.join(tempfile.gettempdir(), "x", "config.json"),
                                             "providers": [{"name": "copilot", "type": "copilot", "url": "https://copilot.com/"}]})
         self.assertEqual(pcfg["name"], "copilot")
         self.assertEqual(root.name, "x")

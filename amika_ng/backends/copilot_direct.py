@@ -1,16 +1,16 @@
-"""Microsoft Copilot 自研直连引擎（纯 Python 标准库，零第三方依赖，不依赖任何浏览器 / Edge）。
+"""Microsoft Copilot 自研直连引擎（纯 Python 标准库，零第三方依赖）。
 
 工作方式（全部在本项目内自研实现）：
-  1. 登录：OAuth 2.0 设备码流程（微软公共客户端，无需浏览器窗口、不读写 Edge 任何数据）。
-     在设置中心『AI 接口 → Microsoft Copilot』里点『登录此微软帐号』，AmikaNG 向微软申请一个验证码，
-     你在手机或任意电脑上打开验证码页登录一次；AmikaNG 后台轮询令牌端点，拿到
-     access_token / refresh_token 后保存在私有文件 data/copilot/token.json。
+  1. 登录：浏览器授权码 + PKCE（copilot.com 网页同款 broker 客户端）。
+     在设置中心『AI 接口 → Microsoft Copilot』点『登录此微软帐号』，AmikaNG 生成授权链接，
+     浏览器里用微软帐号同意授权后，把回跳地址（copilot.com/spalanding?code=...）交回 AmikaNG
+     换取 access_token / refresh_token，保存在私有文件 data/copilot/token.json。
      令牌快到期时用 refresh_token 走纯 HTTP 自动续期，不需要再次登录。
   2. 对话：直连 Copilot 官方聊天通道（SignalR JSON hub WebSocket）
      wss://substrate.office.com/m365Copilot/Chathub/<oid>@<tenant>，
      发送标准 chat 调用帧，按记录分隔符 \\x1e 解析 update / writeAtCursor 增量文本，
      流式返回给网关、对话、翻译、会议纪要等所有模块。
-  3. 不启动任何浏览器窗口 / 后台进程；退出登录只删除本地令牌文件。
+  3. 不启动任何后台进程；退出登录只删除本地令牌文件。
 
 协议常量与帧格式参考公开逆向资料（Windows-Copilot-API，MIT 许可）并在本项目内独立实现。
 """
@@ -22,8 +22,6 @@ import json
 import logging
 import os
 import re
-import shutil
-import socket
 import ssl
 import struct
 import threading
@@ -44,23 +42,15 @@ PROVIDER_NAME = "copilot"
 COPILOT_TYPES = ("copilot", "edge_copilot", "ms_copilot", "microsoft_copilot")
 DEFAULT_URL = "https://copilot.com/"
 TOKEN_REL = "data/copilot/token.json"
-DEVICE_REL = "data/copilot/device_login.json"
 BROWSER_REL = "data/copilot/browser_login.json"
-LEGACY_STATE_REL = "data/copilot/edge.json"
-LEGACY_PROFILE_REL = "data/copilot_edge"
 
-# ------------------------------------------------------------------ OAuth 设备码（微软公共客户端）
-OAUTH_TENANT = "consumers"
-AUTHORITY = f"https://login.microsoftonline.com/{OAUTH_TENANT}/oauth2/v2.0"
-DEVICECODE_URL = f"{AUTHORITY}/devicecode"
-TOKEN_URL = f"{AUTHORITY}/token"
-# 微软公共客户端（设备码流程可用；scopes 指向 Copilot 的 substrate 资源）
-CLIENT_ID = "d3590ed6-52b3-4102-aeff-aad2292ab01c"
-# copilot.com 网页真正使用的 broker 客户端（SPA + PKCE）：用它换到的令牌才能连上
-# substrate.office.com 的 Copilot 聊天通道；设备码客户端换来的令牌会被通道 403。
+# ------------------------------------------------------------------ OAuth（copilot.com 网页同款 broker 客户端，SPA + PKCE）
+# 只有 copilot.com 网页自己用的 broker 客户端换到的令牌才能连上 substrate.office.com 的
+# Copilot 聊天通道（实测：公共设备码客户端的令牌会被通道 403，该流程已移除）。
 BROKER_CLIENT_ID = "4765445b-32c6-49b0-83e6-1d93765276ca"
 BROKER_REDIRECT_URI = "https://copilot.com/spalanding"
 BROKER_AUTHORITY = "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad"
+TOKEN_URL = f"{BROKER_AUTHORITY}/oauth2/v2.0/token"
 TOKEN_ORIGIN = "https://copilot.com"
 CHAT_SCOPE = "https://substrate.office.com/sydney/v2/.default openid profile offline_access"
 TOKEN_REFRESH_MARGIN = 300.0
@@ -181,8 +171,7 @@ AD_PREFERENCES = {
 
 STATE_LABELS = {
     "ready": "已登录，可直连对话（无浏览器 / 无窗口）",
-    "need_login": "未登录：请在设置中心『AI 接口』的 Microsoft Copilot 区域填微软帐号并点『登录此微软帐号』",
-    "signing_in": "等待完成微软帐号登录（设备码）",
+    "need_login": "未登录：请在设置中心『AI 接口』的 Microsoft Copilot 区域点『登录此微软帐号』（浏览器授权登录）",
     "loading": "正在连接 Microsoft Copilot…",
     "not_started": "尚未登录（首次使用需在设置中心登录一次）",
 }
@@ -335,7 +324,7 @@ def resolve_model_routing(model: object = None, *, scenario: Optional[str] = Non
 
 
 class CopilotAuthRequired(BackendUnavailable):
-    """还没有有效的 Copilot 登录令牌（或刷新令牌也已失效），需要重新走设备码登录。"""
+    """还没有有效的 Copilot 登录令牌（或刷新令牌也已失效），需要重新做浏览器授权登录。"""
 
 
 class _AuthExpired(Exception):
@@ -371,10 +360,6 @@ def _resolve_ctx(root: Optional[str | os.PathLike], cfg: Optional[dict]) -> tupl
 
 def _token_path(root: Path) -> Path:
     return root / TOKEN_REL
-
-
-def _device_path(root: Path) -> Path:
-    return root / DEVICE_REL
 
 
 def _read_json(path: Path) -> dict:
@@ -420,16 +405,9 @@ def _http_post_form(url: str, data: dict, *, timeout: float = 30.0,
         "Accept": "application/json",
         "User-Agent": _UA,
     }
-    # Origin 头必须按客户端类型区分：
-    #  * 设备码用的公用客户端（非 SPA）一旦收到 Origin，微软会判定为“跨域换令牌”，返回
-    #    AADSTS90023: Cross-origin token redemption is permitted only for the
-    #    'Single-Page Application' client-type；
-    #  * copilot.com 网页实际使用的 broker 客户端（SPA）反过来强制要求 Origin，
-    #    否则报 invalid_request: Proof Key for Code Exchange is required ...。
-    if str(data.get("client_id") or "") == BROKER_CLIENT_ID:
-        hdrs["Origin"] = TOKEN_ORIGIN
-    elif "/oauth2/v2.0/token" not in url:
-        hdrs["Origin"] = "https://copilot.com"
+    # broker 客户端（SPA）换令牌 / 续期时微软强制要求带 Origin: https://copilot.com，
+    # 否则报 invalid_request: Proof Key for Code Exchange is required ...。
+    hdrs["Origin"] = TOKEN_ORIGIN
     if headers:
         hdrs.update(headers)
     last_err: dict = {}
@@ -524,7 +502,7 @@ def refresh_access_token(root: Optional[str | os.PathLike], token: dict) -> Opti
         return None
     root_p = Path(root) if root is not None else _default_root()
     status, body = _http_post_form(TOKEN_URL, {
-        "client_id": token.get("client_id") or CLIENT_ID,
+        "client_id": BROKER_CLIENT_ID,
         "grant_type": "refresh_token",
         "refresh_token": token["refresh_token"],
         "scope": CHAT_SCOPE,
@@ -539,7 +517,7 @@ def refresh_access_token(root: Optional[str | os.PathLike], token: dict) -> Opti
     renewed["refresh_token"] = renewed.get("refresh_token") or token["refresh_token"]
     renewed["oid"] = renewed.get("oid") or token.get("oid") or ""
     renewed["account"] = renewed.get("account") or token.get("account") or ""
-    renewed["client_id"] = token.get("client_id") or CLIENT_ID
+    renewed["client_id"] = BROKER_CLIENT_ID
     save_token(root_p, renewed)
     return renewed
 
@@ -559,120 +537,13 @@ def ensure_access_token(root: Optional[str | os.PathLike], cfg: Optional[dict] =
         return token
     raise CopilotAuthRequired(
         "Microsoft Copilot 尚未登录或登录已过期：请在 AmikaNG 设置中心 →『AI 接口』→ Microsoft Copilot 区域"
-        "填写微软帐号并点『登录此微软帐号』（设备码登录，无需浏览器窗口），"
-        "或运行：python -m amika_ng copilot login")
-
-
-# ====================================================================== 设备码登录
-def device_login_status(root: Optional[str | os.PathLike] = None) -> dict:
-    root_p = Path(root) if root is not None else _default_root()
-    pending = _read_json(_device_path(root_p))
-    if not pending or time.time() > float(pending.get("expires_at") or 0):
-        return {"pending": False}
-    return {"pending": True, **pending}
-
-
-def start_device_login(root: Optional[str | os.PathLike] = None, cfg: Optional[dict] = None, *,
-                       account: str = "", client_id: Optional[str] = None) -> dict:
-    """向微软申请一个设备码（给用户在手机/任意浏览器上完成登录），成功后立即返回验证码。"""
-    root_p, pcfg = _resolve_ctx(root, cfg)
-    acct = str(account or pcfg.get("account") or "").strip()
-    cid = client_id or str(pcfg.get("oauth_client_id") or CLIENT_ID)
-    status, body = _http_post_form(DEVICECODE_URL, {"client_id": cid, "scope": CHAT_SCOPE})
-    if status != 200 or not body.get("device_code"):
-        err = body.get("error_description") or body.get("error") or f"HTTP {status}"
-        return {"ok": False, "state": "error", "error": f"向微软申请登录验证码失败：{err}"}
-    now = time.time()
-    pending = {
-        "device_code": body["device_code"],
-        "user_code": body.get("user_code") or "",
-        "verification_uri": body.get("verification_uri") or "https://www.microsoft.com/link",
-        "message": body.get("message") or "",
-        "client_id": cid,
-        "account": acct,
-        "interval": int(body.get("interval") or 5),
-        "started_at": now,
-        "expires_at": now + int(body.get("expires_in") or 900),
-    }
-    _write_json(_device_path(root_p), pending)
-    interval_min = max(1, int(pending["interval"] * 1.2 + 0.5))
-    return {
-        "ok": True, "state": "signing_in",
-        "state_label": f"等待完成微软帐号登录（验证码 {pending['user_code']}）",
-        "user_code": pending["user_code"], "verification_uri": pending["verification_uri"],
-        "message": pending["message"], "expires_in": int(body.get("expires_in") or 900),
-        "interval": interval_min, "account": acct,
-        "instructions": (f"请打开 {pending['verification_uri']} ，输入验证码 {pending['user_code']}，"
-                         f"并用你的微软帐号登录；完成后 AmikaNG 会自动保存登录态。"),
-    }
-
-
-def poll_device_login(root: Optional[str | os.PathLike] = None, cfg: Optional[dict] = None) -> dict:
-    """查询一次设备码登录结果：signing_in（等待中）/ ready（已完成并保存令牌）/ expired / error。"""
-    root_p, _pcfg = _resolve_ctx(root, cfg)
-    pending = _read_json(_device_path(root_p))
-    if not pending or not pending.get("device_code"):
-        return {"ok": True, "state": "no_pending", "state_label": ""}
-    if time.time() > float(pending.get("expires_at") or 0):
-        try:
-            _device_path(root_p).unlink()
-        except OSError:
-            pass
-        return {"ok": False, "state": "expired", "error": "登录验证码已过期，请重新点『登录此微软帐号』获取新验证码"}
-    status, body = _http_post_form(TOKEN_URL, {
-        "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
-        "client_id": pending.get("client_id") or CLIENT_ID,
-        "device_code": pending["device_code"],
-        "client_info": "1",
-    })
-    if status == 200 and body.get("access_token"):
-        token = parse_token_response(body, pending.get("account") or "")
-        if not token or not token.get("oid"):
-            return {"ok": False, "state": "error",
-                    "error": "微软已返回令牌，但无法解析帐号标识（oid）；请确认登录的是个人微软帐号"}
-        token["client_id"] = pending.get("client_id") or CLIENT_ID
-        token["account"] = token.get("account") or pending.get("account") or ""
-        save_token(root_p, token)
-        try:
-            _device_path(root_p).unlink()
-        except OSError:
-            pass
-        return {"ok": True, "state": "ready", "state_label": STATE_LABELS["ready"],
-                "account": token["account"], "token_expires_at": token.get("expires_at")}
-    err = str(body.get("error") or "")
-    if err in ("authorization_pending", "slow_down"):
-        if err == "slow_down":
-            pending["interval"] = min(30, int(pending.get("interval") or 5) + 5)
-            try:
-                _write_json(_device_path(root_p), pending)
-            except Exception:  # noqa: BLE001
-                pass
-        return {"ok": True, "state": "signing_in",
-                "state_label": f"等待完成微软帐号登录（验证码 {pending.get('user_code') or ''}）",
-                "user_code": pending.get("user_code") or "",
-                "verification_uri": pending.get("verification_uri") or "https://www.microsoft.com/link",
-                "account": pending.get("account") or ""}
-    try:
-        _device_path(root_p).unlink()
-    except OSError:
-        pass
-    if err in ("authorization_declined", "access_denied"):
-        return {"ok": False, "state": "declined", "error": "你已在微软登录页取消了这次登录"}
-    if err == "expired_token":
-        return {"ok": False, "state": "expired", "error": "登录验证码已过期，请重新点『登录此微软帐号』获取新验证码"}
-    detail = body.get("error_description") or err or f"HTTP {status}"
-    return {"ok": False, "state": "error", "error": f"微软登录返回错误：{detail}"}
-
-
-def copilot_poll_login(root: Optional[str | os.PathLike] = None, cfg: Optional[dict] = None) -> dict:
-    return poll_device_login(root, cfg)
+        "点『登录此微软帐号』（浏览器授权登录），或运行：python -m amika_ng copilot login")
 
 
 # ====================================================================== 浏览器授权码 + PKCE 登录（broker 客户端）
-# 背景（实测 2026-12-28）：设备码客户端（CLIENT_ID）换来的令牌能拿到 sydney.readwrite 作用域，
-# 但连 Copilot 聊天通道会被 403；只有 copilot.com 网页自己用的 broker 客户端（BROKER_CLIENT_ID）
-# 走「授权码 + PKCE」换到的令牌才能握手成功。SPA 公共客户端不能做设备码，只能在已登录微软帐号的
-# 浏览器里完成一次授权、把回调地址交回来换令牌。
+# 实测 2026-12-28：只有 copilot.com 网页用的 broker 客户端（BROKER_CLIENT_ID，SPA + PKCE）
+# 换到的令牌才能连上 substrate.office.com 的 Copilot 聊天通道；公共设备码客户端的令牌会被 403。
+# SPA 客户端不支持设备码流程：在已登录微软帐号的浏览器里完成一次授权、把回跳地址交回来换令牌。
 def _browser_path(root_p: Path) -> Path:
     return root_p / BROWSER_REL
 
@@ -753,7 +624,7 @@ def complete_browser_login(code_or_url: str, root: Optional[str | os.PathLike] =
     if pending.get("state") and state and state != pending["state"]:
         return {"ok": False, "state": "error", "error": "回调里的 state 与本次登录的 state 不一致，已拒绝换取令牌"}
     acct = str(fallback_account or pcfg.get("account") or "").strip()
-    status, body = _http_post_form(BROKER_AUTHORITY + "/oauth2/v2.0/token", {
+    status, body = _http_post_form(TOKEN_URL, {
         "client_id": BROKER_CLIENT_ID,
         "grant_type": "authorization_code",
         "code": code,
@@ -778,80 +649,31 @@ def complete_browser_login(code_or_url: str, root: Optional[str | os.PathLike] =
             "account": token["account"], "token_expires_at": token.get("expires_at")}
 
 
-def open_login_window(root: Optional[str | os.PathLike] = None, cfg: Optional[dict] = None,
-                      *, wait_ready_s: float = 0.0, account: str = "") -> dict:
-    """开始微软帐号设备码登录（不会打开任何浏览器窗口）。
-
-    返回验证码信息（state=signing_in）；随后用 poll_device_login / copilot_poll_login 查询结果。
-    若 wait_ready_s > 0 则在这里阻塞等待，最多等 wait_ready_s 秒，成功则返回 state=ready。
-    """
-    root_p, pcfg = _resolve_ctx(root, cfg)
-    res = start_device_login(root_p, cfg, account=account or str(pcfg.get("account") or ""))
-    if not res.get("ok") or not wait_ready_s:
-        return res
-    deadline = time.time() + float(wait_ready_s)
-    while time.time() < deadline:
-        time.sleep(min(5.0, max(0.5, float(res.get("interval") or 5))))
-        out = poll_device_login(root_p, cfg)
-        if out.get("state") == "ready":
-            return {**res, **out}
-        if not out.get("ok"):
-            return out
-        res = {**res, **out}
-    return res
-
-
-def copilot_sign_out(root: Optional[str | os.PathLike] = None, cfg: Optional[dict] = None,
-                     *, full: bool = True) -> dict:
-    """退出登录：删除本地保存的令牌（access/refresh token）和未完成的设备码登录状态。
-
-    `full=True` 时同时清理旧版本遗留的 Edge 私有配置目录 data/copilot_edge（里面可能存有旧 Cookie）。
-    不会触碰你日常使用的浏览器。
-    """
+def copilot_sign_out(root: Optional[str | os.PathLike] = None, cfg: Optional[dict] = None) -> dict:
+    """退出登录：删除本地保存的令牌（access/refresh token）和未完成的浏览器授权暂存。"""
     root_p, _pcfg = _resolve_ctx(root, cfg)
     removed: list[str] = []
-    for p in (_token_path(root_p), _device_path(root_p),
-              root_p / LEGACY_STATE_REL):
+    for p in (_token_path(root_p), _browser_path(root_p)):
         try:
             if p.exists():
                 p.unlink()
                 removed.append(str(p.relative_to(root_p)))
         except OSError:
             pass
-    if full:
-        legacy = root_p / LEGACY_PROFILE_REL
-        try:
-            if legacy.exists():
-                shutil.rmtree(legacy, ignore_errors=True)
-                removed.append(LEGACY_PROFILE_REL)
-        except Exception:  # noqa: BLE001
-            pass
-    return {"ok": True, "signed_out": True, "removed": removed,
-            "profile_dir": str(root_p / LEGACY_PROFILE_REL)}
-
-
-def close_browser(root: Optional[str | os.PathLike] = None, cfg: Optional[dict] = None) -> dict:
-    """直连模式没有浏览器/后台进程，保留此函数只为兼容旧调用。"""
-    return {"ok": True, "closed": 0, "note": "直连引擎不启动任何浏览器或后台进程"}
-
-
-def import_edge_login(root: Optional[str | os.PathLike] = None, cfg: Optional[dict] = None) -> dict:
-    """已废弃：直连模式不依赖 Edge 浏览器，请直接在设置中心『登录此微软帐号』。"""
-    return {"ok": False, "copied": [],
-            "error": "直连引擎不依赖 Edge 浏览器：请在 AmikaNG 设置中心点『登录此微软帐号』用设备码登录"}
+    return {"ok": True, "signed_out": True, "removed": removed}
 
 
 # ====================================================================== 状态
 def copilot_status(root: Optional[str | os.PathLike] = None, cfg: Optional[dict] = None,
                    *, probe: bool = True) -> dict:
-    """查看 Copilot 登录状态与令牌有效期（纯本地读取，不发网络请求、不开任何窗口/浏览器）。"""
+    """查看 Copilot 登录状态与令牌有效期（纯本地读取，不发网络请求）。"""
     root_p, pcfg = _resolve_ctx(root, cfg)
     token = load_token(root_p)
     info: dict = {
         "name": PROVIDER_NAME, "type": PROVIDER_NAME, "model_id": "copilot",
         "mode": "copilot", "mode_label": "Microsoft Copilot（自研直连）",
         "url": str(pcfg.get("url") or DEFAULT_URL),
-        "transport": "direct_ws", "login_mode": "device_code",
+        "transport": "direct_ws", "login_mode": "browser_pkce",
         "headless": True, "browser_running": False,
         "model": normalize_model_id(pcfg.get("model")),
         "model_label": model_info(pcfg.get("model"))["label"],
@@ -872,13 +694,11 @@ def copilot_status(root: Optional[str | os.PathLike] = None, cfg: Optional[dict]
             "has_refresh_token": bool(token.get("refresh_token")),
         })
         return info
-    pending = device_login_status(root_p)
-    if pending.get("pending"):
+    pending = _read_json(_browser_path(root_p))
+    if pending.get("verifier") and time.time() < float(pending.get("expires_at") or 0):
         info.update({
-            "logged_in": False, "state": "signing_in",
-            "state_label": f"等待完成微软帐号登录（验证码 {pending.get('user_code')}）",
-            "pending_login": True, "user_code": pending.get("user_code"),
-            "verification_uri": pending.get("verification_uri"),
+            "logged_in": False, "state": "signing_in", "pending_login": True,
+            "state_label": "等待完成浏览器授权登录（打开授权链接并把回调地址交回 AmikaNG）",
             "account": pending.get("account") or info["account"],
         })
         return info
@@ -1666,10 +1486,9 @@ __all__ = [
     "PROVIDER_NAME", "COPILOT_TYPES", "DEFAULT_URL", "STATE_LABELS", "CopilotAuthRequired",
     "CopilotDirectBackend", "CopilotEdgeBackend", "CopilotDirect", "TurnParser", "DirectWebSocket",
     "WsError", "WsClosed", "parse_token_response", "load_token", "save_token", "refresh_access_token",
-    "ensure_access_token", "start_device_login", "poll_device_login", "device_login_status",
-    "copilot_poll_login", "open_login_window", "copilot_sign_out", "copilot_status", "close_browser",
-    "start_browser_login", "complete_browser_login", "build_browser_authorize_url",
-    "import_edge_login", "flatten_messages", "chat_frame", "build_chat_url", "encode_record", "ask",
+    "ensure_access_token", "start_browser_login", "complete_browser_login", "build_browser_authorize_url",
+    "copilot_sign_out", "copilot_status",
+    "flatten_messages", "chat_frame", "build_chat_url", "encode_record", "ask",
     "AUTO_MODEL", "COPILOT_MODELS", "SCENARIO_FREE", "SCENARIO_INCLUDED", "SCENARIO_PAID",
     "LICENSE_FREE", "LICENSE_INCLUDED", "LICENSE_PAID",
     "normalize_model_id", "model_info", "copilot_model_list", "resolve_model_routing",

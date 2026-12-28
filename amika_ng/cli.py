@@ -163,8 +163,8 @@ def _copilot_provider(config: dict):
 
 
 def cmd_copilot(args) -> int:
-    """Microsoft Copilot（自研直连引擎，内置在 AmikaNG 进程里，不依赖 Edge / 浏览器）：
-    status / login / poll / logout / ask / close。"""
+    """Microsoft Copilot（自研直连引擎，内置在 AmikaNG 进程里）：
+    status / login / finish / logout / ask。"""
     from .backends import copilot_edge as ce
     config = load_config(args.config)
     action = args.action
@@ -173,8 +173,8 @@ def cmd_copilot(args) -> int:
         if args.json:
             print(json.dumps(info, ensure_ascii=False, indent=2))
             return 0
-        print("【Microsoft Copilot（自研直连引擎 · 内置 AmikaNG 进程 · 不依赖 Edge / 浏览器）】")
-        print("  登录方式：OAuth 2.0 设备码（不打开浏览器窗口、不依赖 Edge）")
+        print("【Microsoft Copilot（自研直连引擎 · 内置 AmikaNG 进程）】")
+        print("  登录方式：OAuth 2.0 浏览器授权码 + PKCE（copilot.com 同款 broker 客户端）")
         print("  对话通道：Copilot 官方 SignalR WebSocket（substrate.office.com，纯标准库直连）")
         print(f"  当前模型：{info.get('model_label')}（{info.get('model')} · tone={info.get('model_tone')}）")
         print("  可选模型：自动（Auto）/ Claude Sonnet 5.5 / Claude Opus 5.5 / Claude Fable 5 / GPT-6.2 Sol / GPT-6.1 Sol"
@@ -187,74 +187,40 @@ def cmd_copilot(args) -> int:
             remain = int(info.get("token_remaining_s") or 0)
             print(f"  令牌有效期：剩余约 {max(1, remain // 60)} 分钟（过期自动续期；可续期={'是' if info.get('has_refresh_token') else '否'}）")
         if info.get("pending_login"):
-            print(f"  待完成登录：打开 {info.get('verification_uri')} 输入验证码 {info.get('user_code')}，然后运行 `copilot poll`")
+            print("  待完成登录：浏览器打开授权链接后，把回调地址交给 `copilot finish \"<回调地址>\"`")
         return 0
     if action == "login":
-        acct = str(getattr(args, "account", None) or "").strip()
-        if acct:
-            provs = config.get("providers") or []
-            cop = next((p for p in provs if isinstance(p, dict) and (
-                p.get("name") == "copilot" or str(p.get("type") or "").lower() in ("copilot", "edge_copilot", "ms_copilot"))), None)
-            if cop is None:
-                cop = {"name": "copilot", "type": "copilot", "enabled": True, "profile_dir": "data/copilot"}
-                config.setdefault("providers", []).append(cop)
-            cop["account"] = acct
-            try:
-                if config.get("_config_path"):
-                    from .settings_ui import save_config_file
-                    save_config_file(config, config["_config_path"])
-                print(f"✓ 已把微软帐号 {acct} 写入配置")
-            except Exception as exc:
-                print(f"[提示] 保存帐号到配置失败：{exc}", file=sys.stderr)
-        res = ce.open_login_window(None, config, wait_ready_s=0.0, account=acct)
-        if not res.get("ok"):
-            print(f"✗ 申请登录验证码失败：{res.get('error')}")
-            return 2
-        code = res.get("user_code") or ""
-        uri = res.get("verification_uri") or "https://www.microsoft.com/link"
-        mins = max(1, int(round(float(res.get("expires_in") or 900) / 60.0)))
-        print(f"① 打开 {uri}")
-        print(f"② 输入验证码：{code}")
-        print(f"③ 用你的微软帐号登录并确认授权（{mins} 分钟内有效）")
-        print("登录全程在 AmikaNG 进程内完成，不会打开任何浏览器窗口，无需 Edge。")
-        if args.wait and float(args.wait) > 0:
-            print(f"正在等待登录完成（最多 {int(float(args.wait))} 秒）…", flush=True)
-            deadline = time.time() + float(args.wait)
-            interval = max(2.0, float(res.get("interval") or 5))
-            while time.time() < deadline:
-                time.sleep(min(interval, 5.0))
-                out = ce.copilot_poll_login(None, config)
-                if out.get("state") == "ready":
-                    print(f"✓ 已登录 Microsoft Copilot（帐号：{out.get('account') or acct}）；现在可以直接 copilot ask 或作为 AI 接口使用")
-                    return 0
-                if not out.get("ok"):
-                    print(f"✗ 登录未完成：{out.get('error')}")
-                    return 2
-            print("等待超时：登录可能尚未完成，可运行 `python -m amika_ng copilot poll` 再查一次")
-            return 1
-        print("完成微软页面上的登录后，运行 `python -m amika_ng copilot poll` 或 `copilot status` 查看结果。")
-        return 0
-    if action == "poll":
-        res = ce.copilot_poll_login(None, config)
+        raw = " ".join(getattr(args, "message", None) or []).strip()
+        res = ce.start_browser_login(None, config, prompt=("none" if raw == "none" else "select_account"))
         if args.json:
             print(json.dumps(res, ensure_ascii=False, indent=2))
             return 0 if res.get("ok") else 2
-        st = res.get("state")
-        if st == "ready":
-            print(f"✓ 已登录 Microsoft Copilot（帐号：{res.get('account') or ''}）")
-            return 0
-        if st == "signing_in":
-            print(f"仍在等待登录完成：打开 {res.get('verification_uri')} 输入验证码 {res.get('user_code')}")
-            return 0
-        if st == "no_pending":
-            print("没有进行中的设备码登录；请先运行 `python -m amika_ng copilot login`")
+        if not res.get("ok"):
+            print(f"✗ 生成授权链接失败：{res.get('error')}")
+            return 2
+        print("① 在已登录微软帐号的浏览器里打开下面的链接（`copilot login none` 可免手动选帐户）：")
+        print(f"   {res.get('authorize_url')}")
+        print("② 授权完成后浏览器会跳到 https://copilot.com/spalanding?code=...&state=...")
+        print("③ 把整条回调地址交给：python -m amika_ng copilot finish \"<回调地址>\"")
+        return 0
+    if action == "finish":
+        raw = " ".join(getattr(args, "message", None) or []).strip()
+        if not raw:
+            print("用法：copilot finish <回调地址或 code>")
+            return 2
+        res = ce.complete_browser_login(raw, None, config)
+        if args.json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+            return 0 if res.get("ok") else 2
+        if res.get("ok"):
+            print(f"✓ 已登录 Microsoft Copilot（帐号：{res.get('account') or ''}）；令牌由 broker 客户端签发，可直接连聊天通道")
             return 0
         print(f"✗ {res.get('error')}")
         return 2
     if action == "logout":
         res = ce.copilot_sign_out(None, config)
         print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else
-              ("✓ 已退出 Copilot 登录并删除本地保存的令牌（下次需要重新点『登录此微软帐号』）" if res.get("ok") else f"✗ 退出失败：{res.get('error')}"))
+              ("✓ 已退出 Copilot 登录并删除本地保存的令牌（下次需要重新登录）" if res.get("ok") else f"✗ 退出失败：{res.get('error')}"))
         return 0 if res.get("ok") else 2
     if action == "models":
         rows = ce.copilot_model_list()
@@ -313,36 +279,6 @@ def cmd_copilot(args) -> int:
             print("  通道场景：沿用默认免费消费者版参数")
         print("  可用性取决于该微软帐号实际拥有的 Copilot 权益；可用 `copilot ask \"你好\"` 或设置中心『测试对话』验证。")
         return 0
-    if action == "login-browser":
-        from .backends import copilot_direct as cd
-        raw = " ".join(getattr(args, "message", None) or []).strip()
-        res = cd.start_browser_login(None, config, prompt=("none" if raw == "none" else "select_account"))
-        if args.json:
-            print(json.dumps(res, ensure_ascii=False, indent=2))
-            return 0 if res.get("ok") else 2
-        print("① 在已登录微软帐号的浏览器里打开下面的链接（login-browser none 可免手动选帐户）：")
-        print(f"   {res.get('authorize_url')}")
-        print("② 授权后浏览器会跳到 https://copilot.com/spalanding?code=...&state=...")
-        print("③ 把整条回调地址交给：python -m amika_ng copilot finish-browser \"<回调地址>\"")
-        return 0 if res.get("ok") else 2
-    if action == "finish-browser":
-        from .backends import copilot_direct as cd
-        raw = " ".join(getattr(args, "message", None) or []).strip()
-        if not raw:
-            print("用法：copilot finish-browser <回调地址或 code>")
-            return 2
-        res = cd.complete_browser_login(raw, None, config)
-        if args.json:
-            print(json.dumps(res, ensure_ascii=False, indent=2))
-            return 0 if res.get("ok") else 2
-        if res.get("ok"):
-            print(f"✓ 已登录 Microsoft Copilot（帐号：{res.get('account') or ''}）；令牌由 broker 客户端签发，可直接连聊天通道")
-            return 0
-        print(f"✗ {res.get('error')}")
-        return 2
-    if action == "import-login":
-        print("直连引擎不依赖 Edge 浏览器：请直接运行 `python -m amika_ng copilot login` 用设备码登录")
-        return 0
     if action == "ask":
         prompt = " ".join(args.message) if args.message else "请只回复一句话：你好，我是 Microsoft Copilot"
         try:
@@ -351,9 +287,6 @@ def cmd_copilot(args) -> int:
             print(f"✗ Microsoft Copilot 调用失败：{type(exc).__name__}: {exc}", file=sys.stderr)
             return 2
         print(text)
-        return 0
-    if action == "close":
-        print("✓ 直连引擎直接内置在 AmikaNG 进程里，没有浏览器/后台进程需要关闭")
         return 0
     print(f"未知操作: {action}")
     return 2
@@ -3094,14 +3027,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_service.set_defaults(func=cmd_service)
 
     p_copilot = sub.add_parser(
-        "copilot", help="Microsoft Copilot（自研直连引擎，内置进程，不依赖 Edge / 浏览器）：status / models / use / login / poll / login-browser / finish-browser / logout / ask")
-    p_copilot.add_argument("action", choices=["status", "models", "use", "login", "poll", "login-browser", "finish-browser", "logout", "import-login", "ask", "close"])
-    p_copilot.add_argument("message", nargs="*", help="ask 时发送的话；use 时为模型 id 或名称")
+        "copilot", help="Microsoft Copilot（自研直连引擎）：status / models / use / login / finish / logout / ask")
+    p_copilot.add_argument("action", choices=["status", "models", "use", "login", "finish", "logout", "ask"])
+    p_copilot.add_argument("message", nargs="*", help="ask 时发送的话；use 时为模型 id 或名称；finish 时为授权回调地址或 code；login 时填 none 可免选帐户")
     p_copilot.add_argument("--model", help="ask 时临时指定模型（auto / claude-sonnet-5.5 / claude-opus-5.5 / claude-fable-5 / gpt-6.2-sol / gpt-6.1-sol）")
     p_copilot.add_argument("--config")
-    p_copilot.add_argument("--wait", type=float, default=0.0, help="login 后最多等待多少秒直到检测到已登录")
-    p_copilot.add_argument("--account", help="要登录的微软帐号（邮箱），会写入配置；登录时在微软验证码页用该帐号确认")
-    p_copilot.add_argument("--import-edge", action="store_true", help="已废弃（直连引擎不依赖 Edge）")
     p_copilot.add_argument("--json", action="store_true")
     p_copilot.set_defaults(func=cmd_copilot)
 

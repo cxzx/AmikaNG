@@ -1,7 +1,7 @@
 # 引擎状态与 Copilot 恢复手册
 
-> 最后更新：2026-12-24 20:35（Europe/Moscow）
-> 状态：**已恢复**。Copilot 全部模型回线，团队主引擎与网关 `/v1` 均实测通过。
+> 最后更新：2026-12-28 12:20（Europe/Moscow）
+> 状态：**已恢复并内置化**。Copilot 登录已内置为「OAuth 2.0 浏览器授权码 + PKCE」，设备码流程与一次性脚本 `tools/copilot_broker_login.py` 已删除；详见文末第八节。
 
 ## 一、结论与实测证据
 
@@ -22,7 +22,9 @@
 
 这解释了历史故障"登录成功但一问就被拒"。
 
-## 三、可复现恢复步骤
+## 三、可复现恢复步骤（历史手工记录；2026-12-28 起已由内置命令取代，见第八节）
+
+> 以下第 1–5 步是内置化之前的排障手工记录，保留作背景；日常重新登录直接用 `python -m amika_ng copilot login` + `copilot finish`，或在设置中心「AI 接口 → Microsoft Copilot」点『登录此微软帐号』/『完成登录』。
 
 1. **登录微软账号**（Edge）：`login.live.com` → 输入账号 → 「使用另一种方式登录」→「将代码发送到 1397093231@qq.com」→ 填 6 位邮箱验证码。成功后落到 `account.microsoft.com` 主页。
 2. **生成 PKCE 并授权**：`client_id=4765445b-…`、`redirect_uri=https://copilot.com/spalanding`、`scope=https://substrate.office.com/.default openid profile offline_access`、`response_mode=query`、`code_challenge_method=S256`，authority tenant `9188040d-6c67-4c5b-b112-36a304b66dad`。
@@ -122,3 +124,12 @@ Microsoft Copilot 返回错误：Copilot isn't available in your region.
 | 团队 `orchestrator.py ask moyan` | `通道正常` |
 
 **后续**：令牌过期由 `auto_login` + 该档案自动续；如果哪天又报 40003 且自动续登失败，说明档案登录态也过期了，重走上面 1–5 步即可。
+
+## 八、2026-12-28 内置化：浏览器授权码 + PKCE（取代设备码）
+
+- 代码入口：`amika_ng/backends/copilot_direct.py`（`start_browser_login` / `complete_browser_login` / `build_browser_authorize_url`），`copilot_edge.py` 只做转发。
+- CLI：`python -m amika_ng copilot login [--prompt none]` 输出授权链接；浏览器授权后把整条跳转地址贴回：`python -m amika_ng copilot finish "<回调地址>"`。
+- 设置中心：『登录此微软帐号』生成授权链接并复制到剪贴板，『授权回调地址』输入框粘贴后点『完成登录』。
+- 令牌字段与 broker 客户端不变；续期固定使用 broker 客户端并带 `Origin: https://copilot.com`。
+- 已删除：设备码登录流程（`start_device_login` / `poll_device_login` / `device_login_status` / `copilot_poll_login`）、Edge 兼容桩（`open_login_window` / `import_edge_login` / `close_browser`）、一次性脚本 `tools/copilot_broker_login.py`。
+- 凭据安全不变：token 与 PKCE 暂存都只落 `data/copilot/`，不入库、不写日志。

@@ -102,7 +102,7 @@ WantedBy=multi-user.target
 
 ## 7. 人工环节（只能老板做）
 
-搬到服务器时 **DeepSeek 网页版 / Copilot 的登录态带不过去**，要在服务器上重新过一遍扫码或设备码。
+搬到服务器时 **DeepSeek 网页版 / Copilot 的登录态带不过去**，要在服务器上重新走一遍浏览器授权（`copilot login` / `copilot finish`）。
 所以切换窗口必须挑老板在电脑前的时候，脚本先把流程铺好，到扫码那一步再喊人。
 
 ## 8. 待老板确认的四项

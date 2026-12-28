@@ -50,7 +50,7 @@
 
 0.5.0 起加入 **设置中心**（AI 接口 / 本地模型 / 环境自检 / 常规）与 **Windows ML** 接入；
 0.6.0 起 **推理内核彻底融入程序**：内置原生 llama.cpp 引擎（不再依赖 llama-cpp-python）、Windows ML 与音频采集等运行库收编进程序私有目录 `runtime/pydeps`、64 位 EXE 安装包内置全部运行时，并在安装时自动检测电脑配置调优；安装时自动写入 Windows 后台进程（管理员注册为开机自启系统服务 `AmikaNG`，普通权限回退为当前用户登录自启动）。
-0.6.1 起新增 **Microsoft Copilot 接入**：自研直连引擎（纯 Python 标准库，零第三方依赖，内置在 AmikaNG 进程里，不依赖 Edge / 浏览器 / 窗口）：OAuth 2.0 设备码登录你的微软帐号，直连 Copilot 官方聊天通道作为 AI 推理后端；可在设置中心「AI 接口」里直接登录微软帐号，或使用命令行 `copilot` 子命令。
+0.6.1 起新增 **Microsoft Copilot 接入**：自研直连引擎（纯 Python 标准库，零第三方依赖，内置在 AmikaNG 进程里）：OAuth 2.0 浏览器授权码 + PKCE 登录你的微软帐号，直连 Copilot 官方聊天通道作为 AI 推理后端；可在设置中心「AI 接口」里直接登录微软帐号，或使用命令行 `copilot` 子命令。
 
 - **自研图文视觉引擎 + 多语言文本支持（0.21.0）**：`vision_engine.py` 纯标准库解码 PNG/BMP/JPEG/GIF/PPM，识别空白图、文字图片/文档截图、绘画/线稿、照片，支持多语言文字区域检测与可选 Tesseract OCR；`multilang.py` 支持 25+ 语种识别、分句、分词、RTL（阿拉伯/波斯/希伯来）与多语言模板回复（中/英/俄/日/韩/法/德/西等），并接入 Amika-Super 多模态聊天。
 - **主动做生意（0.21.0）**：`business_proactive.py` 主动扫描经营台账，发现低库存、逾期应收、低毛利、热销/滞销、客户回访、现金流、冷启动机会，生成行动清单、催收/回访/营销文案草稿与经营日报；默认只出计划，自动补货需显式 `execute + confirm` 与配置开启；内置 8 个商业经营技能包（定价、获客、回访、库存现金流、BP/融资、谈判合同、营销增长、主动经营）。
@@ -824,7 +824,7 @@ python -m amika_ng research plot --file data.csv --group group --value score --k
 **1. 自研直连引擎（`amika_ng/backends/copilot_direct.py`，纯 Python 标准库，零第三方依赖）**
 
 - 完全内置在 AmikaNG 进程内（标准库线程 + socket/ssl/urllib）：不启动任何浏览器、**不依赖 Edge**、不读写你日常浏览器的数据，也没有任何子进程 / 窗口；
-- 登录：**OAuth 2.0 设备码流程**（微软公共客户端）。在设置中心「AI 接口 → Microsoft Copilot」填微软帐号后点『登录此微软帐号』，界面直接显示 8 位验证码和微软验证码页地址；你在手机或任意电脑上打开该页面输入验证码并登录一次即可。AmikaNG 进程后台轮询令牌端点，拿到 access_token / refresh_token / 帐号 oid 后保存到私有文件 `data/copilot/token.json`；
+- 登录：**OAuth 2.0 浏览器授权码 + PKCE**（copilot.com 网页同款 broker 客户端，SPA）。在设置中心「AI 接口 → Microsoft Copilot」点『登录此微软帐号』生成授权链接，在已登录微软帐号的浏览器里同意授权，把跳转地址（`https://copilot.com/spalanding?code=...`）粘贴回『授权回调地址』点『完成登录』。AmikaNG 用该授权码换 access_token / refresh_token / 帐号 oid 并保存到私有文件 `data/copilot/token.json`（公共设备码客户端的令牌会被聊天通道 403，该流程已移除）；
 - 续期：access_token 快过期时自动用 refresh_token 走纯 HTTP 续期，不需要再次登录；令牌失效会给出明确提示，重新点『登录此微软帐号』即可；
 - 对话：进程内直连 Copilot 官方聊天通道（SignalR JSON hub WebSocket）`wss://substrate.office.com/m365Copilot/Chathub/<oid>@<tenant>`，发送标准 `chat` 调用帧，按 `\x1e` 记录分隔解析 `update` / `writeAtCursor` 增量文本并流式返回；同一帐号的请求串行化，避免并发触发上游限流；
 - 自研网络层：`DirectWebSocket`（RFC6455 文本帧 + ping/pong + 126/127 长帧、TLS 禁用会话票据以兼容当前网络环境），HTTP 表单请求带自动重试，不依赖 websockets / requests / curl_cffi 等任何三方库；
@@ -834,27 +834,27 @@ python -m amika_ng research plot --file data.csv --group group --value score --k
 **2. 设置中心「AI 接口」的 Microsoft Copilot 区域（微软帐号直接在这里登录）**
 
 - 第三个单选项「Microsoft Copilot（自研接入 · 使用你登录的微软帐号）」；
-- 表单项：Copilot 网址（默认 `https://copilot.com/`）、**微软帐号**输入框（填要登录的邮箱，如 xxx@outlook.com；留空则在微软验证码页自行选择帐号）、登录状态行（已登录时显示帐号、令牌剩余分钟数、是否可自动续期）；
-- 按钮：『登录此微软帐号』（申请设备码并在界面直接显示验证码与链接，后台自动轮询，完成登录后自动变为已登录）、『退出登录 / 切换帐号』（删除本地保存的令牌）、『检查登录状态』、『测试对话』；
-- 选择「Microsoft Copilot」并保存后，`config.json` 的 `providers` 自动切换为 `copilot` 启用、其余项停用，`account` 字段保存填写的微软帐号。
+- 表单项：Copilot 网址（默认 `https://copilot.com/`）、**微软帐号**（仅作帐号标识备注，实际以浏览器里登录的微软帐号为准）、登录状态行（已登录时显示帐号、令牌剩余分钟数、是否可自动续期）、**授权回调地址**输入框；
+- 按钮：『登录此微软帐号』（生成授权链接并复制到剪贴板）、『完成登录』（用粘贴回来的回调地址换取令牌）、『退出登录 / 切换帐号』（删除本地保存的令牌）、『检查登录状态』、『测试对话』；
+- 选择「Microsoft Copilot」并保存后，`config.json` 的 `providers` 自动切换为 `copilot` 启用、其余项停用。
 
 **3. 命令行（`python -m amika_ng copilot ...`）**
 
 ```powershell
-python -m amika_ng copilot status                          # 登录状态 / 帐号 / 令牌有效期
-python -m amika_ng copilot login --account me@outlook.com  # 申请设备码并显示验证码（加 --wait 120 可等待完成）
-python -m amika_ng copilot poll                            # 查询设备码登录是否完成（完成后自动保存令牌）
-python -m amika_ng copilot ask "用一句话介绍喀山"            # 直连发送一条消息并打印回答
-python -m amika_ng copilot logout                          # 退出登录，删除本地保存的令牌
+python -m amika_ng copilot status                  # 登录状态 / 帐号 / 令牌有效期
+python -m amika_ng copilot login                   # 生成浏览器授权链接（加 none 可免选帐户）
+python -m amika_ng copilot finish "<回调地址>"      # 用浏览器跳转后的地址（含 code=...）换取令牌
+python -m amika_ng copilot ask "用一句话介绍喀山"     # 直连发送一条消息并打印回答
+python -m amika_ng copilot logout                  # 退出登录，删除本地保存的令牌
 ```
 
-`config.example.json` 的 `copilot` provider 含 `url`、`profile_dir`（`data/copilot`）、`account`（微软帐号，可选）、`response_timeout_s: 180`。
+`config.example.json` 的 `copilot` provider 含 `url`、`profile_dir`（`data/copilot`）、`account`（帐号标识备注，可选）、`response_timeout_s: 180`。
 
 **4. 实测与边界**
 
-- 实测：`copilot login` 向微软申请设备码成功并输出 8 位验证码与 `https://www.microsoft.com/link`；`poll` 正确返回「等待完成」；未登录时 `ask` 立即给出「请到设置中心登录」的明确提示；本机 Python 访问微软登录端点偶发 TLS EOF 的问题已用「禁用会话票据 + 自动重试」修复。
-- 测试：`tests/test_copilot_edge.py` 37 项全部通过（消息压平、令牌解析/刷新、设备码登录流程、SignalR 记录解析、`chat` 帧与 URL、自研 WebSocket 握手/掩码/ping-pong/大帧/401、后端 chat/stream_chat、401 自动续期重试、超时与验证码错误、状态与退出登录、路由与设置表单往返）。
-- 边界：`copilot` 属云端推理，需要联网；设备码登录使用个人微软帐号（consumers）；直连协议走的是微软网页版 Copilot 的内部通道，若微软改版需按新协议更新常量（集中在 `copilot_direct.py` 顶部）；`data/copilot/token.json` 含登录令牌，属敏感文件，源码 zip 与安装包均不包含 `data/`。
+- 实测（2026-12-28）：浏览器授权码 + PKCE 换到 broker 令牌后，直连 `copilot ask` 与网关 `/v1/chat/completions`（`model=gpt-6.2-sol`）均返回正常回答，`refresh_access_token` 续期成功；本机 Python 访问微软登录端点偶发 TLS EOF 的问题已用「禁用会话票据 + 自动重试」修复。
+- 测试：`tests/test_copilot_edge.py`（消息压平、令牌解析/刷新、SignalR 记录解析、`chat` 帧与 URL、自研 WebSocket 握手/掩码/ping-pong/大帧/401、后端 chat/stream_chat、401 自动续期重试、超时与验证码错误、状态与退出登录、路由与设置表单往返）+ `tests/test_copilot_browser_login.py`（PKCE 生成、授权链接结构、回调解析、换令牌请求体、state 校验、失败分支）。
+- 边界：`copilot` 属云端推理，需要联网；登录使用个人微软帐号（consumers/9188040d 租户）；直连协议走的是微软网页版 Copilot 的内部通道，若微软改版需按新协议更新常量（集中在 `copilot_direct.py` 顶部）；`data/copilot/token.json` 含登录令牌，属敏感文件，源码 zip 与安装包均不包含 `data/`。
 
 ---
 

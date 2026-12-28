@@ -71,7 +71,7 @@ def make_ws_factory(steps):
 def save_token(root):
     cd.save_token(root, {
         "access_token": "tok-1", "refresh_token": "ref-1", "oid": "oid-12345678",
-        "account": "user@outlook.com", "client_id": cd.CLIENT_ID,
+        "account": "user@outlook.com", "client_id": cd.BROKER_CLIENT_ID,
         "expires_at": time.time() + 3600, "saved_at": time.time(),
     })
 
@@ -100,7 +100,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(by_id["gpt-6.2-sol"]["vendor"], "OpenAI")
         self.assertEqual(by_id["gpt-6.1-sol"]["vendor"], "OpenAI")
         self.assertTrue(by_id["claude-fable-5"]["credits"])
-        self.assertEqual(by_id["claude-sonnet-5.5"]["tone"], "Claude_Sonnet")
+        self.assertEqual(by_id["claude-sonnet-5.5"]["tone"], "Claude_Sonnet_Reasoning")
         self.assertEqual(by_id["claude-opus-5.5"]["tone"], "Claude_Opus")
         self.assertEqual(by_id["claude-fable-5"]["tone"], "Claude_Fable")
         self.assertEqual(by_id["gpt-6.2-sol"]["tone"], "Gpt_62_Sol_Reasoning")
@@ -136,20 +136,20 @@ class CatalogTests(unittest.TestCase):
 
         sonnet = resolve_model_routing("claude-sonnet-5.5")
         self.assertEqual((sonnet["tone"], sonnet["scenario"], sonnet["license_type"]),
-                         ("Claude_Sonnet", "OfficeWebPaidCopilot", "Premium"))
+                         ("Claude_Sonnet_Reasoning", "OfficeWebPremiumConsumerCopilot", "Premium"))
         opus = resolve_model_routing("claude-opus-5.5")
         self.assertEqual((opus["tone"], opus["scenario"], opus["license_type"]),
-                         ("Claude_Opus", "OfficeWebPaidCopilot", "Premium"))
+                         ("Claude_Opus", "OfficeWebPremiumConsumerCopilot", "Premium"))
         gpt62 = resolve_model_routing("gpt-6.2-sol")
         self.assertEqual((gpt62["tone"], gpt62["scenario"], gpt62["license_type"]),
-                         ("Gpt_62_Sol_Reasoning", "OfficeWebPaidCopilot", "Premium"))
+                         ("Gpt_62_Sol_Reasoning", "OfficeWebPremiumConsumerCopilot", "Premium"))
         fable = resolve_model_routing("claude-fable-5")
         self.assertEqual((fable["tone"], fable["scenario"], fable["license_type"]),
-                         ("Claude_Fable", "OfficeWebIncludedCopilot", "Starter"))
+                         ("Claude_Fable", "OfficeWebPremiumConsumerCopilot", "Premium"))
         self.assertEqual(fable["thinking_level"], "high")
         gpt61 = resolve_model_routing("gpt-6.1-sol")
         self.assertEqual((gpt61["tone"], gpt61["scenario"], gpt61["license_type"]),
-                         ("Gpt_61_Sol_Reasoning", "OfficeWebIncludedCopilot", "Starter"))
+                         ("Gpt_61_Sol_Reasoning", "OfficeWebPremiumConsumerCopilot", "Premium"))
 
     def test_explicit_override_wins(self):
         r = resolve_model_routing("claude-opus-5.5", scenario="OfficeWebIncludedCopilot",
@@ -168,7 +168,7 @@ class FrameTests(unittest.TestCase):
         self.assertNotIn("thinkingLevel", base)
 
         sonnet = chat_frame("hi", "req", "sess", True, model="claude-sonnet-5.5")["arguments"][0]
-        self.assertEqual(sonnet["tone"], "Claude_Sonnet")
+        self.assertEqual(sonnet["tone"], "Claude_Sonnet_Reasoning")
         self.assertNotIn("thinkingLevel", sonnet)
 
         fable = chat_frame("hi", "req", "sess", True, model="claude-fable-5")["arguments"][0]
@@ -208,7 +208,7 @@ class BackendTests(unittest.TestCase):
             self.assertEqual(res.model, "claude-opus-5.5")
             self.assertEqual(res.raw["tone"], "Claude_Opus")
             qs = parse_qs(urlparse(factory.calls[0]).query)
-            self.assertEqual(qs["scenario"], ["OfficeWebPaidCopilot"])
+            self.assertEqual(qs["scenario"], ["OfficeWebPremiumConsumerCopilot"])
             self.assertEqual(qs["licenseType"], ["Premium"])
             chat = json.loads(ws.sent[2].rstrip("\x1e"))["arguments"][0]
             self.assertEqual(chat["tone"], "Claude_Opus")
@@ -238,8 +238,8 @@ class BackendTests(unittest.TestCase):
             res = backend.chat([{"role": "user", "content": "hi"}])
             self.assertEqual(res.model, "claude-fable-5")
             qs = parse_qs(urlparse(factory.calls[0]).query)
-            self.assertEqual(qs["scenario"], ["OfficeWebIncludedCopilot"])
-            self.assertEqual(qs["licenseType"], ["Starter"])
+            self.assertEqual(qs["scenario"], ["OfficeWebPremiumConsumerCopilot"])
+            self.assertEqual(qs["licenseType"], ["Premium"])
             chat = json.loads(ws.sent[2].rstrip("\x1e"))["arguments"][0]
             self.assertEqual(chat["tone"], "Claude_Fable")
             self.assertEqual(chat["thinkingLevel"], "max")
