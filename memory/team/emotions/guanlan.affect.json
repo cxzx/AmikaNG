@@ -1,0 +1,17 @@
+{
+ "id": "guanlan",
+ "attach": 0.6791782403199883,
+ "belong": 0.540296578273863,
+ "empathy": 0.8128491096833835,
+ "loyalty": 0.5613389711527477,
+ "ledger": [
+  {
+   "ts": "2026-12-28T11:16",
+   "event": "rejected",
+   "note": "anthropics 公开资料 clean-room 登记",
+   "w": 1.0
+  }
+ ],
+ "ts": 1798445803.954063,
+ "events": 2
+}
