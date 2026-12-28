@@ -11,6 +11,7 @@
 | `AmikaTeam`（团队模型） | 原 `team/` 全部文件（29 人花名册、技能矩阵、看板/收件箱脚本等）；独立 `amika_team`：`TeamModel` 公司架构 MoE（CEO→部门负责人→岗位专家）+ 岗位专家提案 + CEO 汇总 + 人类员工协作；独立服务/CLI（`service=team-model`、`model=team-model`、端口默认 5820、`--mode local\|cloud`）；自有权重 `data/team_model/team_model.npz` | 不调第三方通道；代码不导入/不调用青龙客户端；拒绝 `qinglong*` |
 | `AmikaAssistant`（龙女助手） | 端到端链 `AssistantChain` + 25 个 UI/表达/语音/视觉模块与 `expression/` 子包 | 不读权重；只经 `QinglongClient` 调青龙模型**云端部署**（校验 `health.service=qinglong-model` 且 `deploy_mode=cloud`），拒绝 team-model/local；图片/音频按 OpenAI parts 透传 |
 | `AmikaNG`（总入口/兼容） | CLI、网关、学术/文献、训练脚本、安装器、运行数据等未迁移部分 | 不再保存 team/selfmodel/助手源码副本 |
+| `AmikaDSH`（DSH 版） | DSH NEXT 侧栏青龙研发组面板插件、5800 网关看护插件、最新 DSH profile 配置快照（含 `amika` 5800 与 `team` 5820 两个 provider） | 不重复保存主库/团队/青龙/助手源码 |
 
 ## 主库兼容机制
 

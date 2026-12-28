@@ -37,6 +37,7 @@
 > | `AmikaQinglong`（原 `AmikaSuperModel`） | **青龙模型**（独立多模态模型，原自研超模更名）：可云端/本地部署，OpenAI 兼容 `/v1/models` `/v1/chat/completions` 与 `/v1/chat`；`qinglong_model` 服务/CLI | `D:\AmikaRepos\AmikaQinglong` |
 > | `AmikaTeam` | 青龙研发组 29 人源码与**团队模型** `TeamModel`：独立多模态模型，模型结构=公司架构（CEO→部门负责人→岗位专家），可云端/本地部署，支持人类员工协作 | `D:\AmikaRepos\AmikaTeam` |
 > | `AmikaAssistant` | 龙女助手端到端链 `AssistantChain`、UI/表达/语音/视觉源码；**只连青龙模型云端部署**，不接团队模型/第三方模型 | `D:\AmikaRepos\AmikaAssistant` |
+| `AmikaDSH` | DSH NEXT 版：青龙研发组面板、5800 网关看护插件与最新 DSH 配置快照；5820 团队模型以 `team` provider 挂回 DSH | `D:\AmikaRepos\AmikaDSH` |
 >
 > 模型边界：**青龙模型与团队模型互不支持接入**（各自权重/服务/端口 5810 vs 5820、各自客户端；互相传入对方 model 会被拒绝）。主库兼容方式：`amika_ng/__init__.py` 自动把四库加入 `sys.path` 并合并 `amika_ng` namespace；主库 `team/` 与 `amika_ng/selfmodel/` 是指向新仓库的 junction；原 24 个助手模块保留为指向 `amika_assistant.*` 的兼容 shim。`AMIKA_REPOS_HOME` 可覆盖四库根目录（默认 `D:\AmikaRepos`）。详细说明见 [docs/architecture/repo_split_2026-12-28.md](docs/architecture/repo_split_2026-12-28.md)。
 
