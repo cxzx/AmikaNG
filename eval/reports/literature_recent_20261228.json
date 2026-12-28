@@ -1,0 +1,20 @@
+{
+  "topics": 5,
+  "added": 16,
+  "skipped_short": 222,
+  "per_source": {
+    "openalex": 16
+  },
+  "out": "D:\\AmikaNG\\data\\corpus_lit\\recent_20261228.jsonl",
+  "total_lines": 16,
+  "window": [
+    "2026-12-27",
+    "2026-12-28"
+  ],
+  "sec": 172.4,
+  "qa_export": {
+    "pairs": 35,
+    "out": "D:\\AmikaNG\\data\\supermodel\\paper_corpus\\paper_pairs.jsonl",
+    "records": 16
+  }
+}

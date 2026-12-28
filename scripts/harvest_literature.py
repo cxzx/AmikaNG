@@ -7,10 +7,9 @@
   `fetched_at`（时间）、`license`（PMC OA 才标 CC/开放获取，其余标 metadata-only）。
 - 只存**标题 + 摘要**，不存全文、不存 PDF；同一篇按 DOI/PMID/标题指纹去重，跨主题只留一条。
 
-用法：
-    python scripts/harvest_literature.py --topics-file data/lit_topics.txt --per-topic 40 \
-        --out data/corpus_lit/abstracts.jsonl
-    python scripts/harvest_literature.py --topics 多模态大模型,持续学习 --per-topic 20
+用法（默认最近 2 天 = 昨天+今天，并导出训练问答）：
+    python scripts/harvest_literature.py --recent-days 2 --export-qa
+    python scripts/harvest_literature.py --recent-days 0 --topics-file data/lit_topics.txt --per-topic 40 --out data/corpus_lit/abstracts.jsonl
 """
 from __future__ import annotations
 
@@ -20,15 +19,15 @@ import json
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from amika_ng.academic_portal import (arxiv_search, crossref_search,  # noqa: E402
-                                      europepmc_search, oa_html_text, openalex_search,
-                                      pmc_fulltext, pubmed_search, unpaywall_oa)
+                                      default_qa_out, europepmc_search, oa_html_text, openalex_search,
+                                      pmc_fulltext, portal_to_qa, pubmed_search, unpaywall_oa)
 
 # 默认主题：覆盖《从零开始写大模型》与《多模态大模型》两本书的落点 + 医学/Agent
 DEFAULT_TOPICS = [
@@ -93,15 +92,191 @@ def existing_keys(path: Path) -> set[str]:
     return keys
 
 
-def harvest(topics: list[str], per_topic: int, out: Path, *, sleep_s: float = CALL_GAP) -> dict:
+def date_window(days: int = 2, today: date | None = None) -> tuple[str, str]:
+    """返回最近 N 天日期窗口（默认 2 天 = 昨天 + 今天），ISO 格式。"""
+    end = today or date.today()
+    start = end - timedelta(days=max(1, int(days)) - 1)
+    return start.isoformat(), end.isoformat()
+
+
+def parse_day(value: str) -> date | None:
+    """只解析完整年月日；只有年份/空值返回 None（不冒充最近论文）。"""
+    m = re.match(r"^\s*(\d{4})[-/](\d{1,2})[-/](\d{1,2})", str(value or ""))
+    if not m:
+        return None
+    try:
+        return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except ValueError:
+        return None
+
+
+def in_window(value: str, d1: date, d2: date) -> bool:
+    d = parse_day(value)
+    return bool(d and d1 <= d <= d2)
+
+
+def _call_source(fn, topic: str, size: int, date_from: str, date_to: str):
+    """统一调用各文献接口；旧接口/测试桩不接受日期参数时自动退回 size-only。"""
+    try:
+        return fn(topic, size=size, date_from=date_from, date_to=date_to, sort_by="date")
+    except TypeError:
+        try:
+            return fn(topic, size=size, date_from=date_from, date_to=date_to)
+        except TypeError:
+            return fn(topic, size=size)
+
+
+# 主题闸：每组至少命中一个词才算相关，避免 Crossref/Europe PMC 把
+# "large language model agent" 的匹配拉到牙科或外语教学论文上。
+RELEVANCE_GATES: list[tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]] = [
+    (("agent", "agentic"), (("agent", "agentic", "multi-agent", "tool use", "tool-using"),
+                             ("llm", "language model", "large language model", "foundation model"))),
+    (("memory",), (("long-term memory", "long-term memories", "long term memory", "episodic memory",
+                    "semantic memory", "memory retrieval", "memory bank", "memory module",
+                    "memory-augmented", "memory management"),
+                   ("llm", "language model", "agent", "transformer", "neural", "deep learning",
+                    "machine learning", "computational"))),
+    (("continual", "lifelong"), (("continual learning", "continual pretraining", "catastrophic forgetting",
+                                   "lifelong learning", "incremental learning", "zero-forgetting",
+                                   "anti-forgetting", "continual"),)),
+    (("compress", "quantiz", "distill", "prun"), (("model compression", "llm compression", "quantization",
+                                                     "quantized", "distillation", "pruning", "low-bit",
+                                                     "double-quantization", "kv compression",
+                                                     "knowledge distillation"),
+                                                    ("language model", "llm", "transformer",
+                                                     "mixture-of-experts", "moe", "gguf"))),
+    (("multimodal",), (("multimodal", "multi-modal", "vision-language", "vision language"),)),
+    (("emotion", "empath", "affective"), (("emotion recognition", "affective computing", "empathetic",
+                                           "emotional support", "emotion-aware", "emotion aware"),
+                                          ("chatbot", "dialogue", "conversational", "counseling", "speech",
+                                           "facial", "llm", "language model", "agent"))),
+    (("curriculum",), (("curriculum learning", "curriculum", "training curriculum"),)),
+    (("reinforcement",), (("reinforcement learning", "rlhf", "ppo", "dpo", "preference optimization"),)),
+]
+
+
+def _norm_blob(row: dict) -> str:
+    blob = ((row.get("title") or "") + " " + (row.get("abstract") or "")).lower()
+    return blob.replace("llms", "large language model").replace("llm", "large language model")
+
+
+def _topic_tokens(topic: str) -> list[str]:
+    stop = {"the", "and", "for", "with", "from", "into", "using", "based", "large", "model"}
+    toks = [t for t in re.findall(r"[a-z0-9]+", (topic or "").lower()) if len(t) >= 3 and t not in stop]
+    return toks
+
+
+def _hit(blob: str, term: str) -> bool:
+    """英文词项按词边界匹配，避免 pain 命中 ai、affects 命中 affect。"""
+    term = (term or "").lower().strip()
+    if not term:
+        return False
+    if re.fullmatch(r"[a-z0-9][a-z0-9\- ]*", term):
+        return bool(re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", blob))
+    return term in blob
+
+
+def relevance_score(topic: str, row: dict) -> float:
+    """返回 0 表示不相关；>0 越大越相关（主题闸 + 词面覆盖）。"""
+    blob = _norm_blob(row)
+    low = (topic or "").lower()
+    for triggers, groups in RELEVANCE_GATES:
+        if any(t in low for t in triggers):
+            if not all(any(_hit(blob, k) for k in grp) for grp in groups):
+                return 0.0
+            toks = _topic_tokens(topic)
+            cov = sum(1 for t in toks if _hit(blob, t)) / max(1, len(toks))
+            return 1.0 + cov
+    toks = _topic_tokens(topic)
+    if not toks:
+        return 1.0 if blob.strip() else 0.0
+    hit = sum(1 for t in toks if _hit(blob, t))
+    cov = hit / len(toks)
+    return cov if hit >= max(1, int(len(toks) * 0.6 + 0.999)) and cov >= 0.6 else 0.0
+
+
+def _record(row: dict, name: str, topic: str, key: str) -> dict:
+    return {
+        "key": key,
+        "text": as_text(row),
+        "title": row.get("title") or "",
+        "authors": [str(a) for a in (row.get("authors") or []) if str(a).strip()],
+        "venue": row.get("source") or row.get("venue") or "",
+        "abstract": (row.get("abstract") or "").strip(),
+        "db": row.get("db") or name,
+        "source": name,
+        "url": row.get("link") or row.get("url") or "",
+        "link": row.get("link") or row.get("url") or "",
+        "date": row.get("date") or "",
+        "query": topic,
+        "doi": (row.get("doi") or "").strip(),
+        "license": ("open-access" if (row.get("open_access") or row.get("is_oa")) else "metadata-only"),
+        "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
+
+def harvest(topics: list[str], per_topic: int, out: Path, *, sleep_s: float = CALL_GAP,
+            recent_days: int | None = None, today: date | None = None) -> dict:
+    """采集题录+摘要。
+
+    recent_days=None：沿用旧行为（逐主题、逐源顺序抓取直到填满）；
+    recent_days=N：只用最近 N 天窗口（默认 2=昨天+今天），所有源都查，按日期倒序合并去重。
+    """
     out.parent.mkdir(parents=True, exist_ok=True)
     seen = existing_keys(out)
-    added = kept = skipped = 0
+    added = skipped = 0
     per_source: dict[str, int] = {}
     written: list[dict] = []
+    window = None
+    if recent_days:
+        d1s, d2s = date_window(int(recent_days), today=today)
+        d1, d2 = date.fromisoformat(d1s), date.fromisoformat(d2s)
+        window = (d1s, d2s)
+    else:
+        d1s = d2s = ""
     with out.open("a", encoding="utf-8") as fh:
         for topic in topics:
             got = 0
+            if recent_days:
+                # 最新模式：所有接口都问一遍，先收齐窗口内候选，再按日期倒序取前 per_topic
+                candidates: list[tuple[dict, str]] = []
+                for name, fn in SOURCES:
+                    try:
+                        res = _call_source(fn, topic, min(50, max(25, per_topic)), d1s, d2s)
+                    except Exception as e:  # 单个源限流/网络抖动：换下一个源，不编数据
+                        print(f"[lit] {name} 失败：{type(e).__name__}: {str(e)[:90]}", flush=True)
+                        time.sleep(sleep_s)
+                        continue
+                    for row in res.get("results") or []:
+                        if not in_window(row.get("date") or "", d1, d2):
+                            continue
+                        if relevance_score(topic, row) <= 0:
+                            skipped += 1
+                            continue
+                        candidates.append((row, name))
+                    time.sleep(sleep_s)
+                candidates.sort(key=lambda x: (str(x[0].get("date") or ""), relevance_score(topic, x[0])),
+                                reverse=True)
+                for row, name in candidates:
+                    if got >= per_topic:
+                        break
+                    text = as_text(row)
+                    if not text:
+                        skipped += 1
+                        continue
+                    key = norm_key(row)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    rec = _record(row, name, topic, key)
+                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                    written.append(rec)
+                    added += 1
+                    got += 1
+                    per_source[name] = per_source.get(name, 0) + 1
+                fh.flush()
+                print(f"[lit] 「{topic}」最近 {recent_days} 天新增 {got} 条", flush=True)
+                continue
             for name, fn in SOURCES:
                 if got >= per_topic:
                     break
@@ -122,31 +297,38 @@ def harvest(topics: list[str], per_topic: int, out: Path, *, sleep_s: float = CA
                     if key in seen:
                         continue
                     seen.add(key)
-                    rec = {
-                        "key": key,
-                        "text": text,
-                        "title": row.get("title") or "",
-                        "db": row.get("db") or name,
-                        "source": name,
-                        "url": row.get("link") or "",
-                        "date": row.get("date") or "",
-                        "query": topic,
-                        "doi": (row.get("doi") or "").strip(),
-                        "license": ("open-access" if row.get("open_access") else "metadata-only"),
-                        "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    }
+                    rec = _record(row, name, topic, key)
                     fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
                     written.append(rec)
                     added += 1
-                    kept += 1
                     got += 1
                     per_source[name] = per_source.get(name, 0) + 1
                 fh.flush()
                 time.sleep(sleep_s)
             print(f"[lit] 「{topic}」新增 {got} 条", flush=True)
-    return {"topics": len(topics), "added": added, "skipped_short": skipped,
-            "per_source": per_source, "out": str(out), "total_lines": len(seen),
-            "records": written}
+    out_stats = {"topics": len(topics), "added": added, "skipped_short": skipped,
+                 "per_source": per_source, "out": str(out), "total_lines": len(seen),
+                 "records": written}
+    if window:
+        out_stats["window"] = list(window)
+    return out_stats
+
+
+def export_training_pairs(rows: list[dict], out_path: Path) -> dict:
+    """把文献摘要记录转成自研模型训练问答 JSONL（含摘要内容，不只题录）。"""
+    qa = portal_to_qa(rows)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    seen: set[tuple[str, str]] = set()
+    n = 0
+    with out_path.open("w", encoding="utf-8", newline="\n") as fh:
+        for item in qa:
+            key = (str(item.get("user") or ""), str(item.get("assistant") or ""))
+            if not key[0] or not key[1] or key in seen:
+                continue
+            seen.add(key)
+            fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+            n += 1
+    return {"pairs": n, "out": str(out_path), "records": len(rows)}
 
 
 def harvest_fulltext(rows: list[dict], out: Path, cap: int, *, sleep_s: float = 0.4,
@@ -265,6 +447,11 @@ def main() -> int:
     ap.add_argument("--no-unpaywall", action="store_true", help="只补 PMC 全文，不问 Unpaywall")
     ap.add_argument("--fulltext-from", default="",
                     help="从既有 abstracts.jsonl 补全文（不回源检索），DOI 取记录 doi 或 doi.org 链接")
+    ap.add_argument("--recent-days", type=int, default=2,
+                    help="只收最近 N 天（默认 2=昨天+今天；0 表示沿用旧的全日期抓取）")
+    ap.add_argument("--export-qa", action="store_true",
+                    help="把本次摘要导出成自研模型训练问答（默认写入 supermodel/paper_corpus/paper_pairs.jsonl）")
+    ap.add_argument("--qa-out", default="", help="训练问答输出路径；留空用默认自研模型 store")
     a = ap.parse_args()
 
     if a.topics:
@@ -300,18 +487,40 @@ def main() -> int:
         print(f"[lit] 从 {src.name} 补全文：{stats['fulltext']}")
         return 0
     t0 = time.time()
-    stats = harvest(topics, a.per_topic, out)
+    stats = harvest(topics, a.per_topic, out, recent_days=(a.recent_days if a.recent_days > 0 else None))
     stats["sec"] = round(time.time() - t0, 1)
     if a.fulltext > 0:
         ft_out = Path(a.fulltext_out) if Path(a.fulltext_out).is_absolute() else ROOT / a.fulltext_out
         stats["fulltext"] = harvest_fulltext(stats.pop("records", []), ft_out, a.fulltext)
     else:
         stats.pop("records", None)
+    if a.export_qa:
+        qa_out = Path(a.qa_out) if a.qa_out else default_qa_out()
+        rows = []
+        for line in out.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(rec, dict) or not rec.get("title"):
+                continue
+            if a.recent_days > 0:
+                d1s, d2s = date_window(a.recent_days)
+                if not in_window(rec.get("date") or "", date.fromisoformat(d1s), date.fromisoformat(d2s)):
+                    continue
+            rows.append(rec)
+        stats["qa_export"] = export_training_pairs(rows, qa_out)
     rep = Path(a.report) if Path(a.report).is_absolute() else ROOT / a.report
     rep.parent.mkdir(parents=True, exist_ok=True)
     rep.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[lit] 合计新增 {stats['added']} 条（跳过过短 {stats['skipped_short']}），"
           f"分源 {stats['per_source']}，用时 {stats['sec']}s → {out}")
+    if stats.get("qa_export"):
+        qe = stats["qa_export"]
+        print(f"[lit] 训练问答 {qe['pairs']} 对（{qe['records']} 条摘要）→ {qe['out']}")
     return 0
 
 

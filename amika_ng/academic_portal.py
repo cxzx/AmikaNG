@@ -27,6 +27,7 @@ import os
 import re
 import sys
 import time
+import datetime as _dt
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -258,7 +259,7 @@ def openalex_key() -> str:
 
 def openalex_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None,
                     *, year: int | None = None, country: str = "", open_access: bool = False,
-                    sort_by: str = "") -> dict:
+                    sort_by: str = "", date_from: str = "", date_to: str = "") -> dict:
     """OpenAlex 检索（门户失效时的兜底源），返回与门户同结构的结果。
 
     2026-12-27 实测：**无 key 的请求已被 OpenAlex 拒**（429「Insufficient budget. This request has no
@@ -276,6 +277,10 @@ def openalex_search(query: str, page: int = 1, size: int = 20, http: HttpSession
     filters = []
     if year:
         filters.append(f"publication_year:{int(year)}")
+    if date_from:
+        filters.append(f"from_publication_date:{str(date_from)[:10]}")
+    if date_to:
+        filters.append(f"to_publication_date:{str(date_to)[:10]}")
     if country:
         filters.append(f"authorships.institutions.country_code:{str(country).upper()}")
     if open_access:
@@ -329,7 +334,8 @@ SEMANTIC_SCHOLAR_API = "https://api.semanticscholar.org/graph/v1/paper/search"
 ARXIV_API = "http://export.arxiv.org/api/query"
 
 
-def crossref_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
+def crossref_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None,
+                    *, date_from: str = "", date_to: str = "", sort_by: str = "") -> dict:
     """Crossref 免卡密检索（DOI 元数据），返回与门户同结构结果。"""
     query = (query or "").strip()
     if not query:
@@ -338,6 +344,16 @@ def crossref_search(query: str, page: int = 1, size: int = 20, http: HttpSession
     page, size = max(1, int(page)), max(1, min(50, int(size)))
     params = {"query": query, "rows": str(size), "offset": str((page - 1) * size),
               "mailto": os.environ.get("AMIKA_OPENALEX_MAILTO", "amikang@example.com")}
+    filters = []
+    if date_from:
+        filters.append(f"from-pub-date:{str(date_from)[:10]}")
+    if date_to:
+        filters.append(f"until-pub-date:{str(date_to)[:10]}")
+    if filters:
+        params["filter"] = ",".join(filters)
+    if sort_by in ("date", "published"):
+        params["sort"] = "published"
+        params["order"] = "desc"
     r = http.request(CROSSREF_API + "?" + urllib.parse.urlencode(params), headers={"Accept": "application/json"})
     if r["status"] != 200:
         raise PortalError(f"Crossref 备用源检索失败（status={r['status']}）")
@@ -366,13 +382,15 @@ def crossref_search(query: str, page: int = 1, size: int = 20, http: HttpSession
             "cited": str(it.get("is-referenced-by-count") or 0),
             "downloads": "",
             "link": it.get("DOI") and ("https://doi.org/" + it["DOI"]) or (it.get("URL") or ""),
+            "abstract": re.sub(r"<[^>]+>", " ", unescape(it.get("abstract") or "")).strip(),
             "wrapped": False,
         })
     return {"query": query, "page": page, "size": size,
             "total": int(msg.get("total-results") or len(results)), "results": results, "source": "crossref"}
 
 
-def arxiv_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
+def arxiv_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None,
+                  *, date_from: str = "", date_to: str = "", sort_by: str = "") -> dict:
     """arXiv 免卡密检索（Atom XML），返回与门户同结构结果。"""
     import xml.etree.ElementTree as ET
     query = (query or "").strip()
@@ -380,7 +398,15 @@ def arxiv_search(query: str, page: int = 1, size: int = 20, http: HttpSession | 
         raise PortalError("检索词为空")
     http = http or HttpSession(timeout=25.0)
     page, size = max(1, int(page)), max(1, min(50, int(size)))
-    params = {"search_query": "all:" + query, "start": str((page - 1) * size), "max_results": str(size)}
+    sq = "all:" + query
+    if date_from or date_to:
+        d1 = str(date_from or date_to).replace("-", "")[:8] + "0000"
+        d2 = str(date_to or date_from).replace("-", "")[:8] + "2359"
+        sq = f"({sq}) AND submittedDate:[{d1} TO {d2}]"
+    params = {"search_query": sq, "start": str((page - 1) * size), "max_results": str(size)}
+    if sort_by in ("date", "submittedDate"):
+        params["sortBy"] = "submittedDate"
+        params["sortOrder"] = "descending"
     r = http.request(ARXIV_API + "?" + urllib.parse.urlencode(params), headers={"Accept": "application/atom+xml"})
     if r["status"] != 200:
         raise PortalError(f"arXiv 备用源检索失败（status={r['status']}）")
@@ -404,6 +430,7 @@ def arxiv_search(query: str, page: int = 1, size: int = 20, http: HttpSession | 
             "cited": "",
             "downloads": "",
             "link": (e.findtext("a:id", default="", namespaces=ns) or "").strip(),
+            "abstract": re.sub(r"\s+", " ", e.findtext("a:summary", default="", namespaces=ns) or "").strip(),
             "wrapped": False,
         })
     return {"query": query, "page": page, "size": size, "total": total, "results": results, "source": "arxiv"}
@@ -425,7 +452,8 @@ def s2_key() -> str:
         return ""
 
 
-def semantic_scholar_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
+def semantic_scholar_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None,
+                            *, date_from: str = "", date_to: str = "") -> dict:
     """Semantic Scholar Graph API 检索（免密共享池极易 429；配 key 后 1 次/秒独占）。
 
     返回与门户同结构。摘要放 `abstract` 字段：它是英文文献，**不进 860 中文词表的训练语料**，
@@ -438,7 +466,9 @@ def semantic_scholar_search(query: str, page: int = 1, size: int = 20, http: Htt
     size = max(1, min(100, int(size)))
     offset = (max(1, int(page)) - 1) * size
     params = {"query": query, "limit": str(size), "offset": str(offset),
-              "fields": "title,abstract,year,venue,authors,citationCount,externalIds,openAccessPdf"}
+              "fields": "title,abstract,publicationDate,year,venue,authors,citationCount,externalIds,openAccessPdf"}
+    if date_from or date_to:
+        params["publicationDateOrYear"] = f"{str(date_from or date_to)[:10]}:{str(date_to or date_from)[:10]}"
     headers = {"Accept": "application/json"}
     key = s2_key()
     if key:
@@ -464,7 +494,7 @@ def semantic_scholar_search(query: str, page: int = 1, size: int = 20, http: Htt
             "title": p.get("title") or "",
             "authors": [a.get("name") or "" for a in (p.get("authors") or []) if a.get("name")],
             "source": p.get("venue") or "",
-            "date": str(p.get("year") or ""),
+            "date": str(p.get("publicationDate") or p.get("year") or ""),
             "db": "Semantic Scholar",
             "cited": str(p.get("citationCount") or 0),
             "downloads": "",
@@ -484,7 +514,8 @@ PUBMED_ESEARCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
 PUBMED_EFETCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
 
 
-def europepmc_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
+def europepmc_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None,
+                     *, date_from: str = "", date_to: str = "") -> dict:
     """Europe PMC 免密检索（生物医学，含 PMC 开放获取全文链接）。
 
     2026-12-28 实测本机直连 200、无需 key、无共享额度限制，是医学语料的稳定题录入口。
@@ -492,6 +523,10 @@ def europepmc_search(query: str, page: int = 1, size: int = 20, http: HttpSessio
     query = (query or "").strip()
     if not query:
         raise PortalError("检索词为空")
+    if date_from or date_to:
+        d1 = str(date_from or date_to)[:10]
+        d2 = str(date_to or date_from)[:10]
+        query = f"({query}) AND (FIRST_PDATE:[{d1} TO {d2}])"
     http = http or HttpSession(timeout=25.0)
     page, size = max(1, int(page)), max(1, min(100, int(size)))
     params = {"query": query, "format": "json", "pageSize": str(size),
@@ -516,7 +551,8 @@ def europepmc_search(query: str, page: int = 1, size: int = 20, http: HttpSessio
             "title": re.sub(r"<[^>]+>", "", unescape(it.get("title") or "")).strip(),
             "authors": [a.strip() for a in (it.get("authorString") or "").rstrip(".").split(",") if a.strip()],
             "source": it.get("journalTitle") or it.get("bookOrReportDetails", {}).get("publisher") or "Europe PMC",
-            "date": str(it.get("pubYear") or ""),
+            "date": str(it.get("firstPublicationDate") or it.get("electronicPublicationDate")
+                        or it.get("pubYear") or ""),
             "db": "Europe PMC",
             "cited": str(it.get("citedByCount") or 0),
             "downloads": "",
@@ -664,11 +700,16 @@ def ncbi_rate() -> tuple[int, float]:
     return 100, 0.34
 
 
-def pubmed_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None) -> dict:
+def pubmed_search(query: str, page: int = 1, size: int = 20, http: HttpSession | None = None,
+                  *, date_from: str = "", date_to: str = "") -> dict:
     """PubMed E-utilities 免密检索（esearch + efetch，XML 轻量解析）。"""
     query = (query or "").strip()
     if not query:
         raise PortalError("检索词为空")
+    if date_from or date_to:
+        d1 = str(date_from or date_to)[:10].replace("-", "/")
+        d2 = str(date_to or date_from)[:10].replace("-", "/")
+        query = f'({query}) AND ("{d1}"[Date - Publication] : "{d2}"[Date - Publication])'
     http = http or HttpSession(timeout=25.0)
     batch, _gap = ncbi_rate()
     page, size = max(1, int(page)), max(1, min(batch, int(size)))
@@ -703,12 +744,30 @@ def pubmed_search(query: str, page: int = 1, size: int = 20, http: HttpSession |
         doi = pick(r'<ArticleId IdType="doi">([^<]+)</ArticleId>')
         abstract = " ".join(re.sub(r"<[^>]+>", "", unescape(s)).strip()
                             for s in re.findall(r"<AbstractText[^>]*>(.*?)</AbstractText>", art, flags=re.S)).strip()
+        pub_date = ""
+        for blk in (re.findall(r"<PubDate>.*?</PubDate>", art, flags=re.S)
+                    + re.findall(r"<ArticleDate[^>]*>.*?</ArticleDate>", art, flags=re.S)):
+            y = re.search(r"<Year>(\d{4})</Year>", blk)
+            m = re.search(r"<Month>([^<]+)</Month>", blk)
+            d = re.search(r"<Day>(\d{1,2})</Day>", blk)
+            if not y:
+                continue
+            mon = (m.group(1).strip() if m else "1")
+            months = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+                      "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12}
+            try:
+                mi = months.get(mon.lower(), int(mon)) if mon.isdigit() or mon.lower() in months else 1
+            except ValueError:
+                mi = 1
+            di = int(d.group(1)) if d else 1
+            pub_date = f"{y.group(1)}-{mi:02d}-{di:02d}"
+            break
         results.append({
             "rank": str(i + 1 + (page - 1) * size),
             "title": pick(r"<ArticleTitle>(.*?)</ArticleTitle>"),
             "authors": [unescape(a).strip() for a in re.findall(r"<LastName>([^<]+)</LastName>", art)],
             "source": pick(r"<Title>(.*?)</Title>") or pick(r"<ISOAbbreviation>(.*?)</ISOAbbreviation>"),
-            "date": pick(r"<PubDate>.*?<Year>(\d{4})</Year>"),
+            "date": pub_date or pick(r"<PubDate>.*?<Year>(\d{4})</Year>"),
             "db": "PubMed",
             "cited": "",
             "downloads": "",
@@ -1142,7 +1201,7 @@ def portal_to_qa(records: list[dict]) -> list[dict]:
         venue = str(r.get("venue") or r.get("source") or "").strip()
         date = str(r.get("date") or "").strip()
         db = str(r.get("db") or "").strip()
-        link = str(r.get("link") or "").strip()
+        link = str(r.get("link") or r.get("url") or "").strip()
         a_txt = "、".join(authors[:6]) + ("等" if len(authors) > 6 else "")
         parts = [a_txt or "作者不详", f"《{venue}》" if venue else "来源不详", date or "日期不详"]
         if db:
@@ -1151,6 +1210,14 @@ def portal_to_qa(records: list[dict]) -> list[dict]:
             parts.append("链接：" + link)
         qa.append({"user": f"论文《{title}》的作者、期刊和发表时间是什么？",
                    "assistant": "；".join(parts), "source": "academic_portal", "title": title, "link": link})
+        abstract = str(r.get("abstract") or "").strip()
+        if not abstract and str(r.get("text") or "").strip().startswith(title):
+            tail = str(r.get("text") or "").strip()[len(title):].lstrip("。. ")
+            abstract = tail if len(tail) >= 80 else ""
+        if len(abstract) >= 80:
+            qa.append({"user": f"论文《{title}》主要研究了什么？",
+                       "assistant": f"该论文摘要指出：{abstract[:1600]}",
+                       "source": "academic_portal", "title": title, "link": link})
         q = str(r.get("query") or "").strip()
         if q:
             by_query.setdefault(q, []).append(r)
