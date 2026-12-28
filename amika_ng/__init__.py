@@ -104,6 +104,22 @@ import os as _os
 import sys as _sys
 from pathlib import Path as _Path
 
+# ---- 四库拆分后的兼容入口（2026-12-28）---------------------------------------
+# 主库保留为总入口：把 AmikaCore / AmikaSuperModel / AmikaTeam / AmikaAssistant
+# 四个独立源码库加入 sys.path；各库内的 amika_ng.* namespace 通过 extend_path 合并。
+# 可用 AMIKA_REPOS_HOME 覆盖根目录（默认 D:\AmikaRepos）。
+_REPO_NAMES = ("AmikaCore", "AmikaSuperModel", "AmikaTeam", "AmikaAssistant")
+_REPOS_HOME = _Path(_os.environ.get("AMIKA_REPOS_HOME") or r"D:\AmikaRepos")
+for _repo_name in _REPO_NAMES:
+    _repo_root = _REPOS_HOME / _repo_name
+    if _repo_root.is_dir() and str(_repo_root) not in _sys.path:
+        _sys.path.insert(0, str(_repo_root))
+try:
+    from pkgutil import extend_path as _extend_path
+    __path__ = _extend_path(__path__, __name__)
+except Exception:
+    pass
+
 # 随程序收编并直接加载进 AmikaNG 进程的全部私有 Python 依赖（清单见 runtime_manifest.json：
 # numpy / onnxruntime / 音频 / 文档 / PDF / PPTX / 图像 / 系统监控等）。导入 amika_ng 时由
 # _activate_private_runtime() 委托 runtime_deps.mount() 统一挂载：

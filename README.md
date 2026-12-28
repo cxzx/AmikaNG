@@ -28,6 +28,18 @@
 - Kaggle 社区每日学习日志（只学思想、clean-room）：[docs/kaggle_daily_learning.md](docs/kaggle_daily_learning.md)
 - 部署指南：[docs/deploy_guide.md](docs/deploy_guide.md) · 开源部署学习登记：[docs/cleanroom_deployment_learning_2026.md](docs/cleanroom_deployment_learning_2026.md)
 
+> **仓库拆分（2026-12-28）：团队 / 自研超模 / 龙女助手 / 共享 Core 四库独立。**
+> 源码按边界拆为四个独立私有仓库，主库 `AmikaNG` 保留为总入口与兼容层（`pip install -e` / 旧启动器 / 绝对路径 / `import amika_ng` 均继续可用）：
+>
+> | 仓库 | 职责 | 本地路径 |
+> | --- | --- | --- |
+> | `AmikaCore` | 共享路径/配置、端到端协议 `ChainRequest/ChainResponse`、`SuperModelClient` | `D:\AmikaRepos\AmikaCore` |
+> | `AmikaSuperModel` | 自研超模核心（原 `amika_ng/selfmodel`）、`/v1/health` `/v1/status` `/v1/chat` 服务与 CLI | `D:\AmikaRepos\AmikaSuperModel` |
+> | `AmikaTeam` | 青龙研发组 29 人源码与**团队超级大模型** `TeamSuperModel` | `D:\AmikaRepos\AmikaTeam` |
+> | `AmikaAssistant` | 龙女助手端到端链 `AssistantChain`、UI/表达/语音/视觉源码 | `D:\AmikaRepos\AmikaAssistant` |
+>
+> 主库兼容方式：`amika_ng/__init__.py` 自动把四库加入 `sys.path` 并合并 `amika_ng` namespace；主库 `team/` 与 `amika_ng/selfmodel/` 是指向新仓库的 junction；原 24 个助手模块保留为指向 `amika_assistant.*` 的兼容 shim。`AMIKA_REPOS_HOME` 可覆盖四库根目录（默认 `D:\AmikaRepos`）。详细说明见 [docs/architecture/repo_split_2026-12-28.md](docs/architecture/repo_split_2026-12-28.md)。
+
 **Keywords:** 本地 AI 助手 / 自研大模型 / NumPy Transformer / 东方青龙 / 龙女桌宠 / 离线同传 / OpenAI 兼容网关 / Ollama 兼容 / AI 部署引擎 / 一键安装 / local-first AI assistant / self-hosted AI / clean-room LLM / Chinese AI desktop assistant.
 
 > **来源与资产声明：** 本项目代码与视觉/语音资产均为独立自研实现，不包含 OpenAmika 或任何第三方角色项目的代码、角色美术、原声、Live2D 模型及其权重；与相关外部项目不存在隶属、合作或背书关系。0.40.0 起已移除外部角色联调模块、配置与启动脚本，仅保留通用 OpenAI/Ollama 兼容网关。

@@ -45,3 +45,7 @@ artifacts/
 datasets/
 tmp/
 backups/
+
+# 四库拆分（2026-12-28）：以下目录由独立仓库提供，主库本地以 junction 兼容
+/team/
+/amika_ng/selfmodel/
