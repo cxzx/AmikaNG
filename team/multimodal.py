@@ -34,6 +34,20 @@ ATTACH_DIR = Path(r"D:\AmikaNG\artifacts\chat")
 JOURNAL = HERE / "logs" / "journal.jsonl"
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"}
+TEXT_SUFFIXES = {
+    ".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".jsonl", ".yaml", ".yml",
+    ".xml", ".html", ".htm", ".py", ".js", ".ts", ".tsx", ".jsx", ".css", ".c", ".h",
+    ".cpp", ".hpp", ".java", ".go", ".rs", ".sh", ".ps1", ".bat", ".cmd", ".log",
+    ".ini", ".cfg", ".conf", ".sql", ".toml", ".env", ".rst", ".tex",
+}
+AUDIO_SUFFIXES = {".wav", ".mp3", ".m4a", ".ogg", ".flac"}
+FILE_KINDS = ["文本/代码", "CSV/表格", "JSON", "PDF", "Word", "Excel", "PPT", "图片", "音频", "ZIP 压缩包", "二进制"]
+MAX_FILE_BYTES = 12 * 1024 * 1024
+FILE_ROOTS = [
+    Path(r"D:\AmikaNG"),
+    Path(r"C:\Users\Terry\DoubaoWork\AmikaTest"),
+    Path(r"C:\Users\Terry\DoubaoWork\chats\2026-12-20\new-chat\AmikaNG"),
+]
 IMAGE_ROOTS = [
     Path(r"D:\AmikaNG"),
     Path(r"C:\Users\Terry\DoubaoWork\AmikaTest"),
@@ -123,6 +137,400 @@ def listen(path: Path | str, lang: str = "auto") -> str:
     if not p.exists():
         raise FileNotFoundError(f"音频不存在：{p}")
     return V.transcribe(p, lang)
+
+
+# ---------------------------------------------------------------- 文件解析（老板直聊台上传的任意文件）
+def _decode_text(raw: bytes) -> str:
+    for enc in ("utf-8-sig", "utf-8", "gb18030", "utf-16", "latin-1"):
+        try:
+            return raw.decode(enc)
+        except Exception:  # noqa: BLE001
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
+def _one_line(text: str, limit: int = 160) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()[:limit]
+
+
+def _trim_body(text: str, max_chars: int) -> tuple[str, bool]:
+    text = (text or "").strip()
+    if len(text) <= max_chars:
+        return text, False
+    return text[:max_chars] + f"\n…（正文共 {len(text)} 字，已截断，只保留前 {max_chars} 字）", True
+
+
+def _extract_pdf(p: Path, max_chars: int) -> tuple[str, str, dict]:
+    text = ""
+    pages = 0
+    notes = []
+    try:
+        from pypdf import PdfReader
+        r = PdfReader(str(p))
+        pages = len(r.pages)
+        parts = []
+        for page in r.pages[:80]:
+            try:
+                parts.append(page.extract_text() or "")
+            except Exception:  # noqa: BLE001
+                continue
+        text = "\n".join(x for x in parts if x.strip())
+    except Exception as exc:  # noqa: BLE001
+        notes.append(f"pypdf 失败：{type(exc).__name__}: {exc}")
+    if len(text.strip()) < 40:
+        try:
+            try:
+                import pymupdf as fitz  # PyMuPDF 新导入名
+            except ImportError:
+                import fitz
+            doc = fitz.open(str(p))
+            pages = pages or len(doc)
+            parts = []
+            for i, page in enumerate(doc):
+                if i >= 80:
+                    break
+                parts.append(page.get_text() or "")
+            ft = "\n".join(x for x in parts if x.strip())
+            if len(ft) > len(text):
+                text = ft
+            # 扫描件没有文字层：前 3 页渲染成图走本机 OCR 兜底
+            if len(text.strip()) < 40 and pages:
+                ocr_parts = []
+                try:
+                    import screen as S
+                    import tempfile
+                    for i in range(min(3, pages)):
+                        pix = doc[i].get_pixmap(dpi=150)
+                        tmp = Path(tempfile.gettempdir()) / f"amika_pdf_{int(time.time()*1000)}_{i}.png"
+                        pix.save(str(tmp))
+                        try:
+                            ocr_parts.append(S.ocr(tmp))
+                        except Exception as exc:  # noqa: BLE001
+                            notes.append(f"扫描页 OCR 失败：{type(exc).__name__}: {exc}")
+                        finally:
+                            try:
+                                tmp.unlink()
+                            except OSError:
+                                pass
+                    if any(x.strip() for x in ocr_parts):
+                        text = "\n".join(ocr_parts)
+                        notes.append("PDF 无文字层，已用本机 OCR 识别前 3 页")
+                except Exception as exc:  # noqa: BLE001
+                    notes.append(f"扫描件 OCR 未执行：{type(exc).__name__}: {exc}")
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"PyMuPDF 失败：{type(exc).__name__}: {exc}")
+    body, cut = _trim_body(text, max_chars)
+    meta = {"pages": pages, "notes": notes, "truncated": cut}
+    if not body.strip():
+        return "", "PDF", meta
+    return body, f"PDF · {pages} 页 · 提取 {len(text)} 字", meta
+
+
+def _extract_docx(p: Path, max_chars: int) -> tuple[str, str, dict]:
+    try:
+        import docx
+        d = docx.Document(str(p))
+        parts = [par.text for par in d.paragraphs if par.text and par.text.strip()]
+        for tbl in d.tables:
+            for row in tbl.rows:
+                cells = [c.text.strip() for c in row.cells]
+                if any(cells):
+                    parts.append("\t".join(cells))
+        text = "\n".join(parts)
+        return _trim_body(text, max_chars)[0], f"Word 文档 · {len(d.paragraphs)} 段 / {len(d.tables)} 表", {"truncated": len(text) > max_chars}
+    except Exception as exc:  # noqa: BLE001
+        return "", "Word 文档", {"error": f"{type(exc).__name__}: {exc}"}
+
+
+def _extract_xlsx(p: Path, max_chars: int) -> tuple[str, str, dict]:
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(str(p), read_only=True, data_only=True)
+        parts, sheets = [], []
+        for ws in wb.worksheets:
+            sheets.append(ws.title)
+            lines = [f"### 工作表：{ws.title}"]
+            n = 0
+            for row in ws.iter_rows(values_only=True):
+                vals = ["" if v is None else str(v) for v in row[:30]]
+                if not any(v.strip() for v in vals):
+                    continue
+                lines.append("\t".join(vals).rstrip())
+                n += 1
+                if n >= 200 or sum(len(x) for x in lines) > max_chars * 2:
+                    lines.append("…（该表行数过多，已截断）")
+                    break
+            parts.append("\n".join(lines))
+        try:
+            wb.close()
+        except Exception:  # noqa: BLE001
+            pass
+        text = "\n\n".join(parts)
+        return _trim_body(text, max_chars)[0], f"Excel · {len(sheets)} 个工作表（{'、'.join(sheets[:6])}）", {"sheets": sheets, "truncated": len(text) > max_chars}
+    except Exception as exc:  # noqa: BLE001
+        return "", "Excel", {"error": f"{type(exc).__name__}: {exc}"}
+
+
+def _extract_pptx(p: Path, max_chars: int) -> tuple[str, str, dict]:
+    try:
+        from pptx import Presentation
+        prs = Presentation(str(p))
+        parts = []
+        for i, slide in enumerate(prs.slides, 1):
+            lines = []
+            for sh in slide.shapes:
+                if getattr(sh, "has_text_frame", False) and sh.text_frame:
+                    t = sh.text_frame.text
+                    if t and t.strip():
+                        lines.append(t.strip())
+                if getattr(sh, "has_table", False) and sh.table:
+                    for row in sh.table.rows:
+                        cells = [c.text.strip() for c in row.cells]
+                        if any(cells):
+                            lines.append("\t".join(cells))
+            if lines:
+                parts.append(f"### 第 {i} 页\n" + "\n".join(lines))
+        text = "\n\n".join(parts)
+        return _trim_body(text, max_chars)[0], f"PPT · {len(prs.slides)} 页", {"slides": len(prs.slides), "truncated": len(text) > max_chars}
+    except Exception as exc:  # noqa: BLE001
+        return "", "PPT", {"error": f"{type(exc).__name__}: {exc}"}
+
+
+def _extract_csv(p: Path, max_chars: int) -> tuple[str, str, dict]:
+    import csv
+    import io
+    raw = p.read_bytes()
+    text0 = _decode_text(raw[:2_000_000])
+    delim = "\t" if p.suffix.lower() == ".tsv" else ","
+    try:
+        rows = list(csv.reader(io.StringIO(text0), delimiter=delim))
+    except Exception:  # noqa: BLE001
+        rows = [line.split(delim) for line in text0.splitlines()]
+    rows = [r for r in rows if any(str(x).strip() for x in r)]
+    if not rows:
+        return "", "CSV 表格 · 空表", {"rows": 0}
+    cols = max(len(r) for r in rows)
+    head = "\n".join("\t".join(str(c) for c in r) for r in rows[:60])
+    text = f"表头/前几行：\n{head}\n（共 {len(rows)} 行 × {cols} 列）"
+    body, _ = _trim_body(text, max_chars)
+    return body, f"CSV 表格 · {len(rows)} 行 × {cols} 列", {"rows": len(rows), "cols": cols}
+
+
+def _extract_zip(p: Path) -> tuple[str, str, dict]:
+    import zipfile
+    try:
+        zf = zipfile.ZipFile(str(p))
+        infos = zf.infolist()
+        names = []
+        for info in infos[:80]:
+            names.append(f"{info.filename}（{info.file_size} 字节）")
+        zf.close()
+        text = "压缩包内文件：\n" + "\n".join(names) + (f"\n…共 {len(infos)} 个条目" if len(infos) > 80 else "")
+        return text[:6000], f"ZIP 压缩包 · {len(infos)} 个条目（只列清单，不解压）", {"entries": len(infos)}
+    except Exception as exc:  # noqa: BLE001
+        return "", "ZIP 压缩包", {"error": f"{type(exc).__name__}: {exc}"}
+
+
+def _extract_audio(p: Path) -> tuple[str, str, dict]:
+    if p.suffix.lower() != ".wav":
+        return "", "音频", {"error": "目前只对 .wav 做离线转写；mp3/m4a/ogg/flac 请转成 wav 或直接用浏览器录音按钮"}
+    try:
+        text = listen(p, "auto").strip()
+        if not text:
+            return "", "音频 · 未识别到语音", {"chars": 0}
+        return f"音频转写：\n{text}", f"音频 · 离线转写 {len(text)} 字", {"chars": len(text)}
+    except Exception as exc:  # noqa: BLE001
+        return "", "音频", {"error": f"{type(exc).__name__}: {exc}"}
+
+
+def extract_file(path: Path | str, max_chars: int = 8000) -> dict:
+    """本机解析直聊台上传的文件，返回可直接给成员看的摘要与正文。
+
+    覆盖：文本/代码、CSV/TSV、JSON、PDF（含前 3 页 OCR 兜底）、DOCX、XLSX、PPTX、
+    图片（复用本地视觉层）、WAV（离线转写）、ZIP（只列清单）。二进制/损坏/加密文件
+    只返回元信息与真实错误，不编造正文。
+    """
+    import hashlib
+
+    p = Path(path)
+    if not p.exists() or not p.is_file():
+        return {"ok": False, "name": p.name, "kind": "未知", "size": 0, "path": str(p),
+                "summary": "文件不存在", "detail": "", "error": "文件不存在"}
+    raw_head = p.read_bytes()[:4096]
+    size = p.stat().st_size
+    ext = p.suffix.lower()
+    sha = hashlib.sha256(p.read_bytes()).hexdigest()[:16] if size <= MAX_FILE_BYTES else ""
+    meta: dict = {"size": size, "ext": ext, "sha256_16": sha, "truncated": False}
+    name = p.name
+    kind = "二进制"
+    text = ""
+    summary = ""
+    error = ""
+
+    try:
+        if ext in IMAGE_SUFFIXES:
+            kind = "图片"
+            info = _analyze_image(p)
+            if info.get("ok"):
+                text = format_image(info, "老板上传的图片文件")
+                summary = image_summary(info)
+            else:
+                error = str(info.get("error") or info.get("vision_error") or "识图失败")
+                text = f"[识图失败] {error}"
+                summary = "识图失败：" + error
+        elif ext in AUDIO_SUFFIXES:
+            text, audio_summary, more = _extract_audio(p)
+            kind = "音频"
+            meta.update(more or {})
+            if meta.get("error"):
+                error = meta["error"]
+                summary = "音频解析失败：" + error
+            elif text:
+                summary = audio_summary
+            else:
+                summary = "音频：未识别到文字"
+                error = "音频里没有识别到语音"
+        elif ext == ".pdf":
+            text, summary, more = _extract_pdf(p, max_chars)
+            kind = "PDF"
+            meta.update(more or {})
+            if not text:
+                error = "PDF 没有可提取的文字（可能是扫描件/加密/损坏）"
+        elif ext == ".docx":
+            text, summary, more = _extract_docx(p, max_chars)
+            kind = "Word"
+            meta.update(more or {})
+            if meta.get("error"):
+                error = meta["error"]
+        elif ext in (".xlsx", ".xlsm"):
+            text, summary, more = _extract_xlsx(p, max_chars)
+            kind = "Excel"
+            meta.update(more or {})
+            if meta.get("error"):
+                error = meta["error"]
+        elif ext == ".pptx":
+            text, summary, more = _extract_pptx(p, max_chars)
+            kind = "PPT"
+            meta.update(more or {})
+            if meta.get("error"):
+                error = meta["error"]
+        elif ext in (".csv", ".tsv"):
+            kind = "CSV/表格"
+            text, summary, more = _extract_csv(p, max_chars)
+            meta.update(more or {})
+        elif ext == ".zip":
+            kind = "ZIP 压缩包"
+            text, summary, more = _extract_zip(p)
+            meta.update(more or {})
+            if meta.get("error"):
+                error = meta["error"]
+        elif ext == ".json" or ext == ".jsonl":
+            kind = "JSON"
+            body = _decode_text(p.read_bytes()[:2_000_000])
+            try:
+                obj = json.loads(body)
+                if isinstance(obj, dict):
+                    summary = f"JSON 对象 · {len(obj)} 个顶层键（{', '.join(list(obj.keys())[:6])}）"
+                elif isinstance(obj, list):
+                    summary = f"JSON 数组 · {len(obj)} 项"
+                else:
+                    summary = f"JSON 标量 · {type(obj).__name__}"
+            except Exception:  # noqa: BLE001
+                summary = f"JSON（解析失败，按文本处理）· {len(body.splitlines())} 行"
+            text = body
+            body_trim, cut = _trim_body(text, max_chars)
+            text = body_trim
+            meta["truncated"] = cut
+        elif ext in TEXT_SUFFIXES or (not ext and b"\x00" not in raw_head):
+            kind = "文本/代码"
+            raw = p.read_bytes()
+            if b"\x00" in raw_head[:1024] and ext not in (".utf-16",):
+                # 看起来是二进制却挂了文本扩展名：仅给元信息
+                kind = "二进制"
+                error = "文件含二进制内容，未按文本解析"
+                summary = f"二进制文件 · {size} 字节"
+            else:
+                data = raw[:3_000_000]
+                text0 = _decode_text(data)
+                lines = text0.splitlines()
+                body_trim, cut = _trim_body(text0, max_chars)
+                text = body_trim
+                meta["truncated"] = cut or len(raw) > len(data)
+                summary = f"文本 · {len(lines)} 行 · {len(raw)} 字节"
+        else:
+            kind = "二进制"
+            # 无扩展名/未知后缀：试一下是否是纯文本
+            if b"\x00" not in raw_head:
+                try:
+                    probe = raw_head.decode("utf-8")
+                    if sum(ch.isprintable() or ch in "\r\n\t" for ch in probe) / max(1, len(probe)) > 0.92:
+                        kind = "文本/代码"
+                        text0 = _decode_text(p.read_bytes()[:3_000_000])
+                        body_trim, cut = _trim_body(text0, max_chars)
+                        text = body_trim
+                        meta["truncated"] = cut
+                        summary = f"文本 · {len(text0.splitlines())} 行 · {size} 字节"
+                    else:
+                        summary = f"二进制文件 · {size} 字节 · 无法直接读取正文"
+                        error = "不支持的二进制格式（可下载查看）"
+                except Exception:  # noqa: BLE001
+                    summary = f"二进制文件 · {size} 字节 · 无法直接读取正文"
+                    error = "不支持的二进制格式（可下载查看）"
+            else:
+                summary = f"二进制文件 · {size} 字节 · 无法直接读取正文"
+                error = "不支持的二进制格式（可下载查看）"
+    except Exception as exc:  # noqa: BLE001
+        error = f"{type(exc).__name__}: {exc}"
+        summary = summary or f"解析失败：{error}"
+        text = text or f"[文件解析失败] {name}: {error}"
+
+    ok = not bool(error) or bool(text.strip())
+    if not summary:
+        summary = f"{kind} · {size} 字节"
+    detail_lines = [f"[文件] {name} · {kind} · {size} 字节"]
+    if summary:
+        detail_lines.append(f"摘要：{summary}")
+    if error:
+        detail_lines.append(f"解析状态：{error}")
+    body, cut = _trim_body(text, max_chars)
+    if body:
+        detail_lines.append("解析正文：\n" + body)
+    detail = "\n".join(detail_lines)
+    res = {
+        "ok": ok,
+        "name": name,
+        "kind": kind,
+        "size": size,
+        "path": str(p),
+        "summary": summary,
+        "detail": detail,
+        "chars": len(text or ""),
+        "error": error or None,
+        "meta": meta,
+    }
+    _journal("file_extract", name=name, kind=kind, size=size, chars=len(text or ""), ok=ok)
+    return res
+
+
+def format_file(meta: dict) -> str:
+    """单个上传文件的摘要行（UI/历史用）。"""
+    name = str(meta.get("name") or "")
+    kind = str(meta.get("kind") or "文件")
+    summary = str(meta.get("summary") or "")
+    size = int(meta.get("size") or 0)
+    kb = f"{size/1024:.0f} KB" if size < 1024 * 1024 else f"{size/1024/1024:.1f} MB"
+    return f"📄 {name}（{kind} · {kb}）" + (f"：{summary}" if summary else "")
+
+
+def _allowed_file(path: Path) -> bool:
+    try:
+        rp = path.resolve()
+    except Exception:  # noqa: BLE001
+        return False
+    if not rp.is_file() or rp.stat().st_size > MAX_FILE_BYTES:
+        return False
+    low = str(rp).lower()
+    return any(low.startswith(str(Path(r).resolve()).lower()) for r in FILE_ROOTS)
 
 
 # ---------------------------------------------------------------- 视觉
@@ -397,9 +805,12 @@ def capability_brief(mid: str) -> str:
         "- 听：老板在直聊台发的语音会先经本机 vosk 离线转写成文字再交给你，所以你能听见老板的语音。\n"
         "- 看：老板发来的图片会先经本机视觉层做 OCR 文字识别 + 尺寸/界面类型/主色/人脸/二维码分析再交给你；"
         "你也能写 [[screen:找什么]] 看当前屏幕、写 [[look:图片路径|关注点]] 看本机图片。\n"
-        "- 限制：本地视觉没有通用物体识别大模型，不要声称能识别任意物体；识别不到的文字/内容就直说没识别到。\n"
+        "- 文件：老板在直聊台上传的文件会先经本机解析成文字再交给你，支持 PDF / Word / Excel / PPT / CSV / JSON / "
+        "文本与代码 / 图片 / WAV 语音 / ZIP 清单；扫描版 PDF 会尝试前 3 页 OCR。\n"
+        "- 限制：本地视觉没有通用物体识别大模型，不要声称能识别任意物体；识别不到的文字/内容就直说没识别到；"
+        "加密、损坏或不支持的二进制文件只能拿到文件名/大小等元信息，不要编造文件内容。\n"
         f"- 语言：支持 {len(L.LANGS)} 种语言，老板用哪种语言你就用哪种语言回答。\n"
-        "- 因此不要说「目前只能接收文字信息」「尚未验证实时语音接收能力」「无法看到图片」这类旧说法。"
+        "- 因此不要说「目前只能接收文字信息」「尚未验证实时语音接收能力」「无法看到图片」「不能读文件」这类旧说法。"
     )
 
 
@@ -413,8 +824,8 @@ def chat_system_block(mid: str) -> str:
         "- 这是持续会话：下面会附最近对话，你要接得上；不知道就直说不知道。\n"
         f"- 你的声音固定为 {base}（音高 {card.get('semi'):+.2f} 半音，共振峰 {card.get('formant_dev'):.3f}），"
         "直聊台会自动用你的嗓子朗读回复；你不需要写 [[speak:]] 也能被老板听见。\n"
-        "- 老板发来的图片已由本地视觉层处理并附在消息里；你也可以写 [[screen:找什么]] 看当前屏幕，"
-        "或写 [[look:图片路径|关注点]] 看本机图片。\n"
+        "- 老板发来的图片已由本地视觉层处理并附在消息里；老板上传的文件（PDF/Word/Excel/PPT/代码/文本/表格等）"
+        "已由本机解析出文字附在消息里；你也可以写 [[screen:找什么]] 看当前屏幕，或写 [[look:图片路径|关注点]] 看本机图片。\n"
         "- 老板说其他语言时，你用同一种语言回答。"
     )
 
@@ -446,6 +857,9 @@ def write_cards() -> dict:
   - OpenCV Haar 人脸检测、二维码解码
   - 说明：不含通用物体识别大模型；拿不到的信息明确说拿不到
 - 语言：{langs}（共 {len(L.LANGS)} 种）
+- 文件输入：`chat_hub.py` 上传文件 → `multimodal.extract_file(path)` 本机解析
+  - 文本/代码、CSV/TSV、JSON/JSONL、PDF（含扫描件前 3 页 OCR 兜底）、DOCX、XLSX、PPTX、图片、WAV 语音、ZIP 清单
+  - 加密/损坏/不支持的二进制只返回元信息，不编造正文
 - 直聊入口：`chat_hub.py`（浏览器）与 `voice_console.py`（命令行语音台）；每次对话记入 `D:\\AmikaNG\\memory\\team\\chat\\{mid}.jsonl`
 - 独立工作：接收 `orchestrator.py` 派单，按 `role_skills.py` 的岗位技能独立完成并落盘验收
 """
@@ -455,6 +869,7 @@ def write_cards() -> dict:
         m["multimodal"] = {
             "voice_out": True, "voice_in": True, "vision_ocr": True,
             "vision_structure": True, "vision_faces": True, "vision_qr": True,
+            "file_input": True, "file_kinds": FILE_KINDS,
             "languages": len(L.LANGS), "direct_chat": True,
         }
         written += 1
@@ -499,6 +914,8 @@ def status() -> dict:
         "vision": {"ocr": bool(ocr_langs), "pil": has_pil, "cv2": has_cv2,
                    "faces": has_cv2, "qr": has_cv2,
                    "semantic_model": False},
+        "file_input": True,
+        "file_kinds": FILE_KINDS,
         "chat_dir": str(CHAT_DIR),
         "cards": len(list(MULTIMODAL_DIR.glob("*.md"))) if MULTIMODAL_DIR.exists() else 0,
     }

@@ -2,10 +2,12 @@
 
 解决「成员没有与老板直接沟通、老板也没法跟他们交流」：
 * 浏览器打开 http://127.0.0.1:8765 就能看到 29 位成员，点谁跟谁聊；
-* 文字/图片/语音三种输入：图片走本地 OCR+结构/人脸/二维码分析，语音走 vosk 离线转写；
+* 文字/图片/语音/文件四种输入：图片走本地 OCR+结构/人脸/二维码分析，语音走 vosk 离线转写；
+  文件（PDF/Word/Excel/PPT/CSV/JSON/代码/文本/图片/WAV/ZIP）在本机解析后把真实内容交给成员；
 * 成员回复后自动用他自己的固定音色合成 wav，浏览器直接播放；
 * 对话按成员分别存到 D:\\AmikaNG\\memory\\team\\chat\\<id>.jsonl，编排器记忆同步累积；
 * 只监听 127.0.0.1（默认），不向公网暴露；需要同 Wi-Fi 手机访问时显式 --host 0.0.0.0。
+* 注意：上传文件只在本机落盘解析；为生成回复，解析出的文字会随对话发给当前推理通道。
 
 用法：
     python chat_hub.py [--host 127.0.0.1] [--port 8765] [--no-open]
@@ -35,6 +37,8 @@ import multimodal as MM  # noqa: E402
 import voice as V  # noqa: E402
 
 MAX_BODY = 22 * 1024 * 1024
+MAX_FILES_PER_MSG = 4
+MAX_FILE_BYTES = MM.MAX_FILE_BYTES
 _lock = threading.Lock()
 
 
@@ -103,6 +107,11 @@ def _context_block(mid: str, rows: list[dict], max_turns: int = 8) -> str:
     for r in rows[-max_turns:]:
         who = "老板" if r.get("role") == "user" else name
         txt = str(r.get("text") or "").replace("\n", " ").strip()[:320]
+        fs = r.get("files") or []
+        if fs and isinstance(fs, list):
+            names = "、".join(str(f.get("name") or "") for f in fs[:4] if isinstance(f, dict))
+            if names:
+                txt = (txt + f" [文件：{names}]").strip()
         if txt:
             lines.append(f"{who}：{txt}")
     return "\n".join(lines) if lines else "（这是你们第一次直聊）"
@@ -124,6 +133,29 @@ def _save_attachment(mid: str, raw: bytes, ext: str) -> Path:
     stamp = time.strftime("%Y%m%d-%H%M%S")
     safe_mid = re.sub(r"[^0-9a-zA-Z_-]+", "_", mid)
     p = MM.ATTACH_DIR / f"{stamp}-{safe_mid}-{int(time.time()*1000)%100000}{ext}"
+    p.write_bytes(raw)
+    return p
+
+
+def _safe_upload_name(name: str) -> str:
+    """只保留文件名本身，去掉路径与控制字符，避免目录穿越和非法名字。"""
+    base = Path(str(name or "").replace("\\", "/")).name
+    base = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", base).strip(" .")
+    if not base:
+        base = "file.bin"
+    if len(base) > 100:
+        stem, suffix = Path(base).stem, Path(base).suffix
+        base = stem[: max(8, 96 - len(suffix))] + suffix[:12]
+    return base
+
+
+def _save_attachment_named(mid: str, raw: bytes, name: str) -> Path:
+    """保存老板上传的文件（保留原文件名便于成员识别与下载）。"""
+    MM.ATTACH_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    safe_mid = re.sub(r"[^0-9a-zA-Z_-]+", "_", mid)
+    safe = _safe_upload_name(name)
+    p = MM.ATTACH_DIR / f"{stamp}-{safe_mid}-{int(time.time()*1000)%100000}-{safe}"
     p.write_bytes(raw)
     return p
 
@@ -271,27 +303,97 @@ def process_chat(payload: dict) -> dict:
                 heard = MM.listen(p, "auto").strip()
             except Exception as exc:  # noqa: BLE001
                 audio_err = f"离线语音转写失败：{type(exc).__name__}: {exc}"
+    # 文件：保存 → 本机解析 → 把真实摘要与正文附给成员（支持多文件）
+    file_metas: list[dict] = []
+    file_details: list[str] = []
+    files_in = payload.get("files") or []
+    if not isinstance(files_in, list):
+        files_in = []
+    for idx, item in enumerate(files_in[:MAX_FILES_PER_MSG]):
+        if not isinstance(item, dict):
+            continue
+        fname = _safe_upload_name(str(item.get("name") or f"file-{idx + 1}"))
+        data_url = str(item.get("data_url") or item.get("base64") or "")
+        if not data_url:
+            file_metas.append({"name": fname, "kind": "未知", "size": 0, "path": "",
+                               "summary": "没有收到文件内容", "ok": False})
+            file_details.append(f"[文件] {fname}\n解析状态：没有收到文件内容")
+            continue
+        try:
+            raw, _mime = _decode_data_url(data_url)
+        except Exception as exc:  # noqa: BLE001
+            file_metas.append({"name": fname, "kind": "未知", "size": 0, "path": "",
+                               "summary": f"文件解码失败：{exc}", "ok": False})
+            file_details.append(f"[文件] {fname}\n解析状态：文件解码失败 {exc}")
+            continue
+        if not raw:
+            file_metas.append({"name": fname, "kind": "未知", "size": 0, "path": "",
+                               "summary": "空文件", "ok": False})
+            file_details.append(f"[文件] {fname}\n解析状态：空文件")
+            continue
+        if len(raw) > MAX_FILE_BYTES:
+            msg = f"文件太大（{len(raw)/1024/1024:.1f}MB，单文件上限 12MB）"
+            file_metas.append({"name": fname, "kind": "未知", "size": len(raw), "path": "",
+                               "summary": msg, "ok": False})
+            file_details.append(f"[文件] {fname}\n解析状态：{msg}")
+            continue
+        try:
+            p = _save_attachment_named(mid, raw, fname)
+            res = MM.extract_file(p)
+            meta = {"name": fname, "path": str(p), "size": len(raw),
+                    "kind": res.get("kind") or "文件",
+                    "summary": res.get("summary") or "",
+                    "ok": bool(res.get("ok"))}
+            file_metas.append(meta)
+            file_details.append(res.get("detail") or f"[文件] {fname}\n{meta['summary']}")
+            MM._journal("chat_file", member=mid, name=fname, kind=meta["kind"],
+                        size=len(raw), ok=meta["ok"])
+        except Exception as exc:  # noqa: BLE001
+            err = f"{type(exc).__name__}: {exc}"
+            file_metas.append({"name": fname, "kind": "未知", "size": len(raw), "path": "",
+                               "summary": f"解析失败：{err}", "ok": False})
+            file_details.append(f"[文件] {fname}\n解析状态：解析失败 {err}")
+    file_summary = "；".join(f"{m['name']}（{m.get('kind') or '文件'}）：{m.get('summary') or ''}"
+                             for m in file_metas)[:600]
+
     if not user_text and heard:
         user_text = heard
-    if not user_text and not image_detail:
-        msg = audio_err or "没有收到文字、图片或语音"
+    if not user_text and not image_detail and not file_metas:
+        msg = audio_err or "没有收到文字、图片、语音或文件"
         return {"ok": False, "error": msg, "audio_error": audio_err}
+
+    if not user_text:
+        names = "、".join(str(m["name"]) for m in file_metas)
+        if image_detail and file_metas:
+            hist_text = f"（发来一张图片和文件：{names}）"
+        elif file_metas:
+            hist_text = f"（发来文件：{names}）"
+        else:
+            hist_text = "（发来一张图片）"
+    else:
+        hist_text = user_text
 
     # 先存用户消息（持久会话）
     append_history(mid, {
         "role": "user",
-        "text": user_text or "（发来一张图片）",
+        "text": hist_text,
         "heard": heard,
         "image_path": image_path,
         "image_summary": image_info_line,
+        "files": file_metas,
         "audio_error": audio_err or None,
     })
 
-    prompt_parts = [MM.capability_brief(mid), f"【老板在直聊台对你说】\n{user_text or '（老板发来一张图片）'}"]
+    prompt_parts = [MM.capability_brief(mid), f"【老板在直聊台对你说】\n{hist_text}"]
     if heard and heard != user_text:
         prompt_parts.append(f"【老板语音转写】{heard}")
     if image_detail:
         prompt_parts.append("【老板发来的图片（本地视觉已分析，基于这些真实内容回答，不要编造没识别到的）】\n" + image_detail)
+    if file_details:
+        joined = "\n\n".join(file_details)
+        if len(joined) > 9000:
+            joined = joined[:9000] + f"\n…（文件解析内容共 {len(joined)} 字，已截断）"
+        prompt_parts.append("【老板发来的文件（本机已解析，基于这些真实内容回答；没解析到的不要编造）】\n" + joined)
     if history_ctx:
         prompt_parts.append("【最近对话（续上，不要重复）】\n" + history_ctx)
     prompt = "\n\n".join(prompt_parts)
@@ -314,6 +416,7 @@ def process_chat(payload: dict) -> dict:
         "text": display,
         "audio": wav_name,
         "image_summary": image_info_line or None,
+        "files_seen": [m.get("name") for m in file_metas] or None,
     })
     return {
         "ok": True,
@@ -322,6 +425,8 @@ def process_chat(payload: dict) -> dict:
         "audio_url": audio_url,
         "heard": heard,
         "image_summary": image_info_line,
+        "file_summary": file_summary,
+        "files": file_metas,
         "audio_error": audio_err or None,
         "ts": _now(),
     }
@@ -372,6 +477,11 @@ html,body{height:100%;margin:0;font-family:"Segoe UI","Microsoft YaHei",system-u
 .msg .who{font-size:11px;color:var(--muted);padding:0 4px}
 .msg .img{max-width:260px;max-height:220px;border-radius:12px;border:1px solid var(--line);display:block}
 .msg audio{height:34px;max-width:280px}
+.files{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+.fchip{display:inline-flex;align-items:center;gap:4px;max-width:100%;font-size:11.5px;color:#bfeff0;background:rgba(26,166,178,.13);border:1px solid #1a5a64;border-radius:9px;padding:5px 9px;text-decoration:none;word-break:break-all}
+.fchip:hover{border-color:var(--cyan)}
+.fchip.x{cursor:pointer;background:#12272d;color:#9fc9cd;border-color:#21454d;padding:2px 6px}
+#filesPreview{margin-bottom:8px}
 .chip{font-size:11px;color:#9fe8e4;background:rgba(26,166,178,.12);border:1px solid #1a5a64;border-radius:9px;padding:5px 8px;margin-top:4px}
 .typing{font-size:12px;color:var(--muted);padding-left:6px}
 .composer{border-top:1px solid var(--line);padding:12px 16px 14px;background:rgba(8,29,35,.88)}
@@ -395,7 +505,7 @@ textarea:focus{border-color:var(--cyan2)}
   <aside class="sidebar">
     <div class="brand">
       <h1>青龙研发组 · 直聊台</h1>
-      <div class="sub">29 位成员 · 每人独立音色 · 能听能看</div>
+      <div class="sub">29 位成员 · 每人独立音色 · 能听能看能读文件</div>
     </div>
     <div class="statusline" id="statusline">正在读取多模态状态…</div>
     <div class="search"><input id="search" placeholder="搜索姓名 / 岗位…"></div>
@@ -413,7 +523,8 @@ textarea:focus{border-color:var(--cyan2)}
     <div class="chat" id="chat">
       <div class="empty" id="empty">
         点左边任意一位成员，直接跟他们说话。<br>
-        支持文字、语音（离线转写）、图片（OCR + 结构/人脸/二维码分析）；<br>
+        支持文字、语音（离线转写）、图片（OCR + 结构/人脸/二维码分析）、<br>
+        以及任意文件（PDF / Word / Excel / PPT / CSV / 代码 / 文本 / ZIP 等，本机解析）；<br>
         他们回你时会用自己固定的嗓音朗读。
       </div>
     </div>
@@ -423,24 +534,37 @@ textarea:focus{border-color:var(--cyan2)}
         <span id="previewText">准备发送图片</span>
         <button type="button" id="clearImg">移除</button>
       </div>
+      <div class="files" id="filesPreview" style="display:none"></div>
       <div class="inputrow">
         <button class="btn" id="imgBtn" type="button" title="发送图片">🖼 图片</button>
         <input type="file" id="fileInput" accept="image/*" style="display:none">
+        <button class="btn" id="docBtn" type="button" title="上传文件（PDF/Word/Excel/PPT/代码/文本/表格/压缩包等，最多 4 个）">📎 文件</button>
+        <input type="file" id="docInput" multiple style="display:none">
         <button class="btn rec" id="recBtn" type="button" title="按一下开始录音，再按一下发送">🎙 语音</button>
         <textarea id="textInput" placeholder="跟他说点什么…（Enter 发送，Shift+Enter 换行）"></textarea>
         <button class="btn primary" id="sendBtn" type="button">发送</button>
       </div>
-      <div class="hint" id="hint">语音会本机离线转写；图片只在本机分析，不上传云端。</div>
+      <div class="hint" id="hint">语音本机离线转写；图片与文件只在本机解析，解析出的文字会随对话发给当前推理通道以生成回复。</div>
     </div>
   </main>
 </div>
 <script>
-let members=[], current=null, histories={}, pendingImage=null, langCount=19;
+let members=[], current=null, histories={}, pendingImage=null, pendingFiles=[], langCount=19;
 const $=id=>document.getElementById(id);
 const chatEl=$('chat'), emptyEl=$('empty');
 
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function avatarChar(name){return (name||'?').trim().slice(0,1);}
+function fmtSize(n){n=Number(n||0); return n<1024?n+' B':(n<1024*1024?(n/1024).toFixed(n<10240?1:0)+' KB':(n/1024/1024).toFixed(1)+' MB');}
+function fileChip(f){
+  const chip=document.createElement(f.path?'a':'span'); chip.className='fchip';
+  const nm=f.name||'文件', kd=f.kind||'文件';
+  let label='📄 '+nm+' · '+kd+(f.size?' · '+fmtSize(f.size):'')+(f.summary?' · '+f.summary:'');
+  if(!f.summary && f.ok===false && f.error) label+=' · '+f.error;
+  chip.textContent=label;
+  if(f.path){ chip.href='/api/file?path='+encodeURIComponent(f.path); chip.title='点击下载/打开原文件'; }
+  return chip;
+}
 
 async function api(path,opt){
   const r=await fetch(path,opt||{});
@@ -488,7 +612,7 @@ async function selectMember(mid){
     const d=await api('/api/history?member='+encodeURIComponent(mid));
     histories[mid]=d.messages||[];
     histories[mid].forEach(renderMessage);
-    if(!histories[mid].length){ chatEl.innerHTML='<div class="empty">还没有对话。发一句话、一张图或一段语音，开始和 '+esc(m.name)+' 直接交流。</div>'; }
+    if(!histories[mid].length){ chatEl.innerHTML='<div class="empty">还没有对话。发一句话、一张图、一段语音或一个文件，开始和 '+esc(m.name)+' 直接交流。</div>'; }
   }catch(e){ chatEl.innerHTML='<div class="empty">读取历史失败：'+esc(e.message)+'</div>'; }
   chatEl.scrollTop=chatEl.scrollHeight;
 }
@@ -505,6 +629,11 @@ function renderMessage(r){
     img.src='/api/attachment?path='+encodeURIComponent(r.image_path);
     img.onerror=()=>{img.style.display='none'};
     wrap.appendChild(img);
+  }
+  if(Array.isArray(r.files) && r.files.length){
+    const box=document.createElement('div'); box.className='files';
+    r.files.forEach(f=>box.appendChild(fileChip(f)));
+    wrap.appendChild(box);
   }
   const b=document.createElement('div'); b.className='bubble'; b.textContent=r.text||'';
   wrap.appendChild(b);
@@ -527,20 +656,23 @@ function appendLocal(role,text,extra){
 async function sendMessage(audioB64, isVoice){
   if(!current){ alert('先选择一位成员'); return; }
   const ta=$('textInput'); let text=ta.value.trim();
-  if(!text && !pendingImage && !audioB64) return;
+  if(!text && !pendingImage && !pendingFiles.length && !audioB64) return;
   const m=members.find(x=>x.id===current)||{name:'成员'};
   if(!audioB64){ ta.value=''; ta.style.height='44px'; }
-  appendLocal('user', isVoice?(text||'（语音）'):text, {image_summary:pendingImage?pendingImage.summary:null});
+  const localFiles=pendingFiles.map(f=>({name:f.name,size:f.size,kind:f.kind||'文件'}));
+  const outgoingFiles=pendingFiles.map(f=>({name:f.name,data_url:f.dataUrl}));
+  const hadFiles=outgoingFiles.length>0;
+  appendLocal('user', isVoice?(text||'（语音）'):(text||(hadFiles?'（发来文件）':'')), {image_summary:pendingImage?pendingImage.summary:null, files:localFiles.length?localFiles:null});
   if(pendingImage){
     const img=document.createElement('img'); img.className='img'; img.src=pendingImage.dataUrl;
     const last=chatEl.lastElementChild; last.insertBefore(img,last.querySelector('.bubble'));
   }
-  const typing=document.createElement('div'); typing.className='typing'; typing.textContent=m.name+' 正在听/看并回复…（可能需要 10–40 秒）';
+  const typing=document.createElement('div'); typing.className='typing'; typing.textContent=m.name+(hadFiles?' 正在读取文件并回复…（可能需要 10–40 秒）':' 正在听/看并回复…（可能需要 10–40 秒）');
   chatEl.appendChild(typing); chatEl.scrollTop=chatEl.scrollHeight;
   $('sendBtn').disabled=true; $('recBtn').disabled=true;
-  const payload={member:current,text:text,image_base64:pendingImage?pendingImage.dataUrl:null,audio_base64:audioB64||null};
+  const payload={member:current,text:text,image_base64:pendingImage?pendingImage.dataUrl:null,audio_base64:audioB64||null,files:outgoingFiles};
   const hadImage=!!pendingImage;
-  pendingImage=null; clearPreview();
+  pendingImage=null; pendingFiles=[]; clearPreview(); renderPendingFiles();
   try{
     const d=await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     typing.remove();
@@ -548,6 +680,11 @@ async function sendMessage(audioB64, isVoice){
     const div=renderMessage({role:'assistant',text:d.text,ts:d.ts,audio:(d.audio_url||'').split('/').pop()||'',image_summary:null});
     if(d.heard){ const c=document.createElement('div'); c.className='chip'; c.textContent='听到：'+d.heard; div.appendChild(c); }
     if(hadImage && d.image_summary){ const c=document.createElement('div'); c.className='chip'; c.textContent='识图：'+d.image_summary; div.appendChild(c); }
+    if(hadFiles && Array.isArray(d.files) && d.files.length){
+      const box=document.createElement('div'); box.className='files';
+      d.files.forEach(f=>box.appendChild(fileChip({name:f.name,kind:f.kind,size:f.size,summary:f.summary,path:f.path,ok:f.ok})));
+      div.appendChild(box);
+    }
     const a=div.querySelector('audio'); if(a){ a.play().catch(()=>{}); }
   }catch(e){
     typing.remove(); appendLocal('assistant','[连接失败] '+e.message);
@@ -555,6 +692,20 @@ async function sendMessage(audioB64, isVoice){
 }
 
 function clearPreview(){ $('preview').style.display='none'; $('previewImg').src=''; $('previewText').textContent=''; }
+
+function renderPendingFiles(){
+  const box=$('filesPreview'); box.innerHTML='';
+  if(!pendingFiles.length){ box.style.display='none'; return; }
+  box.style.display='flex';
+  pendingFiles.forEach((f,i)=>{
+    const chip=document.createElement('span'); chip.className='fchip';
+    const icon=(f.kind==='图片')?'🖼':'📄';
+    chip.textContent=icon+' '+f.name+' · '+fmtSize(f.size);
+    const x=document.createElement('span'); x.className='fchip x'; x.textContent='×'; x.title='移除';
+    x.onclick=()=>{ pendingFiles.splice(i,1); renderPendingFiles(); };
+    chip.appendChild(x); box.appendChild(chip);
+  });
+}
 
 $('imgBtn').onclick=()=>$('fileInput').click();
 $('fileInput').onchange=async e=>{
@@ -566,6 +717,22 @@ $('fileInput').onchange=async e=>{
   e.target.value='';
 };
 $('clearImg').onclick=()=>{pendingImage=null;clearPreview();};
+
+$('docBtn').onclick=()=>$('docInput').click();
+$('docInput').onchange=async e=>{
+  const picked=[...e.target.files]; e.target.value='';
+  if(!picked.length) return;
+  if(pendingFiles.length+picked.length>4){ alert('单条消息最多上传 4 个文件'); return; }
+  let total=pendingFiles.reduce((a,f)=>a+f.size,0);
+  for(const f of picked){
+    if(f.size>12*1024*1024){ alert(f.name+' 超过 12MB，请压缩或拆分后再传'); continue; }
+    if(total+f.size>14*1024*1024){ alert('单条消息文件合计不能超过 14MB'); break; }
+    const dataUrl=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(f);});
+    pendingFiles.push({name:f.name,size:f.size,dataUrl:dataUrl,kind:(f.type&&f.type.startsWith('image/'))?'图片':'文件'});
+    total+=f.size;
+  }
+  renderPendingFiles();
+};
 
 // 浏览器端录制 16k 单声道 WAV（不依赖云端 STT）
 let recCtx=null, recStream=null, recProc=null, recBufs=[], recording=false, recStart=0, recSr=16000;
@@ -685,6 +852,30 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/audio/"):
                 name = urllib.parse.unquote(path[len("/api/audio/"):])
                 self._serve_audio(name)
+                return
+            if path == "/api/file":
+                # 只允许下载老板直聊台上传并落盘到 ATTACH_DIR 的文件，防目录穿越
+                raw_path = (qs.get("path") or [""])[0]
+                try:
+                    rp = Path(raw_path).resolve()
+                    base = MM.ATTACH_DIR.resolve()
+                except Exception:  # noqa: BLE001
+                    self._send_json({"ok": False, "error": "文件不可用"}, 404)
+                    return
+                if not rp.is_file() or base not in rp.parents or rp.stat().st_size > MAX_FILE_BYTES:
+                    self._send_json({"ok": False, "error": "文件不可用"}, 404)
+                    return
+                raw = rp.read_bytes()
+                ctype = mimetypes.guess_type(str(rp))[0] or "application/octet-stream"
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Content-Disposition",
+                                 "attachment; filename*=UTF-8''" + urllib.parse.quote(rp.name))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
                 return
             if path == "/api/attachment":
                 p = Path((qs.get("path") or [""])[0])

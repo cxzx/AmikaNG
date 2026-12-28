@@ -84,6 +84,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -171,6 +185,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -251,6 +279,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -328,6 +370,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -406,6 +462,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -487,6 +557,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -567,6 +651,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -654,6 +752,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -734,6 +846,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -833,6 +959,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -928,6 +1068,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1022,6 +1176,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1113,6 +1281,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1188,6 +1370,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1259,6 +1455,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1333,6 +1543,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1402,6 +1626,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1474,6 +1712,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1553,6 +1805,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1636,6 +1902,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1720,6 +2000,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1813,6 +2107,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1893,6 +2201,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -1967,6 +2289,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -2056,6 +2392,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -2140,6 +2490,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -2214,6 +2578,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -2297,6 +2675,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
@@ -2380,6 +2772,20 @@
         "vision_structure": true,
         "vision_faces": true,
         "vision_qr": true,
+        "file_input": true,
+        "file_kinds": [
+          "文本/代码",
+          "CSV/表格",
+          "JSON",
+          "PDF",
+          "Word",
+          "Excel",
+          "PPT",
+          "图片",
+          "音频",
+          "ZIP 压缩包",
+          "二进制"
+        ],
         "languages": 19,
         "direct_chat": true
       }
