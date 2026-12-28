@@ -1612,6 +1612,13 @@ def task_brief(t: dict) -> str:
              f"细节：{t.get('detail') or '（无）'}\n"
              f"交付要求：给出结论、证据（文件/命令/日志路径）、下一步与风险；"
              f"需要改代码就给 ```file:路径 片段。")
+    # 2026-12-28：以前打回重做时成员看不到上次被驳回的原因，只会重复同一份交付直到 blocked。
+    _prev = str(t.get("result") or "").strip()
+    if _prev.startswith("== 被打回") or "审核驳回" in _prev[:200] or "落盘失败" in _prev[:120]:
+        brief += "\n\n【上次没通过的真实原因（必须针对性修复，禁止重复同样交付）】\n" + _prev[:1500]
+    if t.get("auto_downgraded"):
+        brief += ("\n\n【自动裁决状态】本题代码落地已多次被驳回，已自动降级为诊断方案文档任务："
+                  "只交 docs/ 下的根因分析与最小修复方案（含证据、验证步骤），不要改源码。")
     attach = t.get("attach")
     if attach:
         extra = task_text(attach)
@@ -2596,12 +2603,18 @@ def run_code_agent(t: dict, brief: str) -> tuple[str, dict]:
     problems: list[str] = []
     checked: list[str] = []
     tested: list[str] = []
+
+    def _rel_changed() -> list[str]:
+        """报告里只能放字符串：之前超时分支直接返回 Path 列表，json.dumps 报
+        「WindowsPath is not JSON serializable」，真正原因被吞成「落盘失败」。"""
+        return [str(p.relative_to(repo)).replace("\\", "/") for p in changed]
+
     for i in range(CODE_MAX_ROUNDS):
         rounds = i + 1
         if time.time() > deadline:
             journal("code_deadline", task=t["id"], rounds=rounds)
             return ("超时：代码任务超过 %d 秒未完成，本轮放弃（已写入的文件保留，待下轮自愈）"
-                    % CODE_DEADLINE, {"files": changed, "rounds": rounds, "tested": tested})
+                    % CODE_DEADLINE, {"files": _rel_changed(), "rounds": rounds, "tested": tested})
         try:
             cmodel = (MEMBERS.get(t["owner"]) or {}).get("code_model") or ""
             # GLM 是重推理模型：思考会吃掉 token 导致 content 为空（finish=length），
@@ -2617,7 +2630,7 @@ def run_code_agent(t: dict, brief: str) -> tuple[str, dict]:
                                     max_models=3, model=cmodel, wall=CODE_TIMEOUT + 40)
         except RuntimeError as exc:
             journal("code_wall_abort", task=t["id"], rounds=rounds, err=str(exc)[:160])
-            return (f"模型调用超时/失败：{exc}", {"files": changed, "rounds": rounds,
+            return (f"模型调用超时/失败：{exc}", {"files": _rel_changed(), "rounds": rounds,
                                                   "tested": tested})
         try:
             changed.extend(write_files(text, repo, backups, created))
@@ -2727,44 +2740,75 @@ def run_task(t: dict) -> None:
     if code_mode:
         try:
             text, report = run_code_agent(t, brief)
-            extra = "\n\n== 落盘报告 ==\n" + json.dumps(report, ensure_ascii=False, indent=2)
+            extra = "\n\n== 落盘报告 ==\n" + json.dumps(report, ensure_ascii=False, indent=2, default=str)
         except Exception as exc:  # noqa: BLE001
-            rejected = "审核驳回" in str(exc)
-            # 连续驳回两次就转 blocked 交人处理：否则同一批任务会无限循环、占满并行槽位，
-            # 新任务永远排不上（T232/T233/T234 就这样反复重做了一小时）。
-            tries = 0
+            rejected = "审核驳回" in str(exc) or "确定性闸驳回" in str(exc)
+            cur = {}
             try:
                 for x in load_board()["tasks"]:
                     if x["id"] == t["id"]:
-                        tries = int(x.get("rejects") or 0)
+                        cur = dict(x)
+                        break
             except Exception:  # noqa: BLE001
-                tries = 0
-            status = "pending" if rejected and tries < 1 else ("blocked" if rejected else "blocked")
-            result = (f"== 被打回 ==\n{exc}" if rejected else f"== 落盘失败 ==\n{exc}")[:4000]
+                cur = {}
+            auto_note = ("\n\n【自动裁决·降级为诊断方案】本题代码落地连续 3 次没通过，不再阻塞转人工："
+                         "本轮只交付一份落盘文档（docs/ 下 .md），写清根因、证据、最小修复方案与验证步骤；"
+                         "不要改源码；评审通过即按方案验收。")
+            if rejected:
+                n = int(cur.get("rejects") or 0) + 1
+                downgrade = n >= 3
+                upd = {"status": "pending", "finished": now(), "rejects": 0 if downgrade else n}
+                if downgrade:
+                    upd["auto_downgraded"] = int(cur.get("auto_downgraded") or 0) + 1
+                    upd["mode"] = "text"
+                    old_title = str(cur.get("title") or t.get("title") or "")
+                    if not old_title.startswith("诊断｜"):
+                        upd["title"] = ("诊断｜" + old_title)[:120]
+                    old_detail = str(cur.get("detail") or "")
+                    if "【自动裁决·降级为诊断方案】" not in old_detail:
+                        upd["detail"] = (old_detail + auto_note)[:4000]
+                    upd["result"] = (f"== 自动裁决·降级为诊断方案 ==\n连续 3 次审核驳回，自动改交诊断/最小修复方案。"
+                                     f"上次原因：{exc}")[:4000]
+                    journal("auto_adjudicated", task=t["id"], owner=t.get("owner"), rejects=n, mode="diagnose")
+                    print(f"↺ {t['id']} 连续 {n} 次驳回 → 自动降级为诊断方案（不转人工）")
+                else:
+                    upd["result"] = (f"== 被打回（第 {n} 次）==\n{exc}")[:4000]
+                    journal("rejected_retry", task=t["id"], owner=t.get("owner"), rejects=n)
+                    print(f"× {t['id']} 被打回重做（第 {n} 次）：{exc}")
+                upd["blocked_reason"] = None
+            else:
+                n = int(cur.get("fail_retries") or 0) + 1
+                downgrade = n >= 3
+                upd = {"status": "pending", "finished": now(), "fail_retries": 0 if downgrade else n}
+                if downgrade:
+                    upd["auto_downgraded"] = int(cur.get("auto_downgraded") or 0) + 1
+                    upd["mode"] = "text"
+                    old_title = str(cur.get("title") or t.get("title") or "")
+                    if not old_title.startswith("诊断｜"):
+                        upd["title"] = ("诊断｜" + old_title)[:120]
+                    old_detail = str(cur.get("detail") or "")
+                    if "【自动裁决·降级为诊断方案】" not in old_detail:
+                        upd["detail"] = (old_detail + auto_note)[:4000]
+                    upd["result"] = (f"== 自动裁决·降级为诊断方案 ==\n连续 3 次落盘失败，自动改交诊断/最小修复方案。"
+                                     f"上次原因：{exc}")[:4000]
+                    journal("auto_adjudicated", task=t["id"], owner=t.get("owner"), fails=n, mode="diagnose")
+                    print(f"↺ {t['id']} 连续 {n} 次落盘失败 → 自动降级为诊断方案（不转人工）")
+                else:
+                    upd["result"] = (f"== 落盘失败（第 {n} 次）==\n{exc}")[:4000]
+                    journal("land_failed_retry", task=t["id"], owner=t.get("owner"), fails=n)
+                    print(f"× {t['id']} 落盘失败重做（第 {n} 次）：{exc}")
+                upd["blocked_reason"] = None
 
-            def _fn(b):
+            def _fn(b, tid=t["id"], upd=upd):
                 for x in b["tasks"]:
-                    if x["id"] == t["id"]:
-                        x["status"] = status
-                        x["result"] = result
-                        x["finished"] = now()
-                        if rejected:
-                            x["rejects"] = int(x.get("rejects") or 0) + 1
-                            if status == "blocked":
-                                x["blocked_reason"] = "连续两次审核驳回，转人工裁决"
+                    if x["id"] == tid:
+                        for k, v in upd.items():
+                            if v is None:
+                                x.pop(k, None)
+                            else:
+                                x[k] = v
 
             patch_board(_fn)
-            # 老板 2026-12-25 第二次定调：遇到问题不许上抛，团队自己开会定。
-            # 连续两次驳回不再「转人工裁决」，而是把这活拉到桌面上由作者+CTO+测试+PMO 当场定。
-            if status == "blocked":
-                try:
-                    import problem_meeting
-                    problem_meeting.convene(
-                        f"{t['id']} 两次被驳回怎么收：{t.get('title', '')[:40]}",
-                        [t["owner"], "moyan", "bailu", "yunchi"], sig=f"reject:{t['id']}")
-                except Exception:  # noqa: BLE001
-                    pass
-            print(f"× {t['id']} {'被打回重做' if status == 'pending' else '驳回两次转 blocked'}：{exc}")
             return
     else:
         # 长输出任务（研发/创造/开发/经营）实际要 8-11 分钟，300s 墙钟会把它们全砍掉，

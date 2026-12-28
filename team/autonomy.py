@@ -337,23 +337,53 @@ def git_land(repo: Path, files: list[str], message: str, member: str, task: str 
 
 
 def _looks_like_traceback(text: str) -> bool:
-    """判断送审内容是不是"运行报错"而非"真实改动"。"""
+    """判断送审内容是不是"运行报错"而非"真实改动"。
+
+    2026-12-28 修复误杀：旧实现扫描整段 diff，只要新增的测试/文档里出现
+    `pytest.raises(ValueError)`、`AttributeError`、「is not defined」等字样就判成
+    运行报错，导致 32 条正常任务被连续驳回并 blocked。现在只看新增行，并且要求
+    ① 新增内容本身就是完整 traceback 结构；或
+    ② 新增内容很短、没有代码/文档结构、且绝大多数行都是裸报错句。
+    """
     t = (text or "").strip()
     if not t:
         return False
-    head = t[:2000]
-    marks = ("Traceback (most recent call last)", "NameError:", "ModuleNotFoundError:",
-             "SyntaxError:", "ImportError:", "AttributeError:", "TypeError:",
-             # 2026-12-27 补：模型常把裸报错句当交付（"name 'os' is not defined"），
-             # 没有 NameError: 前缀，于是绕过拦截、连着驳回四条任务。这里按句子特征兜住。
-             "' is not defined", " is not defined", "No module named", "invalid syntax",
-             "IndentationError", "KeyError:", "ValueError:", "exit=1", "exitcode 1")
-    if any(m in head for m in marks):
+    added: list[str] = []
+    for line in t.splitlines():
+        if line.startswith(("+++", "---", "@@", "diff ", "index ")):
+            continue
+        if line.startswith("+"):
+            added.append(line[1:])
+        elif not line.startswith("-"):
+            # 不是 diff 的纯报错文本：原样纳入；diff 的上下文行不纳入
+            if not re.match(r"^[ +\-]", line):
+                added.append(line)
+    body = "\n".join(added).strip()
+    if not body:
+        return False
+    head = body[:2000]
+    # ① 明确 traceback 结构：必须是整段新增内容里出现 Traceback + 顶格的异常行
+    if re.search(r"Traceback \(most recent call last\):", head) and re.search(
+            r"(?m)^(?:[A-Za-z_][\w.]*(?:Error|Exception)|ExitCode|SystemExit):", head):
         return True
-    # 纯 git diff 的正文一定带 +++/--- 或 @@；一条都没有、又很短，多半是命令回显
-    if ("@@" not in head) and ("+++" not in head) and len(t) < 400:
-        return bool(re.search(r"(error|错误|失败)[:：]", head))
-    return False
+    lines = [ln.strip() for ln in added if ln.strip()]
+    if not lines:
+        return False
+    # ② 整份新增内容几乎全是裸报错句（老 case：模型把报错句当交付写进文件）
+    bad_pat = re.compile(
+        r"^(?:NameError|ModuleNotFoundError|SyntaxError|ImportError|AttributeError|TypeError|"
+        r"KeyError|ValueError|IndentationError|OSError|RuntimeError|FileNotFoundError)\s*:|"
+        r"^.*' is not defined$|^.*No module named\b|^.*invalid syntax\b|"
+        r"^.*\bexit(?:code)?[ =:]?1\b", re.I)
+    bad = sum(1 for ln in lines if bad_pat.search(ln))
+    # 正常代码/文档结构标记：有定义、导入、缩进块、markdown 标题、围栏、注释
+    looks_structured = any(
+        re.match(r"^(?:def |class |import |from |@|#|##|```|\s{2,}|[-*] |\d+\. )", ln)
+        for ln in lines
+    )
+    if looks_structured:
+        return False
+    return bad >= max(1, int(len(lines) * 0.7)) and len(body) < 1200
 
 
 def review_patch(repo: Path, task: dict, files: list[str], author: str) -> tuple[bool, str]:
