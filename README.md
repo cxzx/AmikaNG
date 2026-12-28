@@ -688,8 +688,8 @@ python -m amika_ng research plot --file data.csv --group group --value score --k
 **接线（全部在同一进程内）**
 
 - 助手 `pet_assistant.py`：新增 `/evolve [code <目标>|research|status]`、`/research`、`/paper`、`/brain` 指令；对话优先经过自研大脑，大模型回答自动收集为训练语料；`pet_app.py` 在每条对话回答后调用 `maybe_auto_evolve()`。
-- 路由器 `router.py`：支持 provider 类型 `amika_self / amika / selfmodel`；配置里存在 `selfmodel` 段且启用时自动接线（complement/remote 追加在末尾兜底，own 放到最前）；未配置该段时不改变原有行为。
-- 命令行：`python -m amika_ng selfmodel status|train|chat|evolve|evolve-code`（`--raw --greedy` 直问自研模型、`--mode own|complement|remote`、`--json`、`evolve --research`、`evolve-code --test --apply`）；`python -m amika_ng research status|new|show|run|lit|paper|design|stats|analyze|write|review`（`stats` 支持 `--a/--b` 数值、`--test welch/anova/chi/corr/spearman/describe/power`、`--file` 数据文件）。
+- 路由器 `router.py`：支持 provider 类型 `amika_self / amika / selfmodel`；配置里存在 `selfmodel` 段且启用时自动接线。**（0.11.0 历史行为，已变更）** complement/own/remote 三段式与「自研排末尾兜底」已删除：自研超模是唯一模型本体，线上不再由第三方出语言、不做身份改写，见 `product_policy.py` 与 `docs/architecture_review_2026-12.md` ADR-017 废止说明。
+- 命令行：`python -m amika_ng selfmodel status|train|chat|evolve|evolve-code`（`--raw --greedy` 直问自研模型、`--json`、`evolve --research`、`evolve-code --test --apply`；**0.11.0 的 `--mode own|complement|remote` 三档开关已删除**）；`python -m amika_ng research status|new|show|run|lit|paper|design|stats|analyze|write|review`（`stats` 支持 `--a/--b` 数值、`--test welch/anova/chi/corr/spearman/describe/power`、`--file` 数据文件）。
 - 设置中心：「模块」页新增「自研 AI 模型」区（启用、工作模式、语料收集、自动进化开关与间隔/步数、升级阈值、存储目录）和「独立学术 + 独立科研」区（启用、联网检索、每轮文献数、α、功效、台账目录）；`config.json` 新增 `selfmodel` 与 `research` 配置段。
 - **测试**：`tests/test_selfmodel_011.py`（分词器往返、数值梯度校验、KV Cache 一致性、训练与加载、后端协议、内置模型回退、自研大脑单核作答（无 mode、无第三方通路）、自进化 promote/rollback、代码提案校验/应用、自科研、统计检验、项目台账、文献/论文/设计/数据/报告/同行评议、自主研究循环、CLI、设置表单往返、路由器自动接线、助手集成与自动进化）+ `tests/test_selflm_arch_core.py`（主核写死架构：SwiGLU/GQA 结构断言、有限差分梯度、KV 缓存等价与半量、平滑+z-loss 生效、贪心可复现）。
 

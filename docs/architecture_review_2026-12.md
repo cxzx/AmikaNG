@@ -281,6 +281,12 @@ flowchart LR
 
 ## ADR-017：自研原型核对外走 augment 模式，语言由遵守人格的通道生成
 
+> **状态：已废止（2026-12-28 复核确认）**
+> 本 ADR 的 `mode = pure | auto | augment` 三档开关、兜底链 `["deepseek-web-chat","gpt-6.2-sol","copilot"]`、
+> `_scrub_identity` 身份改写**代码已全部删除，不留开关**。现行口径：自研超模是唯一模型本体（不出人格、不接第三方兜底、
+> `serve_super` 只有 `self_only` 一条路），第三方通道只用于训练/教师蒸馏与研发线，见 `amika_ng/product_policy.py`、
+> `docs/ROADMAP_PRODUCTION.md`。以下正文是 2026-12-23 的现场记录，仅作追溯，不得据此恢复实现。
+
 - 状态：Accepted（已实施并实测）
 - 背景（2026-12-23 现场故障）：DSH NEXT 选「Amika Super 1（自研本地核）」后回复是
   「我是阿米卡（Amika你的桌面伙个нов、好你今天…」这类碎片，界面还提示「已达到输出 token 上限」。
@@ -308,6 +314,9 @@ flowchart LR
 - 验收口径：`POST /v1/chat/completions` 传 `model=amika-super-1`（非流式与流式各一次）返回
   以「我是 Amika，东方青龙」开头的正常回复，响应头 `X-Amika-Fallback: deepseek-web-chat`。
 ## ADR-018：网关侧跨会话长期记忆 + 通道失效不再静默降级
+
+> **部分废止（2026-12-28）**：第 2 条里「自研核 + 云端语言整链 128000 上下文」的声明口径已作废——
+> 超模服务只声明自身真实窗口（ctx=192），不再借云端语言标称能力。记忆层（第 1 条）与网关显式报错（第 3 条）仍然有效。
 
 - 状态：Accepted（已实施并实测）
 - 背景（2026-12-23 用户诉求链）：

@@ -7,13 +7,13 @@
 这个脚本把这两项收敛成"跑一次就到位、跑多少次结果都一样"的操作。
 
 只改两处（其余注释与条目原样保留，不做 YAML 全量重写）：
-  1. `llm-pi-ai-amika` 的 models 列表里必须有 `local-qwen` 这一项；
+  1. `llm-pi-ai-amika` 的 models 列表里必须有 `deepseek-local-1` 这一项；
   2. `agent-default-model` 的 `model` 必须是 `auto`。
 
 用法：
     python gen_dsh_patch.py --check     # 只检查，不改（返回码 0=已就位 1=需要修）
     python gen_dsh_patch.py --apply     # 修（自动备份 .bak-<时间戳>）
-    python gen_dsh_patch.py --apply --default-model local-qwen   # 换默认模型
+    python gen_dsh_patch.py --apply --default-model deepseek-local-1   # 换默认模型
 """
 from __future__ import annotations
 
@@ -25,10 +25,10 @@ from datetime import datetime
 from pathlib import Path
 
 DEFAULT_PATCH = Path.home() / ".dsh" / "profiles" / "desktop" / "cordis.patch.yml"
-MODEL_ID = "local-qwen"
-MODEL_NAME = "本地 Qwen 1.5B（离线托底 · CPU）"
-CONTEXT_WINDOW = 32768
-MAX_TOKENS = 2048
+MODEL_ID = "deepseek-local-1"
+MODEL_NAME = "本地 Qwen2.5-3B（离线托底 · CPU）"
+CONTEXT_WINDOW = 4096
+MAX_TOKENS = 320
 
 
 def _model_block(indent: str) -> list[str]:

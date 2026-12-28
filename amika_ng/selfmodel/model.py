@@ -124,6 +124,44 @@ def _rope_backward(dy: np.ndarray, cos: np.ndarray, sin: np.ndarray, start: int)
     return np.concatenate([y1 * c + y2 * s, -y1 * s + y2 * c], axis=-1)
 
 
+def _migrate_legacy_gqa(params: dict, cfg: dict) -> list[str]:
+    """兼容旧版落盘的权重布局（只做形状/键补齐，不改架构）。
+
+    1. GQA 之前落盘的 npz 里 `wk`/`wv` 是 (d, d) 全宽；新代码按 (d, kv*Dh) 使用，
+       直接加载会在 `reshape(B,T,Hkv,Dh)` 处崩。这里按「每组取第一个头」切成 kv 份——
+       语义上等于旧 MHA 的一半头，能继续出词；效果会下降，要好的效果必须重训。
+    2. SwiGLU 之前落盘的 npz 没有门控支 `wg`（旧版是单支 FFN）。缺 `wg` 时用 `w1` 复制一份，
+       保证 `SiLU(xW1) ⊙ (xWg) · W2` 可跑（等价于 SiLU(a)·a·W2 的旧近似），同样需重训才恢复质量。
+    """
+    d = int(cfg["d_model"])
+    H = int(cfg["n_heads"])
+    Hkv = int(cfg["n_kv_heads"])
+    rep = H // Hkv
+    dh = d // H
+    migrated: list[str] = []
+    for li in range(int(cfg["n_layers"])):
+        if rep > 1:
+            for name in ("wk", "wv"):
+                key = f"l{li}.{name}"
+                w = params.get(key)
+                if w is None or w.ndim != 2:
+                    continue
+                if w.shape == (d, Hkv * dh):
+                    continue
+                if w.shape == (d, d):
+                    params[key] = np.ascontiguousarray(
+                        w.reshape(d, H, dh)[:, ::rep, :].reshape(d, Hkv * dh))
+                    migrated.append(key)
+                    continue
+                raise ValueError(f"{key} 形状 {w.shape} 与架构不符（期望 ({d}, {Hkv * dh})）")
+        gate = f"l{li}.wg"
+        val = f"l{li}.w1"
+        if gate not in params and val in params:
+            params[gate] = np.array(params[val], copy=True)
+            migrated.append(gate)
+    return migrated
+
+
 class SelfLM:
     """自研 decoder-only 小语言模型（参数 + 前向 / 反向 / 采样）。"""
 
@@ -477,6 +515,11 @@ class SelfLM:
         cfg = {k: meta[k] for k in DEFAULT_MODEL_CONFIG if k in meta}
         params = {k: np.asarray(z[k], dtype=dtype) for k in z.files if k != "__meta__"}
         obj = cls(cfg, dtype=dtype, params=params)
+        migrated = _migrate_legacy_gqa(obj.params, obj.cfg)
+        if migrated:
+            import logging
+            logging.getLogger(__name__).warning(
+                "GQA 迁移：%s 由全宽 K/V 收窄为 %s 份 KV 头（旧权重，效果会下降，需重训）", path, obj.cfg["n_kv_heads"])
         obj.meta = {k: v for k, v in meta.items() if k not in DEFAULT_MODEL_CONFIG}
         return obj
 

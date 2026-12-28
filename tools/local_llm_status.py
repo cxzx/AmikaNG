@@ -22,13 +22,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 GW = "http://127.0.0.1:5800"
-LM = "http://127.0.0.1:8090"
+LM = "http://127.0.0.1:8091"
 CONFIG = Path(r"C:\Users\Terry\DoubaoWork\AmikaTest\runtime\amika_cp\config.json")
 DSH_PATCH = Path.home() / ".dsh" / "profiles" / "desktop" / "cordis.patch.yml"
 WATCHDOG_STATUS = HERE / "watchdog_status.json"
+MODEL_ID = "deepseek-local-1"
 MODEL_CANDIDATES = [
-    r"D:\AmikaNG\models\qwen2.5-1.5b-instruct-q4_k_m.gguf",
-    r"C:\Users\Terry\DoubaoWork\chats\2026-12-20\new-chat\AmikaNG\models\qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    r"D:\AmikaNG\models\qwen2.5-3b-instruct-q4_k_m.gguf",
 ]
 
 
@@ -85,9 +85,9 @@ def collect(with_tools: bool = False) -> dict:
     try:
         models = _get(f"{GW}/v1/models", timeout=6)
         ids = [m.get("id") for m in (models.get("data") or [])]
-        out["gateway_models"] = {"count": len(ids), "has_local_qwen": "local-qwen" in ids}
+        out["gateway_models"] = {"count": len(ids), "has_local_model": MODEL_ID in ids}
     except (urllib.error.URLError, OSError, ValueError) as exc:
-        out["gateway_models"] = {"count": 0, "has_local_qwen": False, "error": str(exc)}
+        out["gateway_models"] = {"count": 0, "has_local_model": False, "error": str(exc)}
 
     try:
         h = _get(f"{LM}/health", timeout=6)
@@ -126,7 +126,7 @@ def collect(with_tools: bool = False) -> dict:
         text = DSH_PATCH.read_text(encoding="utf-8")
         out["dsh_patch"] = {
             "path": str(DSH_PATCH),
-            "has_local_qwen": "local-qwen" in text,
+            "has_local_model": MODEL_ID in text,
             "default_model_auto": any(line.strip() == "model: auto" for line in text.splitlines()),
         }
     except OSError as exc:
@@ -135,7 +135,7 @@ def collect(with_tools: bool = False) -> dict:
     if with_tools:
         try:
             res = _post(f"{GW}/v1/chat/completions", {
-                "model": "local-qwen",
+                "model": MODEL_ID,
                 "messages": [{"role": "user", "content": "查一下看板有多少任务，用工具。"}],
                 "max_tokens": 160, "temperature": 0.1,
                 "tools": [{"type": "function", "function": {
@@ -156,18 +156,18 @@ def verdict(d: dict) -> tuple[bool, list[str]]:
     problems: list[str] = []
     if not d["gateway"].get("ok"):
         problems.append("网关 5800 不通")
-    if not d.get("gateway_models", {}).get("has_local_qwen"):
-        problems.append("网关模型清单缺 local-qwen")
+    if not d.get("gateway_models", {}).get("has_local_model"):
+        problems.append(f"网关模型清单缺 {MODEL_ID}")
     if not d["local_model"].get("loaded"):
-        problems.append("本地模型 8090 未加载")
+        problems.append("本地模型 8091 未加载")
     if not d["model_file"].get("found"):
         problems.append("本地模型文件找不到")
     if d["watchdog"].get("alive") is False:
         problems.append("看守进程不在（重启后不会自愈）")
     if d["router"].get("auto_reserve_s") in (None, 0):
         problems.append("auto 没给兜底留预算（云端会吃光份额）")
-    if not d.get("dsh_patch", {}).get("has_local_qwen"):
-        problems.append("DSH patch 层没有 local-qwen")
+    if not d.get("dsh_patch", {}).get("has_local_model"):
+        problems.append(f"DSH patch 层没有 {MODEL_ID}")
     if not d.get("dsh_patch", {}).get("default_model_auto"):
         problems.append("DSH 默认模型不是 auto")
     return (not problems), problems
@@ -191,7 +191,7 @@ def main(argv=None) -> int:
     gw, lm = data["gateway"], data["local_model"]
     print(f"网关 {GW}：{'OK' if gw.get('ok') else '不通'}"
           + (f"｜版本 {gw.get('version')}" if gw.get("version") else ""))
-    print(f"  模型数 {data['gateway_models']['count']}｜含 local-qwen: {data['gateway_models']['has_local_qwen']}")
+    print(f"  模型数 {data['gateway_models']['count']}｜含 {MODEL_ID}: {data['gateway_models']['has_local_model']}")
     print(f"本地模型 {LM}：{'OK' if lm.get('loaded') else '不可用'}"
           + (f"｜{lm.get('model')}｜加载 {lm.get('load_ms')}ms｜累计调用 {lm.get('calls')}" if lm.get("loaded")
              else f"｜{lm.get('error', '')}"))
@@ -202,7 +202,7 @@ def main(argv=None) -> int:
     r = data["router"]
     print(f"auto 预算：总 {r.get('auto_deadline_s')}s｜给兜底预留 {r.get('auto_reserve_s')}s｜兜底 {r.get('tail_backends')}")
     dp = data.get("dsh_patch", {})
-    print(f"DSH patch：local-qwen {dp.get('has_local_qwen')}｜默认 auto {dp.get('default_model_auto')}")
+    print(f"DSH patch：{MODEL_ID} {dp.get('has_local_model')}｜默认 auto {dp.get('default_model_auto')}")
     if "tool_call" in data:
         tc = data["tool_call"]
         print(f"工具调用实测：{'OK ' + str(tc.get('name')) if tc.get('ok') else '失败 ' + str(tc.get('error'))}")

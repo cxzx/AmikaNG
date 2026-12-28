@@ -155,7 +155,7 @@ class ProviderRouter:
             backends, hardware=hw,
             auto_deadline_s=float(router_cfg.get("auto_deadline_s") or config.get("auto_deadline_s") or 0.0),
             auto_reserve_s=float(router_cfg.get("auto_reserve_s") or 0.0),
-            tail_backends=list(router_cfg.get("tail_backends") or ["local-qwen", "amika-super"]),
+            tail_backends=list(router_cfg.get("tail_backends") or ["deepseek-local-1", "amika-super"]),
         )
 
     # ------------------------------------------------------------------ 模型匹配
