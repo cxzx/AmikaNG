@@ -2,12 +2,9 @@
 
 - 负责人：探源（研发负责人（R&D Lead），`tanyuan`）
 - 执行模式：**零模型调用**｜个人脑（每人一套独立脑子）+ 全队公共规则推理层
-- 生成时间：2026-12-29 03:35:39
-- 任务范围：目标仓库 D:\AmikaNG。你是探源（研发负责人（R&D Lead））。按你的岗位技能卡（在 team 目录运行 python role_skills.py show tanyuan）做一次真实岗位巡检：
-1) 用 [[read:相对路径]]/[[grep:正则]]/[[shell:命令]] 查与你岗位职责相关的真实文件或日志，禁止臆测；
-2) 盘点属于你岗位的 1-3 个真实问题或改进点，写出证据路径与行号；
-3) 给出你立即能执行的最小改进行动，并区分已实测/推断/未验证；
-4) 必须用 ```file:docs/team/tanyuan-duty-check-2026-12-29.md 围栏交付全文，含：岗位使命、检查范围、证据、问题清单、下一步动作、自检结果。
+- 生成时间：2026-12-29 11:45:23
+- 任务范围：目标仓：仓库已于 2026-12-28 拆分：公共核心 D:\AmikaRepos\AmikaCore、青龙模型 D:\AmikaRepos\AmikaQinglong、团队模型 D:\AmikaRepos\AmikaTeam、龙女助手 D:\AmikaRepos\AmikaAssistant、DSH 版 D:\AmikaRepos\AmikaDSH；D:\AmikaNG 为主库/总入口/兼容层与运行数据、文档目录，不再是唯一源码仓。先按职责选对应拆分仓取证；禁止再把「无法访问 D:\AmikaNG」当作阻塞。。你是探源（研发负责人（R&D Lead））。按你的岗位技能卡（在 team 目录运行 python role_skills.py show tanyuan）做一次真实岗位巡检：
+本轮轮岗重点技能：训练配方设计——明确模型结构、参数量、数据配比、微调方式（全参/LoRA/QLoRA）
 
 ## 1. 岗位使命与技能（岗位能力卡）
 
@@ -53,45 +50,50 @@
 - 不许抄第三方源码/文档原文（clean-room 只取方法）
 - 不许在结论里写「大概/应该是/可能」这类不确定表述代替实测
 
-原始说明：目标仓库 D:\AmikaNG。你是探源（研发负责人（R&D Lead））。按你的岗位技能卡（在 team 目录运行 python role_skills.py show tanyuan）做一次真实岗位巡检：
-1) 用 [[read:相对路径]]/[[grep:正则]]/[[shell:命令]] 查与你岗位职责相关的真实文件或日志，禁止臆测；
-2) 盘点属于你岗位的 1-3 个真实问题或改进点，写出证据路径与行号；
-3) 给出你立即能执行的最小改进行动，并区分已实测/推断/未验证；
-4) 必须用 ```file:docs/team/tanyuan-duty-check-2026-12-29.md 围栏交付全文，含：岗位使命、检查范围、证据、问题清单、下一步动作、自检结果。
+原始说明：目标仓：仓库已于 2026-12-28 拆分：公共核心 D:\AmikaRepos\AmikaCore、青龙模型 D:\AmikaRepos\AmikaQinglong、团队模型 D:\AmikaRepos\AmikaTeam、龙女助手 D:\AmikaRepos\AmikaAssistant、DSH 版 D:\AmikaRepos\AmikaDSH；D:\AmikaNG 为主库/总入口/兼容层与运行数据、文档目录，不再是唯一源码仓。先按职责选对应拆分仓取证；禁止再把「无法访问 D:\AmikaNG」当作阻塞。。你是探源（研发负责人（R&D Lead））。按你的岗位技能卡（在 team 目录运行 python role_skills.py show tanyuan）做一次真实岗位巡检：
+本轮轮岗重点技能：训练配方设计——明确模型结构、参数量、数据配比、微调方式（全参/LoRA/QLoRA）、蒸馏温度、学习率/步数/batch 与检查点。
+检查标准：配方每一步可复现；有回滚检查点；不买临时算力。
+1) 用 [[read:相对路径]]/[[grep:正则]]/[[shell:命令]] 查与你岗位职责相关的真实文件或日志，禁止臆测；禁止引用/复制历史 DUTY 巡检报告充当证据；
+2) 盘点属于你岗位的 1-3 个真实问题或改进点，必须写出具体文件路径+行号或命令真实输出；
+3) 给出你
 ```
 
 ## 4. 实测证据（可复现）
 
 ### 4.1 团队看板
 - 数据源：`board.json`（更新于 2026-12-28 14:17:28）
-- 任务总数 93：pending 19 / doing 13 / done 61 / blocked 0
-- 在制负责人 13 人
-- 本人本任务当前状态 pending
+- 任务总数 88：pending 8 / doing 21 / done 59 / blocked 0
+- 在制负责人 21 人
+- 本人本任务当前状态 doing
 
 ### 4.2 运行日志
-- 数据源：`logs/journal.jsonl` 尾部 400 行（最后事件时间 2026-12-29T03:34:59）
-- 坏行（非 JSON）0 条；高频事件：mood×126、review_vote×57、doc_review_pass×56、rule_inference_done×56、git_land×54、egress_sanitize×6
-- 异常事件：land_failed_retry×2、rule_inference_failed×2、code_rejected×1
+- 数据源：`logs/journal.jsonl` 尾部 400 行（最后事件时间 2026-12-29T11:42:07）
+- 坏行（非 JSON）0 条；高频事件：review_vote×73、doc_review_pass×73、git_land×56、rule_inference_done×55、idle_duty_assigned×44、mood×36
+- 异常事件：尾部 400 行未出现登记异常事件
 
-### 4.3 仓库状态（命令：git rev-parse/log/status）
-- 仓库：`D:\AmikaNG`；HEAD `c099965`（rc=0）
-- 最近提交：c099965 feat(T43): 任务12口径核对与周报重交；e463daf feat(T36): 职能｜资源盘存：磁盘、进程、常驻服务清单；db835f8 feat(8): 诊断｜龙女记忆三件套（近场窗口+阶段摘要+向量检索）
-- 未提交改动 173 个文件：M AmikaNG-Service.py、A  docs/team/DUTY-20261229-jiran-jiran-20261229.md、 M memory/team/_facts.md、 M memory/team/bailu.md、 M memory/team/changeng.md
+### 4.3 多仓库状态（已拆分：核心/青龙/团队/助手/DSH + 主库；命令：git rev-parse/log/status）
+- 主库/文档：`D:\AmikaNG`；HEAD `abd3688d`（rc=0）；最近提交：abd3688d feat(DUTY-20261229-yanwei-r71): 职能｜研微岗位自主巡检与技能自检；未提交改动 208 个文件（M AmikaNG-Service.py、A  docs/team/DUTY-20261229-jiran-jiran-2、 M docs/team/DUTY-20261229-m19-r77-m19-2）
+- 公共核心：`D:\AmikaRepos\AmikaCore`；HEAD `7634a65`（rc=0）；最近提交：7634a65 fix: 拆分仓库路径优先于旧 AmikaNG 主库，避免 amika_ng 遮蔽；未提交改动 0 个文件（工作区干净）
+- 青龙模型：`D:\AmikaRepos\AmikaQinglong`；HEAD `edb63fe`（rc=0）；最近提交：edb63fe feat: 补全六路文献接口、OA全文与科研能力层 (0.2.1)；未提交改动 1 个文件（TimeoutExpired: Command '['git', '--no-o）
+- 团队模型：`D:\AmikaRepos\AmikaTeam`；HEAD `TimeoutExpired: Command '['git', 'rev-parse', '--short', 'HEAD']' timed out after 15 seconds`（rc=-1）；最近提交：531e17d 模型版多语种语言模型、主模型纯推理禁回复、训练与评测脚本；未提交改动 1 个文件（M amika_team/senses/logs/journal.jsonl）
+- 龙女助手：`D:\AmikaRepos\AmikaAssistant`；HEAD `0bfe40b`（rc=0）；最近提交：0bfe40b feat: 龙女助手只连青龙模型云端部署并透传多模态；未提交改动 0 个文件（工作区干净）
+- DSH版：`D:\AmikaRepos\AmikaDSH`；HEAD `1016f1a`（rc=0）；最近提交：1016f1a fix(dsh-team): 仓库拆分口径—多仓取证/只读白名单/团队事实库，作废旧 AmikaNG 访问阻塞；未提交改动 0 个文件（工作区干净）
+- 拆分口径：主库 `D:\AmikaNG` 只作总入口/文档/运行数据；模型、团队、助手、DSH、公共核心分别到 `D:\AmikaRepos\<仓>` 取证。
 
 ### 4.4 任务相关检索（docs / team data）
-- M10 查询改写：原词 职能、探源岗位自主、巡检与技能自、目标仓库、AmikaNG、你是探源、研发负责人、Lead；扩展词 无
-- 召回扫描 180 个文件，命中 80 个文件；按覆盖度+词频重排取 top-8
-  - `docs/team/DUTY-20261229-caiwei-caiwei-20261229.md:81`（score=13.0）— - 检索词：职能、采薇岗位自主、巡检与技能自、目标仓库、AmikaNG、你是采薇、招聘与编制专、按你的岗位技；已扫 24 个文件，命中 8 处
-  - `docs/team/DUTY-20261229-jiran-jiran-20261229.md:81`（score=13.0）— - 检索词：职能、计然岗位自主、巡检与技能自、目标仓库、AmikaNG、你是计然、财务负责人、CFO；已扫 24 个文件，命中 8 处
-  - `docs/team/DUTY-20261229-lizhun-lizhun-20261229.md:81`（score=13.0）— - 检索词：职能、立准岗位自主、巡检与技能自、目标仓库、AmikaNG、你是立准、科研方法学研、究员；已扫 24 个文件，命中 8 处
-  - `docs/team/DUTY-20261229-m13-m13-20261229.md:81`（score=13.0）— - 检索词：职能、拾光岗位自主、巡检与技能自、目标仓库、AmikaNG、你是拾光、客户端与打包、工程负责人；已扫 24 个文件，命中 8 处
-  - `docs/team/DUTY-20261229-m19-m19-20261229.md:82`（score=13.0）— - M10 查询改写：原词 职能、听澜岗位自主、巡检与技能自、目标仓库、AmikaNG、你是听澜、检索与记忆工、程负责人；扩展词 召回、重排、rag、引用、出处、摘要、实体、案例
-  - `docs/team/DUTY-20261229-m24-m24-20261229.md:82`（score=13.0）— - M10 查询改写：原词 职能、问渠岗位自主、巡检与技能自、目标仓库、AmikaNG、你是问渠、评测与数据标、注负责人；扩展词 验收、基线、指标、冻结集、抽检、清洗、去重、配比、质量、过滤
-  - `docs/team/DUTY-20261229-m27-m27-20261229.md:81`（score=13.0）— - 检索词：职能、抱朴岗位自主、巡检与技能自、目标仓库、AmikaNG、你是抱朴、语音链路工程、负责人；已扫 20 个文件，命中 8 处
-  - `docs/team/DUTY-20261229-mingshu-mingshu-20261229.md:85`（score=13.0）— - 检索词：职能、明枢岗位自主、巡检与技能自、目标仓库、AmikaNG、你是明枢、首席执行官、CEO；已扫 24 个文件，命中 8 处
+- M10 查询改写：原词 职能、探源岗位自主、巡检与技能自、目标仓、仓库已于、拆分、公共核心、AmikaRepos；扩展词 语料、微调、词元、loss、checkpoint、清洗、去重、配比、质量、过滤、lora、qlora、低秩、peft
+- 召回扫描 240 个文件，命中 145 个文件；按覆盖度+词频重排取 top-8
+  - `docs/team/T114-yanwei-20261229.md:82`（score=37.0）— - `docs/team/DUTY-20261229-m24-m24-20261229.md:82`（score=19.0）— - M10 查询改写：原词 职能、问渠岗位自主、巡检与技能自、目标仓库、AmikaNG、你是
+  - `docs/team/T88-yanwei-20261229.md:75`（score=33.0）— - M10 查询改写：原词 训练四件套归、因实验、核对现有实现、建立基线与消、融矩阵、逐项验证收益、成本及失败原、提交可复现实；扩展词 语料、微调、词元、loss、checkpoint
+  - `docs/team/T98-tanyuan-20261229.md:15`（score=31.0）— - 技能「训练配方设计」：明确模型结构、参数量、数据配比、微调方式（全参/LoRA/QLoRA）、蒸馏温度、学习率/步数/batch 与检查点。
+  - `docs/team/45-yanzhou-20261229.md:78`（score=29.0）— - M10 查询改写：原词 Kaggle、GPU、批处理接入、每周、小时免费算力、账号与、CLI、已在手；扩展词 语料、微调、词元、loss、checkpoint、验收、基线、指标、冻结集、抽检
+  - `docs/team/T15-yanzhou-20261229.md:75`（score=29.0）— - M10 查询改写：原词 冻结集扩至、条并完成训练、集泄露审计、落点、验收、冻结集实有、条且与训练集、做泄露比对；扩展词 语料、微调、词元、loss、checkpoint、基线、指标、冻结集、抽检
+  - `docs/team/T16-yanzhou-20261229.md:74`（score=29.0）— - M10 查询改写：原词 落地龙女记忆、三件套并接入、一次完整对话、落点、验收、近场窗口、阶段摘要、向量检索各有；扩展词 语料、微调、词元、loss、checkpoint、召回、重排、rag、引用、出处、摘要、实体、案
+  - `docs/team/T195-songjian-20261229.md:75`（score=29.0）— - M10 查询改写：原词 冻结集扩至、条并泄露审计、目标、上轮因网络故、障退回、本轮续做、冻结集从、扩至；扩展词 语料、微调、词元、loss、checkpoint
+  - `docs/team/T39-yunchi-20261229.md:104`（score=28.5）— - [M05] 参数高效微调（LoRA/QLoRA 思想）（《大规模语言模型》5.2.1；《7 种大模型微调方法》第三部分）— 规则已应用
 
 ### 4.5 算力登记与路由（Colab Pro / Kaggle）
-- 算力路由判定：**无 GPU 需求（规则推理/文档/巡检）**（任务无需张量算力，仅在报告中登记可用算力，不占用 Colab/Kaggle 配额）
+- 算力路由判定：**Kaggle（GPU/TPU 批处理）**（任务含训练/批处理/评测关键词，按规则走 Kaggle 配额）
 - Colab Pro：ready=True，GPU=Tesla T4，计划=Pro $9.99/月，核验时间=2026-12-28 21:56:46
 - Kaggle：GPU 剩余 29.99h，TPU 剩余 20.00h，可用=True
 - 本地模型/付费云端模型：本模式不调用（0 次推理调用）。
@@ -99,12 +101,12 @@
 ## 5. 资料方法落地（29 份 PDF 提炼，零模型规则调用）
 
 - 方法来源：29 份 PDF 研读（只取方法、指标、结构思想，clean-room 自行实现）。
-- [M05] 参数高效微调（LoRA/QLoRA 思想）（《大规模语言模型》5.2.1；《7 种大模型微调方法》第三部分）— 规则已应用
-  - 落点：冻结主干，在投影层加低秩增量；量化底座与低秩增量可叠加；定位为开发档，不替代主核全参训练。
-  - 检查：同语料同步骤对照全参档：val_loss 比值与训练耗时两项都要有实测数字。
 - [M13] 幻觉控制硬闸（忠实性/事实性分层 + 证据分级）（《69-幻觉面》《70-幻觉问题篇》《71-如何缓解幻觉》）— 证据分级 A；推测句均标注
   - 落点：先分忠实性（是否忠于材料）与事实性（是否与客观一致）；结论按 A/B/C 证据分级；无出处则拒答或标未验证。
   - 检查：每条关键结论指得到路径/日志/命令；推测词只用于明确标注为推测的句子。
+- [M05] 参数高效微调（LoRA/QLoRA 思想）（《大规模语言模型》5.2.1；《7 种大模型微调方法》第三部分）— 规则已应用
+  - 落点：冻结主干，在投影层加低秩增量；量化底座与低秩增量可叠加；定位为开发档，不替代主核全参训练。
+  - 检查：同语料同步骤对照全参档：val_loss 比值与训练耗时两项都要有实测数字。
 - [M12] 评测门（自动指标+人工抽检+泄露审计）（《大规模语言模型》第8章；《35-大模型评测面》）— 规则已应用
   - 落点：能力维度拆开（知识/推理/指令遵循/安全/幻觉）；独立评估与端到端评估分开；测试集冻结并与训练集做泄露审计。
   - 检查：报告必须有可复现命令、冻结集版本/条数、基线对比；上线前缺泄露审计不放行。
@@ -132,6 +134,8 @@
 - [x] 在现有算力与权限内真能做完
 - [x] 给出可复现命令，别人照抄能跑出同样结果
 - [x] 不确定的地方标「推测」，不许写成事实
+- [x] 数据门：去重率、坏样本比例、来源/许可与配比三项齐全；Chinchilla 核算写明目标词元与覆盖率
+- [x] 检索门：查询改写→混合召回→重排 top-k→引用出处；无出处数字不写成事实
 - [x] 幻觉门：忠实性/事实性分开；关键结论按 A/B/C 证据分级；无证据则拒答或标未验证
 - [x] 结论三档：已实测 / 推断 / 未验证；每条数字都指得到路径、日志或命令
 
