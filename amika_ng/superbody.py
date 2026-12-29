@@ -1076,6 +1076,7 @@ class SuperMultimodal:
             p = self._tts.synthesize(text, lang, out_wav=out_path)
             return {"audio": str(p), "engine": getattr(self._tts, "name", "amika-self-tts")}
         errors: list[str] = []
+        experimental = bool(self.cfg.get("experimental_self_tts", False))
         # 1) 阶段 6 上下文感知 TTS（若已训练权重）
         try:
             from .selfmodel.speech_pro import AmikaSpeechPro
@@ -1085,16 +1086,43 @@ class SuperMultimodal:
                 return {"audio": str(p), "engine": pro.name}
         except Exception as exc:
             errors.append(f"speech_pro: {type(exc).__name__}: {exc}")
-        # 2) 内置自研神经语音（SelfSpeechTts）
-        try:
-            from .selfmodel.speech import SelfSpeechTts
-            tts = SelfSpeechTts(voice=voice, config=self.config, cache_dir=out_path.parent)
-            if tts.available(lang):
-                p = tts.synthesize(text, lang, out_wav=out_path, voice=voice)
-                return {"audio": str(p), "engine": tts.name}
-            errors.append("SelfSpeechTts 权重不可用")
-        except Exception as exc:
-            errors.append(f"SelfSpeechTts: {type(exc).__name__}: {exc}")
+        # 2) 阶段 4/1 自研原型经 ASR 回测仍不可懂；默认不接入自动播报，除非显式开启实验开关
+        if experimental:
+            try:
+                from .selfmodel.speech_corpus import SelfSpeechTtsV3
+                tts_mel = SelfSpeechTtsV3(voice=voice, config=self.config, cache_dir=out_path.parent)
+                if tts_mel.available(lang):
+                    p = tts_mel.synthesize(text, lang, out_wav=out_path, voice=voice)
+                    return {"audio": str(p), "engine": tts_mel.name}
+            except Exception as exc:
+                errors.append(f"SelfSpeechTtsV3: {type(exc).__name__}: {exc}")
+            try:
+                from .selfmodel.speech import SelfSpeechTts
+                tts = SelfSpeechTts(voice=voice, config=self.config, cache_dir=out_path.parent)
+                if tts.available(lang):
+                    p = tts.synthesize(text, lang, out_wav=out_path, voice=voice)
+                    return {"audio": str(p), "engine": tts.name}
+                errors.append("SelfSpeechTts 权重不可用")
+            except Exception as exc:
+                errors.append(f"SelfSpeechTts: {type(exc).__name__}: {exc}")
+        # 3) 可懂度兜底：优先 Windows 本机语音，避免把不可懂自研原型直接播出去
+        if bool(self.cfg.get("tts_native_fallback", True)):
+            try:
+                from .interpret.tts_native import WindowsNativeTts
+                tcfg = ((self.config.get("interpret") or {}).get("tts") or {})
+                native = WindowsNativeTts(
+                    voices=tcfg.get("native_voices") or None,
+                    cache_dir=out_path.parent,
+                    rate=int(tcfg.get("rate") or 0),
+                    enabled=bool(tcfg.get("native_enabled", True)),
+                    voice=None,
+                )
+                if native.available(lang):
+                    p = native.synthesize(text, lang, out_wav=out_path)
+                    return {"audio": str(p), "engine": "windows-native", "fallback": True}
+                errors.append("Windows 原生语音不可用")
+            except Exception as exc:
+                errors.append(f"WindowsNativeTts: {type(exc).__name__}: {exc}")
         raise SuperBodyError("；".join(errors) or "自研 TTS 不可用")
 
     def synthesize(self, text: str, *, lang: Optional[str] = None, out_wav: Optional[str | os.PathLike] = None,
@@ -1108,8 +1136,10 @@ class SuperMultimodal:
         path = self._audio_path(out_wav)
         try:
             got = self._try_self_tts(t[:400], lg, vc, path)
-            return {"ok": True, "backend": "self", "engine": got.get("engine"), "audio": got.get("audio"),
-                    "fallback": False, "text": t[:400], "lang": lg, "voice": vc}
+            is_native = bool(got.get("fallback", False))
+            return {"ok": True, "backend": "native" if is_native else "self",
+                    "engine": got.get("engine"), "audio": got.get("audio"),
+                    "fallback": is_native, "text": t[:400], "lang": lg, "voice": vc}
         except Exception as exc:
             return {"ok": False, "backend": "self", "audio": "", "fallback": False,
                     "error": f"自研 TTS 不可用：{exc}", "text": t[:400], "lang": lg}
