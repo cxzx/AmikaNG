@@ -22,6 +22,7 @@ import json
 import math
 import os
 import platform
+import re
 import shutil
 import sys
 import threading
@@ -189,6 +190,53 @@ def _safe_math(expr: str):
         return str(val)
     except Exception:
         return None
+
+
+_QUALITY_FALLBACK = "抱歉，我刚才没组织好回答，可以换个说法再问我一次吗？"
+_BAD_REPLY_RE = re.compile(
+    r"(?:[\u3040-\u30ff]{2,}|(.)\1{6,}|[\ufffd]|[\{\}]{2,}|"
+    r"\"(?:text|args|tool|script)\"\s*:)"
+)
+
+
+def _deterministic_math_reply(text: str):
+    """明确算术问题交给确定性规则层，避免微型生成模型算错基础数值。"""
+    s = str(text or "").strip()
+    if not s or not any(ch.isdigit() for ch in s):
+        return None
+    cand = _safe_math(s)
+    expr = s.rstrip("=?？ ")
+    if cand is None:
+        m = re.search(r"[-+*/%^()×÷0-9.\s]+", s)
+        if m:
+            frag = m.group(0).strip()
+            if any(op in frag for op in ("+", "-", "*", "/", "%", "^", "×", "÷")) and any(ch.isdigit() for ch in frag):
+                cand = _safe_math(frag)
+                expr = frag
+    if cand is None:
+        return None
+    if not any(op in expr for op in ("+", "-", "*", "/", "%", "^", "×", "÷")):
+        return None
+    display = re.sub(r"\s+", " ", expr).strip()
+    return f"{display} = {cand}。"
+
+
+def _reply_is_degenerate(text: str) -> bool:
+    """严格质量门：拒绝乱码、长串重复、JSON 碎片与空回复。"""
+    s = str(text or "").strip()
+    if not s:
+        return True
+    if _BAD_REPLY_RE.search(s):
+        return True
+    try:
+        from .selfmodel.postprocess import gibberish_ratio, has_ngram_repetition
+        if gibberish_ratio(s) > 0.12:
+            return True
+        if len(s) >= 12 and has_ngram_repetition(s, k=4):
+            return True
+    except Exception:
+        pass
+    return False
 
 
 _HW_CACHE: dict = {"ts": 0.0, "hw": None}
@@ -926,9 +974,33 @@ class SuperModelBackend:
         req = int(max_new_tokens) if max_new_tokens is not None else tier_cap
         use_tokens = max(1, min(req, tier_cap)) if self._engine == "neural" else req
         if self._engine == "neural" and self._inner is not None:
-            out = self._inner.answer(user_text, max_new_tokens=use_tokens,
-                                     temperature=temperature, seed=seed)
-            out["engine"] = "neural"
+            math_reply = _deterministic_math_reply(user_text)
+            if math_reply is not None:
+                out = {
+                    "text": math_reply, "raw_text": math_reply, "mean_logprob": None,
+                    "sum_logprob": None, "tokens": max(1, len(math_reply) // 2),
+                    "prompt_tokens": max(1, len(str(user_text)) // 2), "finish": "stop",
+                    "latency_ms": 0.0, "model": self.model_id, "engine": "rule",
+                    "quality_flags": ["deterministic_math"],
+                }
+            else:
+                out = self._inner.answer(user_text, max_new_tokens=use_tokens,
+                                         temperature=temperature, seed=seed)
+                out["engine"] = "neural"
+                if _reply_is_degenerate(out.get("text")):
+                    retry = self._inner.answer(user_text, max_new_tokens=use_tokens,
+                                               temperature=0.0, seed=1)
+                    if not _reply_is_degenerate(retry.get("text")):
+                        out = retry
+                        out["engine"] = "neural"
+                        out["quality_flags"] = ["retry_degenerate"]
+                    else:
+                        out = dict(out)
+                        out["text"] = _QUALITY_FALLBACK
+                        out["raw_text"] = _QUALITY_FALLBACK
+                        out["finish"] = "quality_fallback"
+                        out["mean_logprob"] = None
+                        out["quality_flags"] = ["quality_fallback"]
         else:
             out = self._lite.answer(user_text, max_new_tokens=use_tokens, temperature=temperature, seed=seed)
         self._stats["requests"] += 1
