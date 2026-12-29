@@ -2,7 +2,7 @@
 
 - 负责人：执衡（法务与合规负责人，`zhiheng`）
 - 执行模式：**零模型调用**｜个人脑（每人一套独立脑子）+ 全队公共规则推理层
-- 生成时间：2026-12-29 11:27:37
+- 生成时间：2026-12-29 11:29:44
 - 任务范围：目标仓库 D:\AmikaNG。你是执衡（法务与合规负责人）。按你的岗位技能卡（在 team 目录运行 python role_skills.py show zhiheng）做一次真实岗位巡检：
 本轮轮岗重点技能：数据隐私与合规清洗——只采必要数据，训练语料做 PII 模式去除与来源合规检查，不将用户隐私写入语料或对外输出。
 检查标准：有敏感信息删除清单与抽检结果；用户数据不外泄。
@@ -70,31 +70,35 @@
 
 ### 4.1 团队看板
 - 数据源：`board.json`（更新于 2026-12-28 14:17:28）
-- 任务总数 2177：pending 1 / doing 28 / done 2148 / blocked 0
+- 任务总数 2181：pending 2 / doing 28 / done 2151 / blocked 0
 - 在制负责人 28 人
 - 本人本任务当前状态 doing
 
 ### 4.2 运行日志
-- 数据源：`logs/journal.jsonl` 尾部 400 行（最后事件时间 2026-12-29T11:27:35）
-- 坏行（非 JSON）0 条；高频事件：mood×106、review_vote×51、doc_review_pass×51、idle_duty_assigned×49、git_land×48、rule_inference_done×48
+- 数据源：`logs/journal.jsonl` 尾部 400 行（最后事件时间 2026-12-29T11:29:32）
+- 坏行（非 JSON）0 条；高频事件：mood×97、rule_inference_done×48、review_vote×48、doc_review_pass×48、idle_duty_assigned×47、git_land×47
 - 异常事件：尾部 400 行未出现登记异常事件
 
-### 4.3 仓库状态（命令：git rev-parse/log/status）
-- 仓库：`D:\AmikaNG`；HEAD `5e331122`（rc=0）
-- 最近提交：5e331122 feat(DUTY-20261229-m27-r74): 职能｜抱朴岗位自主巡检与技能自检；fcb98f94 feat(DUTY-20261229-m24-r75): 职能｜问渠岗位自主巡检与技能自检；0221dc15 feat(DUTY-20261229-yunchi-r72): 职能｜云迟岗位自主巡检与技能自检
-- 未提交改动 193 个文件：M AmikaNG-Service.py、A  docs/team/DUTY-20261229-changeng-r72-changeng-20261229.md、A  docs/team/DUTY-20261229-jiran-jiran-20261229.md、A  docs/team/DUTY-20261229-yanwei-r58-yanwei-20261229.md、 M memory/team/_facts.md
+### 4.3 多仓库状态（已拆分：核心/青龙/团队/助手/DSH + 主库；命令：git rev-parse/log/status）
+- 主库/文档：`D:\AmikaNG`；HEAD `4a5c34d6`（rc=0）；最近提交：4a5c34d6 feat(DUTY-20261229-zhiheng-r74): 职能｜执衡岗位自主巡检与技能自检；未提交改动 189 个文件（M AmikaNG-Service.py、A  docs/team/DUTY-20261229-jiran-jiran-2、A  docs/team/DUTY-20261229-yanwei-r58-ya）
+- 公共核心：`D:\AmikaRepos\AmikaCore`；HEAD `7634a65`（rc=0）；最近提交：7634a65 fix: 拆分仓库路径优先于旧 AmikaNG 主库，避免 amika_ng 遮蔽；未提交改动 0 个文件（工作区干净）
+- 青龙模型：`D:\AmikaRepos\AmikaQinglong`；HEAD `edb63fe`（rc=0）；最近提交：edb63fe feat: 补全六路文献接口、OA全文与科研能力层 (0.2.1)；未提交改动 0 个文件（工作区干净）
+- 团队模型：`D:\AmikaRepos\AmikaTeam`；HEAD `531e17d`（rc=0）；最近提交：531e17d 模型版多语种语言模型、主模型纯推理禁回复、训练与评测脚本；未提交改动 1 个文件（M amika_team/senses/logs/journal.jsonl）
+- 龙女助手：`D:\AmikaRepos\AmikaAssistant`；HEAD `0bfe40b`（rc=0）；最近提交：0bfe40b feat: 龙女助手只连青龙模型云端部署并透传多模态；未提交改动 0 个文件（工作区干净）
+- DSH版：`D:\AmikaRepos\AmikaDSH`；HEAD `1016f1a`（rc=0）；最近提交：1016f1a fix(dsh-team): 仓库拆分口径—多仓取证/只读白名单/团队事实库，作废旧 AmikaNG 访问阻塞；未提交改动 0 个文件（工作区干净）
+- 拆分口径：主库 `D:\AmikaNG` 只作总入口/文档/运行数据；模型、团队、助手、DSH、公共核心分别到 `D:\AmikaRepos\<仓>` 取证。
 
 ### 4.4 任务相关检索（docs / team data）
 - M10 查询改写：原词 职能、执衡岗位自主、巡检与技能自、目标仓库、AmikaNG、你是执衡、法务与合规负、责人；扩展词 语料、微调、词元、loss、checkpoint、清洗、去重、配比、质量、过滤
-- 召回扫描 180 个文件，命中 122 个文件；按覆盖度+词频重排取 top-8
+- 召回扫描 240 个文件，命中 182 个文件；按覆盖度+词频重排取 top-8
+  - `docs/team/DUTY-20261229-bailu-r49-bailu-20261229.md:91`（score=37.0）— - `docs/team/DUTY-20261229-bailu-r10-bailu-20261229.md:86`（score=21.0）— - M10 查询改写：原词 职能、白露岗位自主、巡检与技能自、目标仓库、Am
+  - `docs/team/DUTY-20261229-bailu-r50-bailu-20261229.md:88`（score=37.0）— - M10 查询改写：原词 职能、白露岗位自主、巡检与技能自、目标仓库、AmikaNG、你是白露、测试与质量负、责人；扩展词 语料、微调、词元、loss、checkpoint、验收、基线、指标、冻结集、抽检
+  - `docs/team/DUTY-20261229-bailu-r58-bailu-20261229.md:88`（score=37.0）— - M10 查询改写：原词 职能、白露岗位自主、巡检与技能自、目标仓库、AmikaNG、你是白露、测试与质量负、责人；扩展词 语料、微调、词元、loss、checkpoint、验收、基线、指标、冻结集、抽检
   - `docs/team/DUTY-20261229-bailu-r10-bailu-20261229.md:86`（score=35.0）— - M10 查询改写：原词 职能、白露岗位自主、巡检与技能自、目标仓库、AmikaNG、你是白露、测试与质量负、责人；扩展词 语料、微调、词元、loss、checkpoint、验收、基线、指标、冻结集、抽检
   - `docs/team/DUTY-20261229-bailu-r12-bailu-20261229.md:89`（score=35.0）— - `docs/team/DUTY-20261229-bailu-r10-bailu-20261229.md:86`（score=21.0）— - M10 查询改写：原词 职能、白露岗位自主、巡检与技能自、目标仓库、Am
   - `docs/team/DUTY-20261229-bailu-r13-bailu-20261229.md:89`（score=35.0）— - `docs/team/DUTY-20261229-bailu-r10-bailu-20261229.md:86`（score=21.0）— - M10 查询改写：原词 职能、白露岗位自主、巡检与技能自、目标仓库、Am
   - `docs/team/DUTY-20261229-bailu-r14-bailu-20261229.md:88`（score=35.0）— - M10 查询改写：原词 职能、白露岗位自主、巡检与技能自、目标仓库、AmikaNG、你是白露、测试与质量负、责人；扩展词 语料、微调、词元、loss、checkpoint、验收、基线、指标、冻结集、抽检
   - `docs/team/DUTY-20261229-bailu-r16-bailu-20261229.md:89`（score=35.0）— - `docs/team/DUTY-20261229-bailu-r10-bailu-20261229.md:86`（score=21.0）— - M10 查询改写：原词 职能、白露岗位自主、巡检与技能自、目标仓库、Am
-  - `docs/team/DUTY-20261229-bailu-r17-bailu-20261229.md:89`（score=35.0）— - `docs/team/DUTY-20261229-bailu-r10-bailu-20261229.md:86`（score=21.0）— - M10 查询改写：原词 职能、白露岗位自主、巡检与技能自、目标仓库、Am
-  - `docs/team/DUTY-20261229-bailu-r18-bailu-20261229.md:86`（score=35.0）— - M10 查询改写：原词 职能、白露岗位自主、巡检与技能自、目标仓库、AmikaNG、你是白露、测试与质量负、责人；扩展词 语料、微调、词元、loss、checkpoint、验收、基线、指标、冻结集、抽检
-  - `docs/team/DUTY-20261229-bailu-r20-bailu-20261229.md:91`（score=35.0）— - `docs/team/DUTY-20261229-bailu-r10-bailu-20261229.md:86`（score=21.0）— - M10 查询改写：原词 职能、白露岗位自主、巡检与技能自、目标仓库、Am
 
 ### 4.5 算力登记与路由（Colab Pro / Kaggle）
 - 算力路由判定：**Kaggle（GPU/TPU 批处理）**（任务含训练/批处理/评测关键词，按规则走 Kaggle 配额）
