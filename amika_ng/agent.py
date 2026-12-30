@@ -670,6 +670,27 @@ def build_registry(config: dict, *, router=None) -> ToolRegistry:
                                    approved=bool(args.get("approved", False)),
                                    pause_file=args.get("pause_file") or None)
 
+    def tool_industry_brief(args):
+        from .selfmodel import industry_experts as ie
+        query = str(args.get("query") or "").strip()
+        if not query:
+            raise AgentError("query 为空")
+        return ie.expert_brief(query, country=str(args.get("country") or ""))
+
+    def tool_multimodal_industry(args):
+        from .selfmodel import multimodal_industry as mi
+        query = str(args.get("query") or "").strip()
+        if not query:
+            query = "分析图像/语音中的行业信息"
+        images = args.get("images") or []
+        audios = args.get("audios") or []
+        if isinstance(images, str):
+            images = [images]
+        if isinstance(audios, str):
+            audios = [audios]
+        return mi.fuse_expert_brief(query, images=images, audios=audios,
+                                    country=str(args.get("country") or ""))
+
     reg.register("get_time", "获取当前本地时间（可选 IANA 时区）",
                  {"type": "object", "properties": {"timezone": {"type": "string"}}}, tool_time)
     reg.register("weather_now", "查询城市实时天气（Open-Meteo，无密钥；失败时不编造温度）",
@@ -683,6 +704,14 @@ def build_registry(config: dict, *, router=None) -> ToolRegistry:
                                                     "execute": {"type": "boolean"},
                                                     "approved": {"type": "boolean"},
                                                     "pause_file": {"type": "string"}}, "required": ["text"]}, tool_computer_use)
+    reg.register("industry_brief", "青龙全球行业专家：按问题路由 30 个行业，输出价值链/KPI/风险/合规/分析步骤（不编造实时数据）",
+                 {"type": "object", "properties": {"query": {"type": "string"},
+                                                    "country": {"type": "string"}}, "required": ["query"]}, tool_industry_brief)
+    reg.register("multimodal_industry", "多模态行业分析：融合图像视觉/ OCR、语音转写与行业专家路由",
+                 {"type": "object", "properties": {"query": {"type": "string"},
+                                                    "images": {"type": "array", "items": {"type": "string"}},
+                                                    "audios": {"type": "array", "items": {"type": "string"}},
+                                                    "country": {"type": "string"}}}, tool_multimodal_industry)
     reg.register("calculate", "计算数学表达式，支持 sqrt/sin/cos/log/pi 等",
                  {"type": "object", "properties": {"expression": {"type": "string"}},
                   "required": ["expression"]}, tool_calc)
