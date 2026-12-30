@@ -215,3 +215,43 @@ Kaggle 模型卡 `google/functiongemma`（https://www.kaggle.com/models/google/f
 - `perf_record()` 只提供记录口径，还没有自动采集（prefill/decode/TTFT 需要从网关侧打点取），归到 T328 语音链路体检一类任务里一起做。
 - 持续学习侧今天只拿到"rehearsal / EWC 类教程很多"这种索引级信号（例：https://www.kaggle.com/code/tahmidmir/casual-learning-continual-learning-a-tutorial ），**没有可核验的实验结论**，因此只登记为待办：成长账本要显式记录回放比例与遗忘度量（backward transfer），不做虚假宣称。
 - 未复制任何第三方源码；上述均为模型卡/元数据/索引层面的公开描述与自行实现。
+
+## 2026-12-30 学习记录（Kaggle 公开内容，clean-room 只登记思想与链接）
+
+凭据说明：沿用本机已配置的 Kaggle CLI 登录态（账号 terryzhangku），未把密码 / token / cookie / kaggle.json 任何内容写入日志、仓库或本文件。当天 `kaggle models list`、`kaggle datasets list` 与公开页面抓取可用；`kaggle kernels list` 与个别查询出现间歇性 SSL EOF，未反复无效重试，改用公开页面与检索索引补齐。
+
+### 三条关键思想
+
+1. **持续学习不能只报一个总分，必须换训练顺序复测并看每个任务的遗忘。**
+   来源：https://www.kaggle.com/code/ntmduyn/nlp-finalproject/output
+   该公开 notebook 的产物清单显示：小型 T5 模型用回放做持续学习时，分别跑了 order A / order B 两套任务顺序，输出包括每任务遗忘表（forgetting_per_task）、分顺序指标、表现矩阵热图与汇总表。单看一个顺序的 BWT/forgetting，会把顺序带来的波动误当成模型能力。
+   对 AmikaNG 的启发：我们已有 `continual_metrics`（单个阶段×任务矩阵的 BWT/FWT/forgetting），但 80M 课程只登记了一套顺序；应显式比较多个任务顺序、报告跨顺序极差并标出最差顺序，样本不足时返回 `insufficient`，不把单顺序结果当成稳健达标。
+
+2. **小代码模型的课程学习是数据组织与对照实验，不是只加训练步数。**
+   来源：https://www.kaggle.com/datasets/kamelmohammedyamani/tinypy-for-curriculum-learning
+   该数据集面向“小代码语言模型课程学习”，同一批生成代码按 `all / hybrid / incremental / sequential` 等课程形态组织，配套论文《Curriculum Learning for Small Code Language Models》。它提示课程要作为可比较的实验变量：数据顺序、混合比例和难度递进都要有明确版本与固定评测。
+   对 AmikaNG 的启发：我们的 `curriculum_80m.json` 已有 A/B 阶段配额与 replay_ratio，但还缺“同一语料不同课程形态”的对照记录；后续应在自有代码语料上按 clean-room 方式做课程形态 A/B 对照，并把课程版本、顺序和评测结果写进成长账本，而不是只记录训练步数。
+
+3. **小模型要为端侧/受限算力分别报告有效参数与总参数，并把会话状态规则写进协议。**
+   来源：https://www.kaggle.com/models/google/gemma-4
+   模型卡写明：端侧小模型用 Per-Layer Embeddings（每层独立的小型 token 查表）提升参数效率，E2B 标称“有效参数 2.3B / 含嵌入总计 5.1B”，E4B 为 4.5B / 8B；注意力采用局部滑动窗口与全局层混合且最后一层固定为全局；图像有 70/140/280/560/1120 的可变视觉 token 预算；多轮对话中历史只保留最终回复，不能把上一轮的思考内容再塞回历史；多模态输入建议图像在文本前、音频在文本后。
+   对 AmikaNG 的启发：1) 80M/10M 报告和门禁应同时列“总参数 / 活跃或有效参数 / 实际权重文件字节数”，不能只报一个参数字；2) 团队多轮对话历史应过滤思维链/草稿内容；3) 视觉与语音接入后按任务难度调 token/帧预算；4) 混合注意力与固定全局末层可作为后续架构实验项登记，不直接宣称收益。
+
+### 落地项（本轮真实实现）
+
+- 修改 `amika_ng/selfmodel/growth.py`（纯标准库 + NumPy，未复制第三方源码）：
+  - 新增 `continual_order_report(matrices, orders=None, baseline=None, sensitivity_tol=0.05)`：输入 `{顺序名: 阶段×任务方阵}`，逐顺序复用 `continual_metrics` 计算 BWT/FWT/forgetting，并给出每任务 `forgetting_by_task` / `bwt_by_task`；汇总均值、最差值、最差顺序与跨顺序极差；跨顺序极差超过阈值时判 `order_sensitive`，否则 `stable_within_tol`；只有一个顺序时返回 `status=insufficient`，不冒充已验证顺序稳健；同时校验方阵、有限值、任务集合一致。
+  - `GrowthLedger.record` 与 `growth_record` 新增可选参数 `order_matrices`、`order_names`，把多顺序报告写入成长账本的 `continual_orders` 字段；不自动用它篡改单矩阵的 bwt/forgetting。
+  - `growth_record_from_meta` 支持从训练/评测 meta 中读取 `order_matrices`（或 `evaluation_matrices_by_order`）与 `order_names`（或 `task_orders`）并落账。
+- 修改 `tests/test_selfmodel_growth.py`：新增多顺序顺序敏感性、单顺序 insufficient、非法矩阵/任务集合校验、成长账本与 meta 落账测试。
+- 验证结果：
+  - `pytest tests/test_selfmodel_growth.py tests/test_selfmodel_trace_eval.py tests/test_selfmodel_judge_eval.py tests/test_80m_growth.py -q` → **43 passed**
+  - `python scripts/audit_architecture.py` → OK：135 模块 = 112 主核 + 23 工具箱，覆盖率 100%，外部 ML 框架违规 0、跨层违规 0、旧 llama/GGUF 残留 0。
+
+### 待办与诚实边界
+
+- 本轮只是给成长账本补了“多顺序比较与顺序敏感性报告”的工具和测试，**没有在真实 80M 训练上跑多顺序评测**，不能宣称 80M 已具备顺序稳健的持续学习能力；80M 目前仍是候选权重，线上仍是 10M v3。
+- 课程形态对照（all / hybrid / incremental / sequential）需先在自有代码语料上建立固定评测集与课程版本表，登记到后续训练任务；不直接下载第三方数据集源码或数据。
+- 有效参数/总参数分列已记录为 80M 门禁与报告修订项，尚未改 `scripts/80m_gate.py`。
+- 多轮会话历史过滤思维链内容属于团队运行时改动项，登记给交互层走查，不在本轮自研模型仓库中直接改运行服务。
+- 混合滑动窗口/全局注意力、可变视觉 token 预算、PLE 类参数高效结构仅作后续架构候选登记，需单独做消融后再决定是否进入青龙模型主线。
