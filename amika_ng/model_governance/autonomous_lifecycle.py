@@ -34,6 +34,7 @@ DEFAULT_POLICY = {
     "confirm_actions": [
         "promote_model", "apply_code_patch", "self_heal_restore",
         "block_ip", "active_defense", "clean_temp", "apply_update",
+        "implement_creation",
     ],
     "note": "默认只读巡检+生成计划；写操作必须 apply+confirm；禁止对外攻击与绕过门禁。",
 }
@@ -138,7 +139,7 @@ class AutonomousLifecycle:
         return {
             "schema": 1, "version": VERSION, "created_at": _now_iso(),
             "tasks": [], "sessions": [], "improvements": [],
-            "healing": [], "defense": [], "maintenance": [], "cycles": [],
+            "healing": [], "defense": [], "maintenance": [], "creation": [], "cycles": [],
             "next_task": 1,
         }
 
@@ -496,11 +497,52 @@ class AutonomousLifecycle:
     def scan_untrusted_text(self, text: str) -> dict:
         return self.immunity().scan(text)
 
+    # ------------------------------------------------------------ 自我创造 / 创新
+    def creation_engine(self):
+        from .self_creation import CreativeEngine
+        return CreativeEngine(self.state_dir / "self_creation")
+
+    def self_creation_cycle(self, *, max_ideas: int = 5, domain: str = "",
+                            generator=None, apply: bool = False,
+                            confirm: bool = False, user_active: bool = False) -> dict:
+        """生成可证伪的新想法并筛选；只有 apply+confirm 才把候选送入验证任务队列。
+
+        代理新颖度只相对本地语料，不等于世界首创；不会自动实现/上线或修改权重。
+        """
+        if user_active:
+            self._event("self_creation_skipped", reason="user_active")
+            return {"ok": True, "ran": False, "reason": "user_active", "verification_tasks": []}
+        engine = self.creation_engine()
+        cycle = engine.innovation_cycle(lifecycle_state=self.state, max_ideas=max_ideas,
+                                        domain=domain, generator=generator)
+        decision = check_action("implement_creation", apply=apply, confirm=confirm, policy=self.policy)
+        queued = []
+        if decision["allowed"]:
+            for p in cycle.get("shortlisted") or []:
+                task = self.queue_research(
+                    f"validate creation hypothesis: {p.get('title', '')}"[:300],
+                    topic="creation_validation", priority=0.85,
+                    reason=f"自我创造候选 {p.get('id')} 进入独立验证",
+                    source_gap=f"creation:{p.get('id')}")
+                queued.append(task)
+        rec = {"ts": _now_iso(), "cycle_id": cycle.get("id"), "domain": domain or "general",
+               "n_candidates": cycle.get("n_candidates", 0),
+               "n_shortlisted": cycle.get("n_shortlisted", 0),
+               "apply": bool(apply and confirm and decision["allowed"]),
+               "queued": [t.get("id") for t in queued]}
+        self.state.setdefault("creation", []).append(rec)
+        self._save()
+        self._event("self_creation_cycle", cycle_id=rec["cycle_id"],
+                    n_shortlisted=rec["n_shortlisted"], queued=len(queued))
+        return {"ok": True, "ran": True, "decision": decision, "cycle": cycle,
+                "verification_tasks": queued, "record": rec}
+
     # ------------------------------------------------------------ 完整周期
     def full_cycle(self, eval_report: Optional[dict] = None, *, user_active: bool = False,
                    apply: bool = False, confirm: bool = False,
                    config: Optional[dict] = None, run_system_checks: bool = True,
-                   online_search: bool = False, search_limit: int = 3) -> dict:
+                   online_search: bool = False, search_limit: int = 3,
+                   creation_max_ideas: int = 3) -> dict:
         cfg = config if isinstance(config, dict) else self.config
         out: dict[str, Any] = {"ts": _now_iso(), "user_active": bool(user_active),
                                "apply": bool(apply), "confirm": bool(confirm)}
@@ -508,6 +550,8 @@ class AutonomousLifecycle:
             eval_report, user_active=user_active, online_search=online_search, search_limit=search_limit)
         out["improvement"] = self.self_improve_cycle(
             eval_report or {}, apply=apply, confirm=confirm)
+        out["creation"] = self.self_creation_cycle(
+            max_ideas=creation_max_ideas, apply=apply, confirm=confirm, user_active=user_active)
         if run_system_checks:
             out["defense"] = self.self_defense_cycle(cfg, apply=apply, confirm=confirm)
             out["healing"] = self.self_heal_cycle(cfg, apply=apply, confirm=confirm)
@@ -518,7 +562,8 @@ class AutonomousLifecycle:
         self.state["cycles"].append({"ts": out["ts"], "user_active": bool(user_active),
                                      "apply": bool(apply), "confirm": bool(confirm),
                                      "learning_ran": bool(out["learning"].get("ran")),
-                                     "improvement_status": out["improvement"].get("status")})
+                                     "improvement_status": out["improvement"].get("status"),
+                                     "creation_shortlisted": int((out.get("creation") or {}).get("record", {}).get("n_shortlisted", 0) or 0)})
         self._save()
         self._event("full_cycle", user_active=bool(user_active), apply=bool(apply), confirm=bool(confirm))
         return out
@@ -536,6 +581,7 @@ class AutonomousLifecycle:
                            "healing": len(self.state.get("healing") or []),
                            "defense": len(self.state.get("defense") or []),
                            "maintenance": len(self.state.get("maintenance") or []),
+                           "creation": len(self.state.get("creation") or []),
                            "cycles": len(self.state.get("cycles") or [])},
                 "pending_tasks": [t for t in tasks if t.get("status") in ("queued", "planned")][:20]}
 
@@ -551,6 +597,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--no-system-checks", action="store_true")
     ap.add_argument("--online-search", action="store_true", help="空闲学习时调用公开学术源检索")
     ap.add_argument("--search-limit", type=int, default=3)
+    ap.add_argument("--create-max", type=int, default=3)
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--json-out", default="")
     args = ap.parse_args(argv)
@@ -575,7 +622,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         out = life.full_cycle(report, user_active=args.user_active,
                               apply=args.apply, confirm=args.confirm,
                               config=cfg, run_system_checks=not args.no_system_checks,
-                              online_search=args.online_search, search_limit=args.search_limit)
+                              online_search=args.online_search, search_limit=args.search_limit,
+                              creation_max_ideas=args.create_max)
     if args.json_out:
         p = Path(args.json_out)
         p.parent.mkdir(parents=True, exist_ok=True)
