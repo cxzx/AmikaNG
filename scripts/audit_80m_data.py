@@ -50,6 +50,19 @@ def audit(data_path: Path = DATA) -> dict:
     }
     max_seq = int(z["max_seq"])
     tokens_per_param = total_tokens / float(PARAMS_80M)
+    end_id_in_data = int(z["end_id"]) if "end_id" in z.files else None
+    tok_path = data_path.parent / "tokenizer.json"
+    end_id_expected = None
+    if tok_path.exists():
+        try:
+            tok_meta = json.loads(tok_path.read_text(encoding="utf-8"))
+            specials = list(tok_meta.get("specials") or [])
+            if "<|end|>" in specials:
+                end_id_expected = specials.index("<|end|>")
+        except Exception:
+            end_id_expected = None
+    end_id_ok = bool(end_id_in_data is not None and end_id_expected is not None
+                     and end_id_in_data == end_id_expected)
     return {
         "source": str(data_path),
         "total_pairs": int(len(lens)),
@@ -57,6 +70,9 @@ def audit(data_path: Path = DATA) -> dict:
         "val_pairs": int((split == 1).sum()),
         "vocab_size": int(z["vocab_size"]),
         "max_seq": max_seq,
+        "end_id_in_data": end_id_in_data,
+        "end_id_expected": end_id_expected,
+        "end_id_ok": end_id_ok,
         "total_tokens": total_tokens,
         "avg_len": round(float(lens.mean()), 2),
         "train_avg_len": round(float(lens_tr.mean()), 2),

@@ -83,13 +83,24 @@ def evaluate(path, stage, data_audit_path=None):
     ev.append({"name": "weights_finite", "ok": finite, "detail": "all finite" if finite else "NaN/Inf detected"})
 
     zero_tensors = [k for k, v in arrays.items() if not np.any(v)]
-    zero_params = int(sum(arrays[k].size for k in zero_tensors))
-    zero_frac = zero_params / max(1, actual_params)
-    ev.append({"name": "nonzero_weight_fraction", "ok": True,
-               "detail": f"nonzero_params={actual_params - zero_params} total={actual_params} zero_tensors={len(zero_tensors)} zero_fraction={zero_frac:.4f}"})
+    zero_count = int(sum(int(v.size - np.count_nonzero(v)) for v in arrays.values()))
+    nonzero_count = actual_params - zero_count
+    zero_frac = zero_count / max(1, actual_params)
+    nonzero_ok = zero_frac <= 0.02
+    ev.append({"name": "nonzero_weight_fraction", "ok": bool(nonzero_ok),
+               "detail": f"nonzero_params={nonzero_count} total={actual_params} zero_params={zero_count} zero_fraction={zero_frac:.6f} zero_tensors={len(zero_tensors)} threshold<=0.02"})
     if stage == "80m":
-        ev.append({"name": "no_zero_output_layers", "ok": zero_frac <= 0.02,
-                   "detail": f"zero_fraction={zero_frac:.4f} threshold<=0.02 zero_tensors={zero_tensors[:8]}"})
+        layer_zero_fracs = {}
+        for i in range(int(cfg["n_layers"])):
+            prefix = f"l{i}."
+            lvals = [v for k, v in arrays.items() if k.startswith(prefix)]
+            ltotal = sum(int(v.size) for v in lvals)
+            lzero = sum(int(v.size - np.count_nonzero(v)) for v in lvals)
+            layer_zero_fracs[i] = (lzero / max(1, ltotal)) if ltotal else 1.0
+        max_layer_zero = max(layer_zero_fracs.values()) if layer_zero_fracs else 1.0
+        no_zero_ok = bool(not zero_tensors and max_layer_zero <= 0.02 and zero_frac <= 0.02)
+        ev.append({"name": "no_zero_output_layers", "ok": no_zero_ok,
+                   "detail": f"max_layer_zero_fraction={max_layer_zero:.6f} overall_zero_fraction={zero_frac:.6f} zero_tensors={zero_tensors[:8]} threshold<=0.02"})
 
     trained = meta.get("trained", True) is not False and int(meta.get("steps", 0) or 0) > 0
     if stage == "80m":
@@ -110,14 +121,17 @@ def evaluate(path, stage, data_audit_path=None):
     obs = {"old_task_retention": meta.get("old_task_retention"), "clean": meta.get("clean"), "pass": meta.get("pass")}
     if stage == "80m":
         # 1) 80M 数据审计：防泄露、近重复、数据量不足
-        da_path = Path(data_audit_path) if data_audit_path else ROOT / "data/supermodel_80m/data_audit.json"
+        da_path = Path(data_audit_path) if data_audit_path else ROOT / "data/supermodel_80m/data_audit_v3.json"
         if da_path.exists():
             da = json.loads(da_path.read_text(encoding="utf-8"))
             leak_ok = int(da.get("exact_train_val_leak", 1)) == 0
             near_ok = float(da.get("val_near_dup_5gram_rate", 1.0)) <= 0.30
             size_ok = bool(da.get("data_adequate_1x", False))
+            end_ok = bool(da.get("end_id_ok", False))
+            ev.append({"name": "data_end_id", "ok": end_ok,
+                       "detail": f"end_id_in_data={da.get('end_id_in_data')} end_id_expected={da.get('end_id_expected')} source={da.get('source')}"})
             ev.append({"name": "data_audit_leak", "ok": leak_ok,
-                       "detail": f"exact_train_val_leak={da.get('exact_train_val_leak')}"})
+                       "detail": f"exact_train_val_leak={da.get('exact_train_val_leak')} audit={da_path.name}"})
             ev.append({"name": "data_audit_near_dup", "ok": near_ok,
                        "detail": f"val_near_dup_5gram_rate={da.get('val_near_dup_5gram_rate')} threshold<=0.30"})
             ev.append({"name": "data_size_vs_params", "ok": size_ok,

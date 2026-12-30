@@ -233,7 +233,7 @@ def main():
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(OUT_PATH, ids=ids_arr, tg=tg_arr, lens=lens, split=split,
                         source=source, vocab_size=np.array(860), max_seq=np.array(MAX_SEQ),
-                        end_id=np.array(2))
+                        end_id=np.array(tok.special_ids["<|end|>"]))
     stats = {"pairs": int(N), "train": int((split == 0).sum()), "val": int((split == 1).sum()),
              "tokens": int(lens.sum()), "max_len": int(lens.max()), "avg_len": round(float(lens.mean()), 1),
              "buckets": {str(k): int((source == k).sum()) for k in sorted(set(source.tolist()))}}

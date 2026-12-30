@@ -77,19 +77,25 @@ def main() -> None:
     top1_agree = float((p_old == p_new).mean()) if len(p_old) else 0.0
 
     od, nd = int(old.cfg["d_model"]), int(new.cfg["d_model"])
-    inserted = [int(x) for x in report.get("inserted_layers_zero_output", [])]
-    zero_output_ok = all(
-        np.allclose(new.params[f"l{i}.wo"], 0.0) and np.allclose(new.params[f"l{i}.w2"], 0.0)
+    inserted = [int(x) for x in report.get("inserted_layers", [])]
+    inserted_active_ok = all(
+        np.count_nonzero(new.params[f"l{i}.wo"]) > 0
+        and np.count_nonzero(new.params[f"l{i}.w2"]) > 0
         for i in inserted
     )
-    pad_ok = bool(
-        np.allclose(new.params["wte"][:, od:], 0.0)
-        and np.allclose(new.params["l0.w1"][od:, :], 0.0)
-        and np.allclose(new.params["l0.w2"][:, od:], 0.0)
+    new_capacity_active_ok = bool(
+        np.count_nonzero(new.params["wte"][:, od:]) > 0
+        and np.count_nonzero(new.params["l0.wq"][:, -1]) > 0
+        and np.count_nonzero(new.params["l0.w1"][od:, :]) > 0
+        and np.count_nonzero(new.params["l0.w2"][:, od:]) > 0
     )
+    total_elems = int(sum(v.size for v in new.params.values()))
+    nonzero_elems = int(sum(np.count_nonzero(v) for v in new.params.values()))
+    nonzero_fraction = nonzero_elems / max(1, total_elems)
+    dense_ok = nonzero_fraction >= 0.98
     expected_rope = report.get("to", {}).get("rope_base")
     rope_ok = expected_rope is not None and abs(float(new.cfg["rope_base"]) - float(expected_rope)) < 1e-6
-    lineage_ok = bool(zero_output_ok and pad_ok and rope_ok)
+    lineage_ok = bool(inserted_active_ok and new_capacity_active_ok and dense_ok and rope_ok)
     calibration_pass = bool(nll_gap <= args.max_nll_gap and top1_agree >= args.min_top1_agree)
 
     result = {
@@ -104,9 +110,11 @@ def main() -> None:
         },
         "lineage": {
             "layer_map": report.get("layer_map"),
-            "inserted_layers_zero_output": inserted,
-            "inserted_zero_output_ok": bool(zero_output_ok),
-            "new_dims_zero_ok": pad_ok,
+            "inserted_layers": inserted,
+            "inserted_active_ok": bool(inserted_active_ok),
+            "new_dims_active_ok": new_capacity_active_ok,
+            "dense_ok": bool(dense_ok),
+            "nonzero_fraction": round(nonzero_fraction, 6),
             "rope_base_ok": bool(rope_ok),
             "compensation": report.get("compensation"),
             "lineage_ok": lineage_ok,
