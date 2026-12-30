@@ -32,16 +32,16 @@ class Block(nn.Module):
         return x
 
 class TorchLM(nn.Module):
-    def __init__(self, V=860, d=384, L=6, ff=1024, heads=8, max_seq=320, rope_base=10000.0):
+    def __init__(self, V=860, d=384, L=6, ff=1024, heads=8, max_seq=320, rope_base=10000.0, rope_factor=1.0):
         super().__init__()
-        self.cfg=dict(vocab_size=V,d_model=d,n_layers=L,n_heads=heads,d_ff=ff,max_seq=max_seq,rope_base=rope_base,eps=1e-5)
+        self.cfg=dict(vocab_size=V,d_model=d,n_layers=L,n_heads=heads,d_ff=ff,max_seq=max_seq,rope_base=rope_base,rope_factor=float(rope_factor),eps=1e-5)
         self.wte=nn.Embedding(V,d)
         self.blocks=nn.ModuleList([Block(d,ff,heads) for _ in range(L)])
         self.lnf=nn.RMSNorm(d,eps=1e-5)
     def _rope_tables(self,T,device):
         Dh=self.cfg['d_model']//self.cfg['n_heads']; half=Dh//2
         inv=1.0/(self.cfg['rope_base']**(torch.arange(0,half,device=device,dtype=torch.float32)*2.0/Dh))
-        pos=torch.arange(T,device=device,dtype=torch.float32)[:,None]
+        pos=(torch.arange(T,device=device,dtype=torch.float32)/max(1e-6,float(self.cfg.get('rope_factor',1.0))))[:,None]
         ang=pos*inv[None,:]
         return ang.cos()[None,None],ang.sin()[None,None]
     def forward(self,ids):
@@ -65,7 +65,6 @@ class TorchLM(nn.Module):
         np.savez_compressed(str(path),**p)
     @classmethod
     def from_npz(cls, path, **overrides):
-        """按 npz 的 __meta__ 自动构建正确尺寸并加载，不要求调用方预知 10M/80M 配置。"""
         z = np.load(str(path), allow_pickle=False)
         cfg = {}
         if '__meta__' in z.files:
@@ -77,7 +76,7 @@ class TorchLM(nn.Module):
         kw = {}
         for meta_key, arg_key in (('vocab_size', 'V'), ('d_model', 'd'), ('n_layers', 'L'),
                                   ('d_ff', 'ff'), ('n_heads', 'heads'), ('max_seq', 'max_seq'),
-                                  ('rope_base', 'rope_base')):
+                                  ('rope_base', 'rope_base'), ('rope_factor', 'rope_factor')):
             if meta_key in cfg:
                 kw[arg_key] = cfg[meta_key]
         model = cls(**kw)
@@ -96,11 +95,12 @@ class TorchLM(nn.Module):
                   'n_heads':int(meta.get('n_heads',self.cfg['n_heads'])),
                   'd_ff':int(meta.get('d_ff',self.cfg['d_ff'])),
                   'max_seq':int(meta.get('max_seq',self.cfg['max_seq'])),
-                  'rope_base':float(meta.get('rope_base',self.cfg['rope_base']))}
-            if any(want[k]!=self.cfg.get(k) for k in ('vocab_size','d_model','n_layers','n_heads','d_ff','max_seq','rope_base')):
+                  'rope_base':float(meta.get('rope_base',self.cfg['rope_base'])),
+                  'rope_factor':float(meta.get('rope_factor',self.cfg.get('rope_factor',1.0)))}
+            if any(want[k]!=self.cfg.get(k) for k in ('vocab_size','d_model','n_layers','n_heads','d_ff','max_seq','rope_base','rope_factor')):
                 self.__init__(V=want['vocab_size'],d=want['d_model'],L=want['n_layers'],
                               ff=want['d_ff'],heads=want['n_heads'],max_seq=want['max_seq'],
-                              rope_base=want['rope_base'])
+                              rope_base=want['rope_base'],rope_factor=want['rope_factor'])
         self.wte.weight.data.copy_(torch.from_numpy(z['wte']))
         for i,b in enumerate(self.blocks):
             b.ln1.weight.data.copy_(torch.from_numpy(z[f'l{i}.ln1']))
