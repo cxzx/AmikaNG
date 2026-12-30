@@ -177,7 +177,7 @@ def amika_only_enabled(supermode_cfg, env=None) -> bool:
 
 
 def _normalize_messages(messages):
-    """统一 messages 的 content 形态：多段数组压成纯文本，其余原样保留。"""
+    """统一 messages 的 content 形态：纯文本数组压成纯文本，含图片/音频的数组原样保留。"""
     if not isinstance(messages, list):
         return messages
     out = []
@@ -185,8 +185,19 @@ def _normalize_messages(messages):
         if not isinstance(m, dict):
             continue
         item = dict(m)
-        if not isinstance(item.get("content"), str):
-            item["content"] = _flatten_content(item.get("content"))
+        content = item.get("content")
+        if not isinstance(content, str):
+            media_parts = False
+            if isinstance(content, list):
+                for part in content:
+                    if isinstance(part, dict):
+                        typ = str(part.get("type") or "").lower()
+                        if typ in ("image", "image_url", "input_image", "image_path",
+                                   "audio", "input_audio", "audio_url", "audio_path"):
+                            media_parts = True
+                            break
+            if not media_parts:
+                item["content"] = _flatten_content(content)
         out.append(item)
     return out
 
@@ -418,26 +429,71 @@ class GatewayHandler(BaseHTTPRequestHandler):
             val = 10.0
         return max(1.0, min(120.0, val))
 
+    @staticmethod
+    def _message_has_media(m) -> bool:
+        if not isinstance(m, dict):
+            return False
+        for key in ("images", "image_paths", "image_path", "audio", "audio_path", "wav_path", "voice_path"):
+            if m.get(key):
+                return True
+        content = m.get("content")
+        if isinstance(content, list):
+            for part in content:
+                if isinstance(part, dict):
+                    typ = str(part.get("type") or "").lower()
+                    if typ in ("image", "image_url", "input_image", "image_path",
+                               "audio", "input_audio", "audio_url", "audio_path"):
+                        return True
+        return False
+
     def _self_core_messages(self, messages):
         """把请求原样交给超模——**一个单一的自研超模，不带任何外挂层**。
 
         不注入 system（不塞龙女人格、不塞别家名字、不塞"你是超模"的扮演指令），
         不做身份改写、不做通道过滤；只保留"够它吃得下"的长度裁剪（百级 token 的核，
         喂 3 万字工作区规范会直接吐不出字）。要它是什么样，取决于权重本身。
+        图片/音频附件原样保留，供自研多模态权重消费，不把多模态输入压成纯文本。
         """
         msgs = [m for m in (messages or []) if isinstance(m, dict)]
         budget = 800
         kept: list[dict] = []
         for m in reversed(msgs):
             text = _flatten_content(m.get("content")).strip()
-            if not text:
+            has_media = self._message_has_media(m)
+            if not text and not has_media:
                 continue
             role = str(m.get("role") or "user")
             if role == "system":
                 # 超模没有"角色扮演层"：system 一律不进（那是助手应用的事）
                 continue
-            if len(text) > budget:
-                text = text[:budget]
+            text = text[:budget] if budget > 0 else ""
+            if has_media:
+                item = {"role": role}
+                content = m.get("content")
+                if isinstance(content, list):
+                    parts = []
+                    for part in content:
+                        if isinstance(part, dict):
+                            typ = str(part.get("type") or "").lower()
+                            if typ in ("text", "input_text") or (not typ and part.get("text")):
+                                parts.append({"type": "text", "text": str(part.get("text") or "")[:max(0, budget)]})
+                            elif typ in ("image", "image_url", "input_image", "image_path",
+                                         "audio", "input_audio", "audio_url", "audio_path"):
+                                parts.append(dict(part))
+                        elif isinstance(part, str):
+                            parts.append({"type": "text", "text": part[:max(0, budget)]})
+                    item["content"] = parts
+                else:
+                    item["content"] = text
+                for key in ("images", "image_paths", "image_path",
+                            "audio", "audio_path", "wav_path", "voice_path"):
+                    if m.get(key):
+                        item[key] = m[key]
+                kept.append(item)
+                budget -= len(text)
+                if budget <= 0:
+                    break
+                continue
             kept.append({"role": role, "content": text})
             budget -= len(text)
             if budget <= 0:

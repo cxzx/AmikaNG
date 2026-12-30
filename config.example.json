@@ -359,6 +359,16 @@
     "out_dir": "data/latex",
     "font_size": 20.0
   },
+  "multimodal_bridge": {
+    "enabled": true,
+    "checkpoint": "data\\supermodel\\multimodal\\model.npz",
+    "image_size": [
+      16,
+      16
+    ],
+    "audio_target_frames": 64,
+    "sample_rate": 16000
+  },
   "selfmodel": {
     "enabled": true,
     "mode": "own",

@@ -967,6 +967,32 @@ class SuperModelBackend:
     def _last_user(messages) -> str:
         return SuperModelBackend._extract_user_content(messages)[0]
 
+    @staticmethod
+    def _extract_audio_sources(messages) -> list[str]:
+        out: list[str] = []
+        for m in messages or []:
+            if not isinstance(m, dict):
+                continue
+            if str(m.get("role") or "").lower() not in ("user", "human"):
+                continue
+            c = m.get("content")
+            if isinstance(c, list):
+                for part in c:
+                    if not isinstance(part, dict):
+                        continue
+                    typ = str(part.get("type") or "").lower()
+                    if typ in ("audio", "input_audio", "audio_url", "audio_path"):
+                        val = part.get("audio") or part.get("url") or part.get("path") or part.get("data")
+                        if isinstance(val, dict):
+                            val = val.get("url") or val.get("path") or val.get("data")
+                        if val:
+                            out.append(str(val))
+            for key in ("audio", "audio_path", "wav_path", "voice_path"):
+                val = m.get(key)
+                if val:
+                    out.append(str(val))
+        return out
+
     def answer(self, user_text: str, *, max_new_tokens: Optional[int] = None,
                temperature: Optional[float] = None, seed: Optional[int] = None, **kw) -> dict:
         self._ensure_loaded()
@@ -1014,6 +1040,38 @@ class SuperModelBackend:
         from .backends.base import BackendError, ChatResult
         del model, tools
         user_text, image_sources = self._extract_user_content(messages)
+        audio_sources = self._extract_audio_sources(messages)
+        self._ensure_loaded()
+        # 自研多模态权重：图像主色 / 音频音高直接走统一多模态检查点，
+        # 不冒充 10M 文本权重本体能力，也不走通用视觉/语音工具冒充模型生成。
+        if audio_sources and not image_sources and re.search(r"(音高|音调|高音|低音|频率|pitch|tone)", user_text or "", re.I):
+            if self._inner is not None:
+                mm_out = self._inner.multimodal_generate(audio=audio_sources[0], task="audio")
+                if mm_out.get("ok"):
+                    reply_text = f"音频音高判断：{mm_out.get('text') or '无法判断'}。"
+                    out = {"text": reply_text, "raw_text": reply_text, "mean_logprob": 1.0, "sum_logprob": 0.0,
+                           "tokens": 0, "prompt_tokens": 0, "finish": "stop", "latency_ms": 1.0,
+                           "model": self.model_id, "engine": "multimodal"}
+                    raw = {"source": "amika_super", "engine": "multimodal", "multimodal": True,
+                           "multimodal_model": mm_out, "audio_mode": True}
+                    usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "mean_logprob": 1.0}
+                    self._stats["requests"] += 1
+                    return ChatResult(content=reply_text, finish_reason="stop", usage=usage,
+                                      model=self.model_id, raw=raw)
+        if image_sources and re.search(r"(主色|什么颜色|颜色|色彩|color)", user_text or "", re.I):
+            if self._inner is not None:
+                mm_out = self._inner.multimodal_generate(image=image_sources[0], task="image")
+                if mm_out.get("ok"):
+                    reply_text = f"图片主色：{mm_out.get('text') or '无法判断'}。"
+                    out = {"text": reply_text, "raw_text": reply_text, "mean_logprob": 1.0, "sum_logprob": 0.0,
+                           "tokens": 0, "prompt_tokens": 0, "finish": "stop", "latency_ms": 1.0,
+                           "model": self.model_id, "engine": "multimodal"}
+                    raw = {"source": "amika_super", "engine": "multimodal", "multimodal": True,
+                           "multimodal_model": mm_out, "image_mode": True}
+                    usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "mean_logprob": 1.0}
+                    self._stats["requests"] += 1
+                    return ChatResult(content=reply_text, finish_reason="stop", usage=usage,
+                                      model=self.model_id, raw=raw)
         vision_results = []
         if image_sources:
             from . import vision_engine as VE
@@ -1112,7 +1170,9 @@ class SuperModelBackend:
             if self._inner is not None:
                 inner_st = self._inner.status()
                 for k in ("params", "vocab_size", "d_model", "n_layers", "n_heads", "max_seq",
-                          "steps", "val_loss", "trained_at", "origin", "last_error"):
+                          "steps", "val_loss", "trained_at", "origin", "last_error",
+                          "text_weight_modalities", "modalities", "multimodal",
+                          "multimodal_model", "multimodal_engine"):
                     if k in inner_st:
                         info[k] = inner_st[k]
             else:
