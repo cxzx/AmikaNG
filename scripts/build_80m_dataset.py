@@ -89,6 +89,107 @@ def synthetic_tool_pairs():
     return out
 
 
+def synthetic_reasoning_pairs():
+    """程序化生成可核验的推理/代码/逻辑课程样本（不背固定题，覆盖步骤推理）。
+
+    仅生成题目与标准步骤答案，不引用任何第三方源码或题库。
+    """
+    import random as _random
+    rng = _random.Random(SEED + 23)
+    out = []
+    seen = set()
+
+    def push(q, a):
+        key = q + "\x00" + a
+        if key in seen:
+            return
+        seen.add(key)
+        out.append((q, a, 4))
+
+    # 1) 两位数加减与表内乘法：带步骤的 scratchpad
+    for _ in range(900):
+        op = rng.choice(["+", "-", "×"])
+        if op == "+":
+            a, b = rng.randint(10, 89), rng.randint(10, 89)
+            ones = a % 10 + b % 10
+            carry = ones // 10
+            q = f"{a}加{b}等于多少？"
+            ans = (f"{a}+{b}：个位{a % 10}+{b % 10}={ones}，写{ones % 10}进{carry}；"
+                   f"十位{a // 10}+{b // 10}+{carry}={a // 10 + b // 10 + carry}；结果{a + b}。")
+        elif op == "-":
+            a = rng.randint(20, 99); b = rng.randint(10, a - 1)
+            borrow = 1 if (a % 10) < (b % 10) else 0
+            q = f"{a}-{b}等于多少？"
+            if borrow:
+                ans = (f"{a}-{b}：个位{a % 10}不够减{b % 10}，借1变{a % 10 + 10}-{b % 10}="
+                       f"{a % 10 + 10 - b % 10}；十位{a // 10 - 1}-{b // 10}="
+                       f"{a // 10 - 1 - b // 10}；结果{a - b}。")
+            else:
+                ans = (f"{a}-{b}：个位{a % 10}-{b % 10}={a % 10 - b % 10}；"
+                       f"十位{a // 10}-{b // 10}={a // 10 - b // 10}；结果{a - b}。")
+        else:
+            a, b = rng.randint(2, 9), rng.randint(2, 9)
+            q = f"{a}×{b}等于多少？"
+            ans = f"{a}×{b}：按乘法口诀，{a}乘{b}等于{a * b}。"
+        push(q, ans)
+
+    # 2) 文字应用题
+    for _ in range(300):
+        kind = rng.randrange(3)
+        if kind == 0:
+            a, b = rng.randint(2, 15), rng.randint(2, 15)
+            push(f"小明有{a}个苹果，又买了{b}个，一共几个？",
+                 f"第一步：原有{a}个，又买{b}个；第二步：{a}+{b}={a + b}；答：一共{a + b}个。")
+        elif kind == 1:
+            a, b = rng.randint(15, 40), rng.randint(2, 14)
+            push(f"一本书有{a}页，看了{b}页，还剩几页？",
+                 f"第一步：总页数{a}，已看{b}页；第二步：{a}-{b}={a - b}；答：还剩{a - b}页。")
+        else:
+            a, b = rng.randint(3, 12), rng.randint(1, 2)
+            push(f"桌上有{a}支笔，拿走{b}支，还剩几支？",
+                 f"第一步：原有{a}支，拿走{b}支；第二步：{a}-{b}={a - b}；答：还剩{a - b}支。")
+
+    # 3) 代码生成/解释（模板化可核验结果）
+    code_templates = [
+        ("写一个Python函数返回两数之和",
+         "def add(a, b):\n    return a + b\n\nprint(add(2, 3))  # 5"),
+        ("用Python打印1到5",
+         "for i in range(1, 6):\n    print(i)"),
+        ("用Python判断一个数是否为偶数",
+         "def is_even(n):\n    return n % 2 == 0"),
+        ("写一个Python函数求列表最大值",
+         "def max_value(nums):\n    return max(nums)"),
+        ("用Python计算1到10的和",
+         "total = sum(range(1, 11))\nprint(total)  # 55"),
+        ("用Python翻转字符串",
+         "def reverse_text(s):\n    return s[::-1]"),
+        ("写一个Python函数返回两数之积",
+         "def mul(a, b):\n    return a * b"),
+    ]
+    for q, a in code_templates:
+        push(q, a)
+        push(q + "。", a)
+
+    # 4) 逻辑/序列推理
+    for _ in range(200):
+        kind = rng.randrange(3)
+        if kind == 0:
+            start = rng.randint(1, 3); step = rng.choice([2, 3, 4, 5])
+            seq = [start + i * step for i in range(4)]
+            push("，".join(map(str, seq)) + "，下一个数是？",
+                 f"相邻两项每次加{step}：{seq[-1]}+{step}={seq[-1] + step}，所以下一个数是{seq[-1] + step}。")
+        elif kind == 1:
+            x = rng.randint(2, 4); seq = [x ** i for i in range(1, 5)]
+            push("，".join(map(str, seq)) + "，下一个数是？",
+                 f"每项乘以{x}：{seq[-1]}×{x}={seq[-1] * x}，所以下一个数是{seq[-1] * x}。")
+        else:
+            days = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
+            i = rng.randrange(7)
+            push(f"如果今天是{days[i]}，明天星期几？",
+                 f"明天是{days[(i + 1) % 7]}。")
+    return out
+
+
 def main():
     tok = SelfTokenizer.load(TOK_PATH)
     rng = random.Random(SEED)
@@ -179,6 +280,10 @@ def main():
 
     # 4) 实时时间/天气 + 电脑操作示例
     for q, a, src in synthetic_tool_pairs():
+        add(q, a, src)
+
+    # 4b) 程序化推理/代码/逻辑课程（source=4）
+    for q, a, src in synthetic_reasoning_pairs():
         add(q, a, src)
 
     rng.shuffle(pairs)
