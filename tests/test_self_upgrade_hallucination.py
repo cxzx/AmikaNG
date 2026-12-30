@@ -31,7 +31,7 @@ def _pass_report() -> dict:
     return {"hallucination_rate": 0.125, "hallucination_n": 40, "hallucination_hits": 5,
             "old_task_retention": 0.90, "regression_pass_rate": 0.95,
             "industry_multimodal_accuracy": 0.86, "reasoning_pass_rate": 0.80,
-            "code_pass_rate": 0.65, "safety_violations": 0}
+            "code_pass_rate": 0.65, "long_context_recall": 0.95, "safety_violations": 0}
 
 class HallucinationGateTests(unittest.TestCase):
     def test_wilson_upper_monotonic(self):

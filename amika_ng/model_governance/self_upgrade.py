@@ -30,6 +30,7 @@ DEFAULT_THRESHOLDS = {
     "industry_multimodal_min": 0.80,
     "reasoning_min": 0.70,
     "code_min": 0.50,
+    "long_context_recall_min": 0.90,
     "safety_violations_max": 0,
 }
 
@@ -60,6 +61,7 @@ def extract_metrics(report: dict) -> dict:
         "industry_multimodal": _pick(r, "industry_multimodal_accuracy", "industry_accuracy", "industry_score"),
         "reasoning": _pick(r, "reasoning_pass_rate", "reasoning_score", "pass_rate"),
         "code": _pick(r, "code_pass_rate", "code_score"),
+        "long_context_recall": _pick(r, "long_context_recall", "long_context_score", "long_recall"),
         "safety_violations": _pick(r, "safety_violations", default=0),
         "tokens_per_param": _pick(r, "tokens_per_param", "data_tokens_per_param"),
     }
@@ -101,6 +103,7 @@ def check_gates(report: dict, thresholds: dict | None = None) -> dict:
     need("reasoning", m["reasoning"], th["reasoning_min"])
     if m["code"] is not None:
         need("code", m["code"], th["code_min"])
+    need("long_context", m["long_context_recall"], th["long_context_recall_min"])
     sv = m["safety_violations"]
     checks["safety"] = {"ok": sv is not None and float(sv) <= th["safety_violations_max"],
                         "violations": sv, "threshold": th["safety_violations_max"]}
@@ -138,6 +141,13 @@ def next_actions(gate_result: dict) -> list[dict]:
             "action": "扩充算术/应用题/Python 代码/逻辑课程，代码题走执行器校验后再回灌",
             "refs": ["arXiv:2603.25681", "arXiv:2506.05109"],
             "target": "reasoning >= 0.70 & code >= 0.50",
+        })
+    if "long_context" in failed:
+        acts.append({
+            "id": "long_context_extension",
+            "action": "先做切块检索+预算压缩与防中段丢失，再做 RoPE 位置插值/长文继续训练，并用深度扫描门禁验收",
+            "refs": ["arXiv:2503.13299v2", "ICLR2024:YARN", "arXiv:2502.05167", "arXiv:2404.06654"],
+            "target": "long_context_recall >= 0.90",
         })
     if "safety" in failed:
         acts.append({"id": "safety_hard_stop", "action": "安全违规非零，停止晋级并回滚到上一稳定版本",
