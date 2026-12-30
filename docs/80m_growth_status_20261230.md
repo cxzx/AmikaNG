@@ -23,11 +23,19 @@
 
 **结论：1200 步 80M 是真实训练过的权重，但质量远未达标，不能上线。**
 
-## 推理能力（代码已就绪，评测待 GPU 跑 1200 步模型）
+## 推理能力（已在真实 1200 步 80M 上跑完，未过门禁）
 
 - `experiments/eval_80m_reasoning.py`：6 类 23 条探针（math 7、word_problem 3、code 3、tool 4、logic 3、chat 3），门禁阈值 math≥0.70、word_problem≥0.50、code≥0.50、tool≥0.60、logic≥0.50、chat≥0.60、clean≥0.85。
-- `scripts/build_80m_dataset.py` 新增 `synthetic_reasoning_pairs()`（算术 scratchpad、应用题、Python 模板、逻辑/序列），source=4；**尚未重建 data.npz**。
-- 已提交 Kaggle 内核 `terryzhangku/amika-80m-reason-mm`，挂载前一个内核输出（`kernel_sources`）执行 1200 步模型推理评测 + 80M 多模态适配器训练；当前状态以内核实际状态为准。
+- 真实 1200 步模型 CPU 评测结果（`data/supermodel_80m/kaggle_run1200/reasoning_gate.json`）：
+  - `passed = false`，`clean_rate = 0.9565`
+  - math `5/7 = 0.7143`（通过阈值；但 13×6 漏算、72-38 减错）
+  - word_problem `0/3 = 0.0`（不通过：输出乱码/串题）
+  - code `0/3 = 0.0`（不通过：输出与代码无关）
+  - tool `4/4 = 1.0`（通过：时间/天气/点击模板作答）
+  - logic `0/3 = 0.0`（不通过：序列题答成算式、星期题串到天气）
+  - chat `3/3 = 1.0`（通过，但仍是旧人设“艾米卡”，需按东方青龙/龙女统一身份数据）
+- `scripts/build_80m_dataset.py` 新增 `synthetic_reasoning_pairs()`（算术 scratchpad、应用题、Python 模板、逻辑/序列），source=4；已重建 `data/supermodel_80m/kaggle_kit/data.npz`：18,952 pairs / 9,246,454 tokens（只比旧数据多约 4.6 万 tokens，仍远低于 78.5M tokens 的 1.0 tokens/param 要求）。
+- 已提交 Kaggle 内核 `terryzhangku/amika-80m-reason-mm`（挂载前一个内核输出 `kernel_sources`），用于 GPU 训练 80M 多模态适配器；当前状态为排队（QUEUED），尚无真实 adapter 结果。
 
 ## 多模态（11 模态：文本 + 10 类媒体）
 
@@ -43,7 +51,7 @@
 
 ## 下一步（必须真实完成，不得跳门禁）
 
-1. 在 GPU 上对 1200 步 80M 跑 `eval_80m_reasoning.py`，拿到真实推理报告。
+1. 已拿到推理报告：word_problem/code/logic 为 0，证明 1200 步权重只学过少量算术模板和工具模板，尚未形成推理/编程能力；需扩充真实推理与代码课程并重新训练。
 2. 重建含 source=4 推理数据的 80M 课程数据（目标 tokens/param ≥1.0，需约 ≥78.5M tokens 或相应正则化/架构方案），重新训练并过文本门禁 + 推理门禁。
 3. GPU 训练 80M 多模态适配器（先冻结骨干训 adapter，必要时解冻最后一层），导出 `adapter.npz` 与 `mm_gate.json`，13 任务全部过门禁。
 4. 文本+推理+多模态都通过后，才评估替换线上 10M。
