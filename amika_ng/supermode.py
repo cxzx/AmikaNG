@@ -1101,6 +1101,11 @@ class SuperModelBackend:
         audio_sources = self._extract_audio_sources(messages)
         video_sources = self._extract_video_sources(messages)
         event_tokens = self._extract_event_tokens(messages)
+        from .selfmodel.backend import _extract_named_sources, _extract_sensor_kind
+        depth_sources = _extract_named_sources(messages, "depth")
+        thermal_sources = _extract_named_sources(messages, "thermal")
+        sensor_sources = _extract_named_sources(messages, "sensor")
+        sensor_kind = _extract_sensor_kind(messages)
         self._ensure_loaded()
         # 自研多模态权重：图像/音频/视频/事件直接走统一多模态检查点，
         # 不冒充 10M 文本权重本体能力，也不走通用视觉/语音工具冒充模型生成。
@@ -1116,6 +1121,37 @@ class SuperModelBackend:
                               model=self.model_id, raw=raw)
 
         if self._inner is not None:
+            # 深度图：共享视觉编码器 + 独立深度模态嵌入。
+            if depth_sources and not image_sources and not video_sources:
+                mm_out = self._inner.multimodal_generate(depth=depth_sources[0], task="depth_state")
+                if mm_out.get("ok"):
+                    return _mm_chat(mm_out, f"深度位置：{mm_out.get('text') or '无法判断'}。", {"depth_mode": True})
+            # 热成像：共享视觉编码器 + 独立热成像模态嵌入。
+            if thermal_sources and not image_sources and not video_sources:
+                mm_out = self._inner.multimodal_generate(thermal=thermal_sources[0], task="thermal_state")
+                if mm_out.get("ok"):
+                    return _mm_chat(mm_out, f"热源位置：{mm_out.get('text') or '无法判断'}。", {"thermal_mode": True})
+            # 通用传感器：IMU/触觉/环境/生理。
+            if sensor_sources and not image_sources and not audio_sources and not video_sources:
+                kind_idx = {"imu": 0, "tactile": 1, "env": 2, "physio": 3}.get(sensor_kind, 2)
+                task_map = {0: "imu_state", 1: "tactile_state", 2: "env_state", 3: "physio_state"}
+                mm_out = self._inner.multimodal_generate(
+                    sensor=sensor_sources[0], sensor_type=kind_idx, task=task_map[kind_idx])
+                if mm_out.get("ok"):
+                    return _mm_chat(mm_out, f"传感器状态：{mm_out.get('text') or '无法判断'}。",
+                                    {"sensor_mode": True, "sensor_kind": sensor_kind})
+            # 音画联合：视频帧 + 音频同时进入统一序列，模型本体联合判断。
+            if video_sources and audio_sources and not image_sources:
+                mm_out = self._inner.multimodal_generate(
+                    video=video_sources[0], audio=audio_sources[0], task="omni_av")
+                if mm_out.get("ok") and mm_out.get("text"):
+                    return _mm_chat(mm_out, f"音画联合状态：{mm_out.get('text')}。", {"omni_av_mode": True})
+            # 界面事件联合：截图 + 事件 token 同时进入统一序列。
+            if image_sources and event_tokens:
+                mm_out = self._inner.multimodal_generate(
+                    image=image_sources[0], event=event_tokens, task="omni_screen_event")
+                if mm_out.get("ok") and mm_out.get("text"):
+                    return _mm_chat(mm_out, f"界面事件联合状态：{mm_out.get('text')}。", {"omni_screen_event_mode": True})
             if video_sources and not image_sources:
                 mm_out = self._inner.multimodal_generate(video=video_sources[0], task="video_motion")
                 if mm_out.get("ok"):

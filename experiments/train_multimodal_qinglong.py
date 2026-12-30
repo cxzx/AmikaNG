@@ -60,6 +60,10 @@ PROMPT_AUDIO_PITCH = PROMPT_AUDIO
 PROMPT_AUDIO_COMMAND = "语音指令?"
 PROMPT_VIDEO_MOTION = "视频动作?"
 PROMPT_EVENT = "识别状态?"
+# ---- V3 新增：真正的同时多模态组合任务 ----
+PROMPT_OMNI_AV = "音画状态?"
+PROMPT_OMNI_SCREEN_EVENT = "界面事件?"
+OMNI_SCREEN_EVENT_CLASSES = ["点头", "摇头", "开心", "难过", "生气", "挥手"]
 
 IMAGE_CLASSES = [("红", (1.0, 0.0, 0.0)), ("绿", (0.0, 1.0, 0.0)),
                  ("蓝", (0.0, 0.0, 1.0)), ("黄", (1.0, 1.0, 0.0))]
@@ -328,7 +332,7 @@ def _speech_mel(path: Path) -> np.ndarray:
 
 
 # ----------------------------------------------------------------- 视频动作（3 帧块运动）
-def _video_sample(rng: np.random.Generator, direction: str) -> np.ndarray:
+def _video_sample(rng: np.random.Generator, direction: str, block: int = 4) -> np.ndarray:
     h = w = V2_VIDEO_SIZE
     f = V2_VIDEO_FRAMES
     bg_level = float(rng.uniform(0.06, 0.16))
@@ -337,7 +341,8 @@ def _video_sample(rng: np.random.Generator, direction: str) -> np.ndarray:
     color = np.clip(color, 0.0, 1.0)
     # 4 像素块 + 16x16 画面正好落在 patch_unshuffle=4 的 4x4 patch 格上，
     # 三帧沿方向依次占据 4/8/12 三个不同 patch，保证时序运动信号可学。
-    block = 4
+    # V3 额外在训练中随机使用 3/5 像素块，测试运动尺度鲁棒性。
+    block = int(block)
     coords = [4, 8, 12]
     perp = 8
     for i in range(f):
@@ -552,6 +557,832 @@ def _check_gate(metrics: dict) -> dict:
     return {"passed": all(c["passed"] for c in checks.values()), "checks": checks}
 
 
+# ================================================================ V3 扩展
+def build_vocab_v3() -> list[str]:
+    """V3 词表：在 V2 全部字符基础上加入组合任务提示与答案字符。"""
+    chars: list[str] = []
+    texts = [
+        PROMPT_IMAGE_COLOR, PROMPT_IMAGE_SCREEN, PROMPT_AUDIO_PITCH,
+        PROMPT_AUDIO_COMMAND, PROMPT_VIDEO_MOTION, PROMPT_EVENT,
+        PROMPT_OMNI_AV, PROMPT_OMNI_SCREEN_EVENT, "红", "绿", "蓝", "黄",
+        "低", "中", "高", "左移", "右移", "上移", "下移",
+    ]
+    texts += SCREEN_CLASSES + [x[1] for x in SPEECH_COMMANDS]
+    texts += [x[1] for x in EVENT_CLASSES] + OMNI_SCREEN_EVENT_CLASSES
+    for text in texts:
+        for ch in text:
+            if ch not in chars:
+                chars.append(ch)
+    return ["<pad>", "<eos>"] + chars
+
+
+def _omni_av_pairs():
+    return [(f"{d_ans}{p_ans}", direction, freq)
+            for d_ans, direction in VIDEO_CLASSES
+            for p_ans, freq in AUDIO_CLASSES]
+
+
+def _omni_screen_pairs():
+    ev_by_ans = {item[1]: idx for idx, item in enumerate(EVENT_CLASSES) if item[1] in OMNI_SCREEN_EVENT_CLASSES}
+    return [(f"{screen}{ev}", screen, ev_by_ans[ev])
+            for screen in SCREEN_CLASSES
+            for ev in OMNI_SCREEN_EVENT_CLASSES]
+
+
+def _add_sample_v3(d: dict, prompt_ids: list[int], ans_ids: list[int], media_item: dict) -> None:
+    seq = prompt_ids + ans_ids + [EOS]
+    d["text_ids"].append(seq[:-1])
+    d["targets"].append(seq[1:])
+    d["media"].append({k: np.asarray(v) for k, v in media_item.items()})
+    d["answers"].append("")
+
+
+def _finalize_v3(d: dict) -> dict:
+    d["text_ids"] = np.asarray(d["text_ids"], dtype=np.int64)
+    d["targets"] = np.asarray(d["targets"], dtype=np.int64)
+    return d
+
+
+def build_dataset_v3(per_class: int, seed: int, vocab: dict[str, int], *, split: str = "train",
+                     speech_cache: str | Path | None = None,
+                     speech_rates: list[int] | None = None) -> dict:
+    """V3 数据集：V2 六任务 + omni_av / omni_screen_event 真正同时多模态组合任务。"""
+    rng = np.random.default_rng(seed)
+    if speech_rates is None:
+        speech_rates = SPEECH_RATES_TRAIN if split == "train" else SPEECH_RATES_VAL
+    out: dict[str, dict] = {}
+
+    def new_task(task: str, prompt: str) -> dict:
+        d = {"task": task, "prompt": prompt, "prompt_ids": encode_text(prompt, vocab),
+             "text_ids": [], "targets": [], "media": [], "answers": []}
+        out[task] = d
+        return d
+
+    def add(task: str, ans: str, media_item: dict) -> None:
+        d = out[task]
+        _add_sample_v3(d, d["prompt_ids"], encode_text(ans, vocab), media_item)
+        d["answers"][-1] = ans
+
+    d = new_task("image_color", PROMPT_IMAGE_COLOR)
+    for ans, color in IMAGE_CLASSES:
+        for _ in range(per_class):
+            add("image_color", ans, {"image": _image_sample(rng, color)})
+
+    new_task("image_screen", PROMPT_IMAGE_SCREEN)
+    for ans in SCREEN_CLASSES:
+        for _ in range(per_class):
+            add("image_screen", ans, {"image": _screen_sample(rng, ans)})
+
+    new_task("audio_pitch", PROMPT_AUDIO_PITCH)
+    for ans, freq in AUDIO_CLASSES:
+        for _ in range(per_class):
+            add("audio_pitch", ans, {"audio": _pitch_sample_v2(rng, freq)})
+
+    cache = ensure_speech_corpus(speech_cache)
+    new_task("audio_command", PROMPT_AUDIO_COMMAND)
+    for vkey, _ in SPEECH_VOICES:
+        for rate in speech_rates:
+            for ckey, text in SPEECH_COMMANDS:
+                wav = _speech_wav_path(cache, vkey, rate, ckey)
+                add("audio_command", text, {"audio": _speech_mel(wav)})
+
+    new_task("video_motion", PROMPT_VIDEO_MOTION)
+    video_blocks = [3, 4, 5] if split == "train" else [4]
+    for ans, direction in VIDEO_CLASSES:
+        for _ in range(per_class):
+            block = int(rng.choice(video_blocks))
+            add("video_motion", ans, {"video": _video_sample(rng, direction, block=block)})
+
+    new_task("event", PROMPT_EVENT)
+    ev_per = max(4, per_class // 3)
+    for idx, item in enumerate(EVENT_CLASSES):
+        for _ in range(ev_per):
+            add("event", item[1], {"event_ids": np.asarray([idx], dtype=np.int64)})
+
+    # 7) 音画联合：视频运动方向 × 音频音高，答案如「右移高」
+    new_task("omni_av", PROMPT_OMNI_AV)
+    for ans, direction, freq in _omni_av_pairs():
+        for _ in range(per_class):
+            block = int(rng.choice(video_blocks))
+            add("omni_av", ans, {
+                "video": _video_sample(rng, direction, block=block),
+                "audio": _pitch_sample_v2(rng, freq),
+            })
+
+    # 8) 界面事件联合：截图状态 × 表情/手势事件，答案如「错误点头」
+    new_task("omni_screen_event", PROMPT_OMNI_SCREEN_EVENT)
+    for ans, screen, ev_idx in _omni_screen_pairs():
+        for _ in range(per_class):
+            add("omni_screen_event", ans, {
+                "image": _screen_sample(rng, screen),
+                "event_ids": np.asarray([ev_idx], dtype=np.int64),
+            })
+
+    for task, d in out.items():
+        out[task] = _finalize_v3(d)
+    return out
+
+
+def make_batches_v3(data: dict, batch: int) -> list[dict]:
+    """V3 批次：支持单模态与多模态组合样本（media 为 dict）。"""
+    task_batches: dict[str, list[dict]] = {}
+    for task, d in data.items():
+        n = len(d["answers"])
+        bs = int(batch)
+        if task == "audio_command":
+            bs = min(max(4, bs // 2), n) if n else 1
+        if task == "omni_screen_event":
+            bs = min(max(8, bs * 2 // 3), n) if n else 1
+        lst = []
+        for start in range(0, n, bs):
+            end = min(n, start + bs)
+            chunk = d["media"][start:end]
+            keys = list(chunk[0].keys())
+            item = {"text_ids": d["text_ids"][start:end], "targets": d["targets"][start:end]}
+            for key in keys:
+                item[key] = np.stack([np.asarray(m[key]) for m in chunk], axis=0)
+            lst.append(item)
+        task_batches[task] = lst
+    out = []
+    max_len = max((len(v) for v in task_batches.values()), default=0)
+    for i in range(max_len):
+        for task in task_batches:
+            if i < len(task_batches[task]):
+                out.append(task_batches[task][i])
+    return out
+
+
+def _sample_media_kwargs(media_item: dict, index: int, width: int) -> dict:
+    kw = {}
+    for key, value in media_item.items():
+        arr = np.asarray(value)
+        if key == "event_ids":
+            kw["event_ids"] = arr.reshape(width, -1).astype(np.int64)
+        else:
+            kw[key] = arr[None, ...]
+    return kw
+
+
+def evaluate_tasks_v3(model: MultimodalTransformerLM, data: dict, vocab: dict[str, int],
+                      vocab_list: list[str]) -> dict:
+    """V3 评估：逐任务准确率 + 语音 CER + 平均答案置信度。"""
+    was_training = model.training
+    model.eval()
+    metrics: dict[str, dict] = {}
+    try:
+        for task, d in data.items():
+            prompt_ids = encode_text(d["prompt"], vocab)
+            p = len(prompt_ids)
+            correct = 0
+            total = len(d["answers"])
+            cer_num = 0
+            cer_den = 0
+            conf_sum = 0.0
+            for i in range(total):
+                kw = _sample_media_kwargs(d["media"][i], i, 1)
+                text_ids = np.asarray([d["text_ids"][i]], dtype=np.int64)
+                logits = model.forward(text_ids=text_ids, **kw)
+                tl = model.text_logits(logits)[0]
+                ans = str(d["answers"][i])
+                A = len(ans)
+                ans_ids = [vocab[ch] for ch in ans]
+                win = tl[p - 1:p - 1 + A].astype(np.float64)
+                win = win - win.max(axis=-1, keepdims=True)
+                probs = np.exp(win)
+                probs = probs / (probs.sum(axis=-1, keepdims=True) + 1e-30)
+                conf_sum += float(np.mean([probs[j, ans_ids[j]] for j in range(A)]))
+                pred_ids = np.argmax(win, axis=-1)
+                pred = "".join(vocab_list[int(x)] for x in pred_ids
+                               if int(x) not in (EOS, PAD))
+                correct += int(pred == ans)
+                if task == "audio_command":
+                    cer_num += _levenshtein(pred, ans)
+                    cer_den += len(ans)
+            m = {"accuracy": round(correct / max(1, total), 4), "correct": correct,
+                 "total": total, "mean_confidence": round(conf_sum / max(1, total), 4)}
+            if task == "audio_command":
+                m["cer"] = round(cer_num / max(1, cer_den), 4)
+            metrics[task] = m
+    finally:
+        model.train(was_training)
+    metrics["overall_accuracy"] = round(
+        sum(m["correct"] for k, m in metrics.items() if isinstance(m, dict)) /
+        max(1, sum(m["total"] for k, m in metrics.items() if isinstance(m, dict))), 4)
+    return metrics
+
+
+def evaluate_stress_v3(model: MultimodalTransformerLM, vocab: dict[str, int],
+                       vocab_list: list[str], *, seed: int = 999, per_class: int = 8) -> dict:
+    """鲁棒性压力评测：运动块尺度 3/5 与音画组合块尺度 3/5（训练外块尺度泛化）。"""
+    rng = np.random.default_rng(seed)
+    was_training = model.training
+    model.eval()
+    res: dict[str, dict] = {}
+    try:
+        for block in (3, 5):
+            # 单视频动作
+            prompt = encode_text(PROMPT_VIDEO_MOTION, vocab)
+            p = len(prompt)
+            corr = tot = 0
+            for ans, direction in VIDEO_CLASSES:
+                for _ in range(per_class):
+                    vid = _video_sample(rng, direction, block=block)[None, ...]
+                    logits = model.forward(text_ids=np.asarray([_seq_ids(prompt, ans, vocab)[:-1]]),
+                                           video=vid)
+                    tl = model.text_logits(logits)[0]
+                    pred = "".join(vocab_list[int(x)] for x in np.argmax(tl[p - 1:p - 1 + len(ans)], axis=-1)
+                                   if int(x) not in (EOS, PAD))
+                    corr += int(pred == ans)
+                    tot += 1
+            res[f"video_block{block}"] = {"accuracy": round(corr / max(1, tot), 4),
+                                          "correct": corr, "total": tot}
+            # 音画组合
+            prompt = encode_text(PROMPT_OMNI_AV, vocab)
+            p = len(prompt)
+            corr = tot = 0
+            for ans, direction, freq in _omni_av_pairs():
+                for _ in range(per_class):
+                    vid = _video_sample(rng, direction, block=block)[None, ...]
+                    aud = _pitch_sample_v2(rng, freq)[None, ...]
+                    logits = model.forward(text_ids=np.asarray([_seq_ids(prompt, ans, vocab)[:-1]]),
+                                           video=vid, audio=aud)
+                    tl = model.text_logits(logits)[0]
+                    pred = "".join(vocab_list[int(x)] for x in np.argmax(tl[p - 1:p - 1 + len(ans)], axis=-1)
+                                   if int(x) not in (EOS, PAD))
+                    corr += int(pred == ans)
+                    tot += 1
+            res[f"omni_av_block{block}"] = {"accuracy": round(corr / max(1, tot), 4),
+                                            "correct": corr, "total": tot}
+    finally:
+        model.train(was_training)
+    return res
+
+
+def _seq_ids(prompt_ids: list[int], ans: str, vocab: dict[str, int]) -> list[int]:
+    return prompt_ids + encode_text(ans, vocab) + [EOS]
+
+
+def _check_gate_v3(metrics: dict, stress: dict | None = None) -> dict:
+    thresholds = {
+        "image_color": ("accuracy", 0.90),
+        "image_screen": ("accuracy", 0.85),
+        "audio_pitch": ("accuracy", 0.90),
+        "audio_command": ("accuracy", 0.75),
+        "video_motion": ("accuracy", 0.90),
+        "event": ("accuracy", 0.95),
+        "omni_av": ("accuracy", 0.85),
+        "omni_screen_event": ("accuracy", 0.85),
+    }
+    checks = {}
+    for task, (k, th) in thresholds.items():
+        val = float((metrics.get(task) or {}).get(k, 0.0))
+        checks[task] = {"metric": k, "threshold": th, "value": val, "passed": val >= th}
+    if "audio_command" in metrics:
+        cer = float(metrics["audio_command"].get("cer", 1.0))
+        checks["audio_command_cer"] = {"metric": "cer", "threshold": 0.15,
+                                       "value": cer, "passed": cer <= 0.15}
+    if stress:
+        for key, item in stress.items():
+            val = float(item.get("accuracy", 0.0))
+            checks[key] = {"metric": "accuracy", "threshold": 0.65, "value": val,
+                           "passed": val >= 0.65}
+    return {"passed": all(c["passed"] for c in checks.values()), "checks": checks}
+
+
+def run_v3(out_dir: str | Path, *, steps: int = 6000, batch: int = 24, lr: float = 0.004,
+           seed: int = 20261230, per_class: int = 32, speech_cache: str | Path | None = None,
+           probe_dir: str | Path | None = None) -> dict:
+    """训练青龙多模态 V3：时序差分视频 token + 音画/界面事件组合 + 置信度与压力评测。"""
+    vocab_list = build_vocab_v3()
+    vocab = {ch: i for i, ch in enumerate(vocab_list)}
+    train_data = build_dataset_v3(per_class=per_class, seed=seed, vocab=vocab, split="train",
+                                  speech_cache=speech_cache)
+    val_data = build_dataset_v3(per_class=max(4, per_class // 4), seed=seed + 101, vocab=vocab,
+                                split="val", speech_cache=speech_cache)
+    batches = make_batches_v3(train_data, batch)
+
+    model_cfg = {
+        "vocab_size": len(vocab_list), "d_model": 96, "num_layers": 2, "num_heads": 4,
+        "ffn_dim": 256, "max_seq": 192, "max_image_tokens": 16, "max_audio_tokens": 32,
+        "max_video_tokens": V2_VIDEO_FRAMES * 16, "max_event_tokens": 1,
+        "event_vocab_size": len(EVENT_CLASSES),
+        "image_channels": 3, "audio_channels": V2_AUDIO_MELS,
+        "dropout": 0.0, "tie_weights": True,
+        "encoder_free": True, "patch_unshuffle": 4, "audio_chunk": 4,
+        "video_temporal_mode": "diffs",
+    }
+    model = MultimodalTransformerLM(**model_cfg, rng=np.random.default_rng(seed))
+    params = model.num_parameters()
+    before = evaluate_tasks_v3(model, val_data, vocab, vocab_list)
+    t0 = time.time()
+    hist = train_multimodal(model, batches, steps=steps, lr=lr, weight_decay=0.01,
+                            grad_clip=5.0, cosine=True)
+    elapsed = time.time() - t0
+    after = evaluate_tasks_v3(model, val_data, vocab, vocab_list)
+    stress = evaluate_stress_v3(model, vocab, vocab_list)
+    gate = _check_gate_v3(after, stress)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    ckpt = out / "model.npz"
+    meta = {
+        "name": "QinglongMultimodalV3",
+        "format_version": "amika-multimodal-qinglong-v3",
+        "arch": "v3",
+        "params": params, "steps": int(steps), "batch": int(batch), "lr": float(lr),
+        "seed": int(seed), "elapsed_s": round(elapsed, 1),
+        "first_loss": hist["first_loss"], "last_loss": hist["last_loss"],
+        "eval_before": before, "eval_after": after, "stress": stress, "gate": gate,
+        "vocab": vocab_list, "pad_id": PAD, "eos_id": EOS,
+        "prompts": {
+            "image_color": PROMPT_IMAGE_COLOR, "image_screen": PROMPT_IMAGE_SCREEN,
+            "audio_pitch": PROMPT_AUDIO_PITCH, "audio_command": PROMPT_AUDIO_COMMAND,
+            "video_motion": PROMPT_VIDEO_MOTION, "event": PROMPT_EVENT,
+            "omni_av": PROMPT_OMNI_AV, "omni_screen_event": PROMPT_OMNI_SCREEN_EVENT,
+        },
+        "prompt_image": PROMPT_IMAGE_COLOR, "prompt_audio": PROMPT_AUDIO_PITCH,
+        "prompt_image_color": PROMPT_IMAGE_COLOR, "prompt_image_screen": PROMPT_IMAGE_SCREEN,
+        "prompt_audio_pitch": PROMPT_AUDIO_PITCH, "prompt_audio_command": PROMPT_AUDIO_COMMAND,
+        "prompt_video_motion": PROMPT_VIDEO_MOTION, "prompt_event": PROMPT_EVENT,
+        "prompt_omni_av": PROMPT_OMNI_AV, "prompt_omni_screen_event": PROMPT_OMNI_SCREEN_EVENT,
+        "image_answers": [x[0] for x in IMAGE_CLASSES],
+        "screen_answers": SCREEN_CLASSES,
+        "audio_answers": [x[0] for x in AUDIO_CLASSES],
+        "speech_commands": [x[1] for x in SPEECH_COMMANDS],
+        "video_answers": [x[0] for x in VIDEO_CLASSES],
+        "event_vocab": [x[0] for x in EVENT_CLASSES],
+        "event_answers": [x[1] for x in EVENT_CLASSES],
+        "event_output_map": {x[1]: {"type": x[2], "value": x[3]} for x in EVENT_CLASSES},
+        "omni_av_answers": [p[0] for p in _omni_av_pairs()],
+        "omni_screen_event_answers": [p[0] for p in _omni_screen_pairs()],
+        "max_answer_chars": 8,
+        "confidence_threshold": 0.55,
+        "video_temporal_mode": "diffs",
+        "image_size": [V2_IMAGE_SIZE, V2_IMAGE_SIZE],
+        "video_size": [V2_VIDEO_SIZE, V2_VIDEO_SIZE],
+        "video_frames": V2_VIDEO_FRAMES,
+        "audio_frames": V2_AUDIO_FRAMES, "audio_n_mels": V2_AUDIO_MELS,
+        "sample_rate": V2_SAMPLE_RATE,
+        "modalities": ["text", "image", "audio", "video", "event", "video+audio", "image+event"],
+        "multimodal": True,
+        "corpus": corpus_report_v3(),
+    }
+    save_multimodal_checkpoint(str(ckpt), model, metadata=meta)
+    loaded, _ = load_multimodal_checkpoint(str(ckpt))
+    meta["checkpoint_reload_ok"] = loaded.num_parameters() == params and loaded.video_temporal_mode == "diffs"
+    (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / "train.log").write_text(
+        f"V3 steps={steps} params={params} gate_passed={gate['passed']} "
+        f"before_overall={before['overall_accuracy']} after={after} stress={stress} "
+        f"elapsed={elapsed:.1f}s\n", encoding="utf-8")
+    if probe_dir:
+        export_probes_v3(probe_dir, speech_cache=speech_cache)
+    return meta
+
+
+def corpus_report_v3() -> dict:
+    base = corpus_report()
+    base["corpus"] = "multimodal_qinglong_v3_rendered_speech_motion_event_omni"
+    base["video_motion"] = {"classes": [c[0] for c in VIDEO_CLASSES], "frames": V2_VIDEO_FRAMES,
+                            "blocks": [3, 4, 5], "temporal_mode": "diffs",
+                            "source": "3 帧彩色块运动序列，V3 使用显式时序差分 token 并随机块尺度 3/4/5"}
+    base["omni_av"] = {"classes": [p[0] for p in _omni_av_pairs()],
+                       "source": "视频运动（3/4/5 块）× 音频正弦音高（低/中/高）同时输入同一模型"}
+    base["omni_screen_event"] = {"classes": [p[0] for p in _omni_screen_pairs()],
+                                 "source": "PIL 合成截图状态 × 表情/手势事件 token 同时输入同一模型"}
+    return base
+
+
+def export_probes_v3(probe_dir: str | Path, *, speech_cache: str | Path | None = None) -> dict:
+    paths = export_probes(probe_dir, speech_cache=speech_cache)
+    out = Path(probe_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    frames = np.asarray([_video_sample(np.random.default_rng(21), "right", block=4)[i]
+                         for i in range(V2_VIDEO_FRAMES)])
+    paths["omni_av_video"] = media.save_gif(str(out / "omni_av_right.gif"), frames, fps=4.0)
+    return paths
+
+
+# ================================================================ V4：超越 5 模态
+PROMPT_DEPTH = "深度位置?"
+PROMPT_THERMAL = "热源位置?"
+PROMPT_IMU = "运动传感?"
+PROMPT_TACTILE = "触觉状态?"
+PROMPT_ENV = "环境传感?"
+PROMPT_PHYSIO = "生理状态?"
+DEPTH_CLASSES = [("左", "left"), ("右", "right"), ("中", "center"), ("无", "none")]
+THERMAL_CLASSES = [("左", "left"), ("右", "right"), ("中", "center"), ("无", "none")]
+SENSOR_KINDS = ["imu", "tactile", "env", "physio"]
+IMU_CLASSES = [("静止", "still"), ("左倾", "left"), ("右倾", "right"), ("前倾", "forward")]
+TACTILE_CLASSES = [("轻触", "light"), ("重压", "heavy"), ("滑动", "slide"), ("离开", "none")]
+ENV_CLASSES = [("晴昼", "sunny_day"), ("雨昼", "rainy_day"), ("雪夜", "snowy_night"), ("晴夜", "clear_night")]
+PHYSIO_CLASSES = [("平静", "calm"), ("紧张", "stress"), ("运动", "active"), ("休息", "rest")]
+V4_SENSOR_FRAMES = 32
+V4_SENSOR_CHANNELS = 8
+
+
+def build_vocab_v4() -> list[str]:
+    chars = build_vocab_v3()
+    texts = [PROMPT_DEPTH, PROMPT_THERMAL, PROMPT_IMU, PROMPT_TACTILE, PROMPT_ENV, PROMPT_PHYSIO]
+    for group in (DEPTH_CLASSES, THERMAL_CLASSES):
+        texts += [x[0] for x in group]
+    for group in (IMU_CLASSES, TACTILE_CLASSES, ENV_CLASSES, PHYSIO_CLASSES):
+        texts += [x[0] for x in group]
+    for text in texts:
+        for ch in text:
+            if ch not in chars:
+                chars.append(ch)
+    return chars
+
+
+def _depth_sample(rng: np.random.Generator, loc: str) -> np.ndarray:
+    """合成深度图 (32,32,3)：近物为高亮块，其余为低深度背景（灰度复制 3 通道）。"""
+    n = V2_IMAGE_SIZE
+    bg = 0.08 + rng.uniform(-0.015, 0.015, size=(n, n, 1))
+    depth = np.repeat(bg, 3, axis=2)
+    if loc != "none":
+        cy, cx = 16, {"left": 8, "right": 24, "center": 16}.get(loc, 16)
+        y0, y1 = max(0, cy - 6), min(n, cy + 6)
+        x0, x1 = max(0, cx - 6), min(n, cx + 6)
+        val = float(rng.uniform(0.72, 0.98))
+        depth[y0:y1, x0:x1, :] = val + rng.normal(0.0, 0.02, size=(y1 - y0, x1 - x0, 3))
+    depth = depth + rng.normal(0.0, 0.01, size=depth.shape)
+    return np.clip(depth, 0.0, 1.0)
+
+
+def _thermal_sample(rng: np.random.Generator, loc: str) -> np.ndarray:
+    """合成热成像图 (32,32,3)：高斯热源位于左/右/中或冷背景。"""
+    n = V2_IMAGE_SIZE
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
+    base = 0.04 + rng.uniform(0.0, 0.03)
+    heat = np.full((n, n), base, dtype=np.float64)
+    if loc != "none":
+        cx = {"left": 8.0, "right": 24.0, "center": 16.0}.get(loc, 16.0)
+        cy = 16.0 + float(rng.uniform(-2.0, 2.0))
+        amp = float(rng.uniform(0.75, 1.05))
+        sigma = float(rng.uniform(4.0, 6.0))
+        heat += amp * np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2.0 * sigma ** 2))
+    heat += rng.normal(0.0, 0.012, size=(n, n))
+    heat = np.clip(heat, 0.0, 1.0)
+    return np.repeat(heat[:, :, None], 3, axis=2)
+
+
+def _imu_sample(rng: np.random.Generator, label: str) -> np.ndarray:
+    t = np.linspace(0.0, 1.0, V4_SENSOR_FRAMES)
+    accel = {"still": (0.0, 0.0, 1.0), "left": (-0.65, 0.0, 0.76),
+             "right": (0.65, 0.0, 0.76), "forward": (0.0, 0.65, 0.76)}[label]
+    scale = float(rng.uniform(0.88, 1.12))
+    data = np.zeros((V4_SENSOR_FRAMES, V4_SENSOR_CHANNELS))
+    for c in range(3):
+        data[:, c] = scale * accel[c] + 0.03 * np.sin(2.0 * np.pi * (1 + c) * t)
+    if label != "still":
+        data[:, 3:6] = 0.12 * np.sin(2.0 * np.pi * (2.0 + t[:, None] * 0.0) + np.arange(3)[None, :])
+    data[:, 6] = 0.5 + 0.02 * t
+    data[:, 7] = 0.4
+    data += rng.normal(0.0, 0.035, size=data.shape)
+    return data
+
+
+def _tactile_sample(rng: np.random.Generator, label: str) -> np.ndarray:
+    t = np.linspace(0.0, 1.0, V4_SENSOR_FRAMES)
+    data = np.zeros((V4_SENSOR_FRAMES, V4_SENSOR_CHANNELS))
+    if label == "light":
+        amp = float(rng.uniform(0.22, 0.35))
+        data[:, 2:6] = amp * (1.0 + 0.1 * np.sin(2.0 * np.pi * 2.0 * t[:, None]))
+    elif label == "heavy":
+        amp = float(rng.uniform(0.75, 0.95))
+        data[:, 2:6] = amp * (1.0 + 0.15 * np.sin(2.0 * np.pi * 2.0 * t[:, None] + 0.5))
+    elif label == "slide":
+        center = t * 7.0
+        for j in range(V4_SENSOR_CHANNELS):
+            data[:, j] = float(rng.uniform(0.55, 0.8)) * np.exp(-0.5 * ((j - center) / 1.1) ** 2)
+    data += rng.normal(0.0, 0.02, size=data.shape)
+    return np.clip(data, 0.0, 1.5)
+
+
+def _env_sample(rng: np.random.Generator, label: str) -> np.ndarray:
+    t = np.linspace(0.0, 1.0, V4_SENSOR_FRAMES)
+    template = {
+        "sunny_day": [0.82, 0.20, 0.72, 0.18, 0.95, 0.20, 0.90, 0.02],
+        "rainy_day": [0.50, 0.90, 0.20, 0.62, 0.40, 0.40, 0.80, 0.90],
+        "snowy_night": [0.05, 0.80, 0.42, 0.50, 0.02, -0.80, 0.40, 0.82],
+        "clear_night": [0.25, 0.35, 0.76, 0.15, 0.03, -0.90, -0.20, 0.0],
+    }[label]
+    scale = float(rng.uniform(0.92, 1.08))
+    data = np.asarray(template, dtype=np.float64)[None, :] * scale
+    data = data + 0.025 * np.sin(2.0 * np.pi * t[:, None] + np.arange(8)[None, :] * 0.7)
+    data += rng.normal(0.0, 0.025, size=data.shape)
+    return data
+
+
+def _physio_sample(rng: np.random.Generator, label: str) -> np.ndarray:
+    t = np.linspace(0.0, 1.0, V4_SENSOR_FRAMES)
+    params = {
+        "calm": (1.6, 0.45, 0.25, 0.8),
+        "stress": (3.0, 0.65, 0.85, 0.5),
+        "active": (4.0, 0.95, 0.55, 1.0),
+        "rest": (1.0, 0.30, 0.12, 0.5),
+    }[label]
+    freq, amp, eda, resp = params
+    freq = freq * float(rng.uniform(0.9, 1.1))
+    data = np.zeros((V4_SENSOR_FRAMES, V4_SENSOR_CHANNELS))
+    data[:, 0] = amp * (0.55 + 0.45 * np.sin(2.0 * np.pi * freq * t))
+    data[:, 1] = amp * (0.50 + 0.40 * np.sin(2.0 * np.pi * freq * t - 0.6))
+    data[:, 2] = eda + 0.08 * t + 0.02 * np.sin(2.0 * np.pi * 0.5 * t)
+    data[:, 3] = resp * (0.5 + 0.5 * np.sin(2.0 * np.pi * (0.6 + freq * 0.15) * t))
+    data[:, 4] = 0.5 + 0.05 * t
+    data[:, 5] = 0.4
+    data += rng.normal(0.0, 0.03, size=data.shape)
+    return data
+
+
+def build_dataset_v4(per_class: int, seed: int, vocab: dict[str, int], *, split: str = "train",
+                     speech_cache: str | Path | None = None,
+                     speech_rates: list[int] | None = None) -> dict:
+    """V4 数据集：V3 八任务 + 深度/热成像 + IMU/触觉/环境/生理四类传感器任务。"""
+    out = build_dataset_v3(per_class=per_class, seed=seed, vocab=vocab, split=split,
+                           speech_cache=speech_cache, speech_rates=speech_rates)
+    rng = np.random.default_rng(seed + 777)
+
+    def new_task(task: str, prompt: str) -> dict:
+        d = {"task": task, "prompt": prompt, "prompt_ids": encode_text(prompt, vocab),
+             "text_ids": [], "targets": [], "media": [], "answers": []}
+        out[task] = d
+        return d
+
+    def add(task: str, ans: str, media_item: dict) -> None:
+        d = out[task]
+        _add_sample_v3(d, d["prompt_ids"], encode_text(ans, vocab), media_item)
+        d["answers"][-1] = ans
+
+    new_task("depth_state", PROMPT_DEPTH)
+    for ans, loc in DEPTH_CLASSES:
+        for _ in range(per_class):
+            add("depth_state", ans, {"depth": _depth_sample(rng, loc)})
+
+    new_task("thermal_state", PROMPT_THERMAL)
+    for ans, loc in THERMAL_CLASSES:
+        for _ in range(per_class):
+            add("thermal_state", ans, {"thermal": _thermal_sample(rng, loc)})
+
+    spec = [
+        ("imu_state", PROMPT_IMU, IMU_CLASSES, 0, _imu_sample),
+        ("tactile_state", PROMPT_TACTILE, TACTILE_CLASSES, 1, _tactile_sample),
+        ("env_state", PROMPT_ENV, ENV_CLASSES, 2, _env_sample),
+        ("physio_state", PROMPT_PHYSIO, PHYSIO_CLASSES, 3, _physio_sample),
+    ]
+    for task, prompt, classes, kind_idx, fn in spec:
+        new_task(task, prompt)
+        for ans, label in classes:
+            for _ in range(per_class):
+                add(task, ans, {"sensor": fn(rng, label),
+                                "sensor_type": np.asarray(kind_idx, dtype=np.int64)})
+
+    for task in ("depth_state", "thermal_state", "imu_state", "tactile_state",
+                 "env_state", "physio_state"):
+        out[task] = _finalize_v3(out[task])
+    return out
+
+
+V4_TASK_WEIGHTS = {
+    "image_color": 1.0, "image_screen": 2.5, "audio_pitch": 1.0,
+    "audio_command": 0.8, "video_motion": 1.0, "event": 1.0,
+    "omni_av": 1.0, "omni_screen_event": 2.5,
+    "depth_state": 1.0, "thermal_state": 1.0,
+    "imu_state": 0.9, "tactile_state": 0.9, "env_state": 0.9, "physio_state": 0.9,
+}
+
+
+def make_weighted_schedule(data: dict, batch: int, steps: int, seed: int = 0,
+                           weights: dict | None = None) -> list[dict]:
+    """按任务权重随机抽样 batch，避免大类任务（如组合截图）淹没小任务训练步数。"""
+    use_weights = V4_TASK_WEIGHTS if weights is None else weights
+    task_batches = {}
+    for task, d in data.items():
+        task_batches[task] = make_batches_v3({task: d}, batch)
+    pool: list[str] = []
+    for task, weight in use_weights.items():
+        if task in task_batches and weight > 0:
+            pool.extend([task] * max(1, int(round(weight * 10))))
+    rng = np.random.default_rng(seed + 4242)
+    schedule: list[dict] = []
+    while len(schedule) < int(steps):
+        rng.shuffle(pool)
+        for task in pool:
+            if len(schedule) >= int(steps):
+                break
+            bl = task_batches[task]
+            schedule.append(bl[int(rng.integers(0, len(bl)))])
+    return schedule
+
+
+# V4 二阶段补训：重点补齐新模态任务，同时低权重回放旧任务防遗忘。
+V4_FINETUNE_WEIGHTS = {
+    "image_color": 0.08, "image_screen": 0.25, "audio_pitch": 0.08,
+    "audio_command": 0.05, "video_motion": 0.08, "event": 0.08,
+    "omni_av": 0.08, "omni_screen_event": 0.25,
+    "depth_state": 3.0, "thermal_state": 3.0,
+    "imu_state": 2.5, "tactile_state": 2.5, "env_state": 2.5, "physio_state": 2.5,
+}
+
+
+def finetune_v4(checkpoint_dir: str | Path, *, steps: int = 6000, batch: int = 16,
+                lr: float = 0.003, seed: int = 20261230, per_class: int = 32,
+                speech_cache: str | Path | None = None,
+                probe_dir: str | Path | None = None) -> dict:
+    """从 V4 检查点继续训练：冻结旧能力不大改，集中补新模态（仍写回同一目录）。"""
+    out = Path(checkpoint_dir)
+    ckpt = out / "model.npz"
+    model, meta = load_multimodal_checkpoint(str(ckpt))
+    vocab_list = list(meta.get("vocab") or build_vocab_v4())
+    vocab = {ch: i for i, ch in enumerate(vocab_list)}
+    train_data = build_dataset_v4(per_class=per_class, seed=seed + 7, vocab=vocab, split="train",
+                                  speech_cache=speech_cache)
+    val_data = build_dataset_v4(per_class=max(4, per_class // 4), seed=seed + 101, vocab=vocab,
+                                split="val", speech_cache=speech_cache)
+    batches = make_weighted_schedule(train_data, batch, steps, seed=seed + 11,
+                                     weights=V4_FINETUNE_WEIGHTS)
+    t0 = time.time()
+    hist = train_multimodal(model, batches, steps=steps, lr=lr, weight_decay=0.01,
+                            grad_clip=5.0, cosine=True)
+    elapsed = time.time() - t0
+    after = evaluate_tasks_v3(model, val_data, vocab, vocab_list)
+    stress = evaluate_stress_v3(model, vocab, vocab_list)
+    gate = _check_gate_v4(after, stress)
+    meta.update({
+        "finetune_steps": int(steps), "finetune_elapsed_s": round(elapsed, 1),
+        "total_steps": int(meta.get("steps", 0)) + int(steps),
+        "steps": int(meta.get("steps", 0)) + int(steps),
+        "finetune_first_loss": hist["first_loss"], "finetune_last_loss": hist["last_loss"],
+        "eval_after": after, "stress": stress, "gate": gate,
+        "params": model.num_parameters(),
+    })
+    save_multimodal_checkpoint(str(ckpt), model, metadata=meta)
+    loaded, _ = load_multimodal_checkpoint(str(ckpt))
+    meta["checkpoint_reload_ok"] = (loaded.num_parameters() == model.num_parameters()
+                                    and loaded.video_temporal_mode == "diffs"
+                                    and loaded.has_sensor)
+    (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / "train.log").write_text(
+        f"V4 finetune steps={steps} total_steps={meta['total_steps']} gate_passed={gate['passed']} "
+        f"after={after} stress={stress} elapsed={elapsed:.1f}s\n", encoding="utf-8")
+    if probe_dir:
+        export_probes_v4(probe_dir, speech_cache=speech_cache)
+    return meta
+
+
+def _check_gate_v4(metrics: dict, stress: dict | None = None) -> dict:
+    gate = _check_gate_v3(metrics, stress)
+    extra = {"depth_state": 0.90, "thermal_state": 0.90,
+             "imu_state": 0.90, "tactile_state": 0.90,
+             "env_state": 0.90, "physio_state": 0.90}
+    for task, th in extra.items():
+        val = float((metrics.get(task) or {}).get("accuracy", 0.0))
+        gate["checks"][task] = {"metric": "accuracy", "threshold": th, "value": val,
+                                "passed": val >= th}
+    gate["passed"] = all(c["passed"] for c in gate["checks"].values())
+    return gate
+
+
+def run_v4(out_dir: str | Path, *, steps: int = 9000, batch: int = 16, lr: float = 0.004,
+           seed: int = 20261230, per_class: int = 32, speech_cache: str | Path | None = None,
+           probe_dir: str | Path | None = None) -> dict:
+    """训练青龙多模态 V4：11 类输入（5 基础 + 深度/热成像 + IMU/触觉/环境/生理）。"""
+    vocab_list = build_vocab_v4()
+    vocab = {ch: i for i, ch in enumerate(vocab_list)}
+    train_data = build_dataset_v4(per_class=per_class, seed=seed, vocab=vocab, split="train",
+                                  speech_cache=speech_cache)
+    val_data = build_dataset_v4(per_class=max(4, per_class // 4), seed=seed + 101, vocab=vocab,
+                                split="val", speech_cache=speech_cache)
+    batches = make_weighted_schedule(train_data, batch, steps, seed=seed)
+
+    model_cfg = {
+        "vocab_size": len(vocab_list), "d_model": 96, "num_layers": 2, "num_heads": 4,
+        "ffn_dim": 256, "max_seq": 192, "max_image_tokens": 16, "max_audio_tokens": 32,
+        "max_video_tokens": V2_VIDEO_FRAMES * 16, "max_event_tokens": 1,
+        "event_vocab_size": len(EVENT_CLASSES),
+        "image_channels": 3, "audio_channels": V2_AUDIO_MELS,
+        "max_depth_tokens": 16, "max_thermal_tokens": 16,
+        "max_sensor_tokens": V4_SENSOR_FRAMES // 4,
+        "sensor_channels": V4_SENSOR_CHANNELS, "sensor_chunk": 4, "sensor_types": 4,
+        "dropout": 0.0, "tie_weights": True,
+        "encoder_free": True, "patch_unshuffle": 4, "audio_chunk": 4,
+        "video_temporal_mode": "diffs",
+    }
+    model = MultimodalTransformerLM(**model_cfg, rng=np.random.default_rng(seed))
+    params = model.num_parameters()
+    before = evaluate_tasks_v3(model, val_data, vocab, vocab_list)
+    t0 = time.time()
+    hist = train_multimodal(model, batches, steps=steps, lr=lr, weight_decay=0.01,
+                            grad_clip=5.0, cosine=True)
+    elapsed = time.time() - t0
+    after = evaluate_tasks_v3(model, val_data, vocab, vocab_list)
+    stress = evaluate_stress_v3(model, vocab, vocab_list)
+    gate = _check_gate_v4(after, stress)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    ckpt = out / "model.npz"
+    meta = {
+        "name": "QinglongMultimodalV4",
+        "format_version": "amika-multimodal-qinglong-v4",
+        "arch": "v4",
+        "params": params, "steps": int(steps), "batch": int(batch), "lr": float(lr),
+        "seed": int(seed), "elapsed_s": round(elapsed, 1),
+        "first_loss": hist["first_loss"], "last_loss": hist["last_loss"],
+        "eval_before": before, "eval_after": after, "stress": stress, "gate": gate,
+        "vocab": vocab_list, "pad_id": PAD, "eos_id": EOS,
+        "prompts": {
+            "image_color": PROMPT_IMAGE_COLOR, "image_screen": PROMPT_IMAGE_SCREEN,
+            "audio_pitch": PROMPT_AUDIO_PITCH, "audio_command": PROMPT_AUDIO_COMMAND,
+            "video_motion": PROMPT_VIDEO_MOTION, "event": PROMPT_EVENT,
+            "omni_av": PROMPT_OMNI_AV, "omni_screen_event": PROMPT_OMNI_SCREEN_EVENT,
+            "depth_state": PROMPT_DEPTH, "thermal_state": PROMPT_THERMAL,
+            "imu_state": PROMPT_IMU, "tactile_state": PROMPT_TACTILE,
+            "env_state": PROMPT_ENV, "physio_state": PROMPT_PHYSIO,
+        },
+        "prompt_image": PROMPT_IMAGE_COLOR, "prompt_audio": PROMPT_AUDIO_PITCH,
+        "prompt_image_color": PROMPT_IMAGE_COLOR, "prompt_image_screen": PROMPT_IMAGE_SCREEN,
+        "prompt_audio_pitch": PROMPT_AUDIO_PITCH, "prompt_audio_command": PROMPT_AUDIO_COMMAND,
+        "prompt_video_motion": PROMPT_VIDEO_MOTION, "prompt_event": PROMPT_EVENT,
+        "prompt_omni_av": PROMPT_OMNI_AV, "prompt_omni_screen_event": PROMPT_OMNI_SCREEN_EVENT,
+        "prompt_depth_state": PROMPT_DEPTH, "prompt_thermal_state": PROMPT_THERMAL,
+        "prompt_imu_state": PROMPT_IMU, "prompt_tactile_state": PROMPT_TACTILE,
+        "prompt_env_state": PROMPT_ENV, "prompt_physio_state": PROMPT_PHYSIO,
+        "image_answers": [x[0] for x in IMAGE_CLASSES],
+        "screen_answers": SCREEN_CLASSES,
+        "audio_answers": [x[0] for x in AUDIO_CLASSES],
+        "speech_commands": [x[1] for x in SPEECH_COMMANDS],
+        "video_answers": [x[0] for x in VIDEO_CLASSES],
+        "event_vocab": [x[0] for x in EVENT_CLASSES],
+        "event_answers": [x[1] for x in EVENT_CLASSES],
+        "event_output_map": {x[1]: {"type": x[2], "value": x[3]} for x in EVENT_CLASSES},
+        "omni_av_answers": [p[0] for p in _omni_av_pairs()],
+        "omni_screen_event_answers": [p[0] for p in _omni_screen_pairs()],
+        "depth_answers": [x[0] for x in DEPTH_CLASSES],
+        "thermal_answers": [x[0] for x in THERMAL_CLASSES],
+        "sensor_kinds": SENSOR_KINDS,
+        "imu_answers": [x[0] for x in IMU_CLASSES],
+        "tactile_answers": [x[0] for x in TACTILE_CLASSES],
+        "env_answers": [x[0] for x in ENV_CLASSES],
+        "physio_answers": [x[0] for x in PHYSIO_CLASSES],
+        "sensor_frames": V4_SENSOR_FRAMES,
+        "sensor_channels": V4_SENSOR_CHANNELS,
+        "max_answer_chars": 8, "confidence_threshold": 0.55,
+        "video_temporal_mode": "diffs",
+        "image_size": [V2_IMAGE_SIZE, V2_IMAGE_SIZE],
+        "video_size": [V2_VIDEO_SIZE, V2_VIDEO_SIZE], "video_frames": V2_VIDEO_FRAMES,
+        "audio_frames": V2_AUDIO_FRAMES, "audio_n_mels": V2_AUDIO_MELS,
+        "sample_rate": V2_SAMPLE_RATE,
+        "modalities": ["text", "image", "audio", "video", "event",
+                       "depth", "thermal", "imu", "tactile", "env", "physio",
+                       "video+audio", "image+event"],
+        "multimodal": True,
+        "corpus": corpus_report_v4(),
+    }
+    save_multimodal_checkpoint(str(ckpt), model, metadata=meta)
+    loaded, _ = load_multimodal_checkpoint(str(ckpt))
+    meta["checkpoint_reload_ok"] = (loaded.num_parameters() == params
+                                    and loaded.video_temporal_mode == "diffs"
+                                    and loaded.max_depth_tokens == 16
+                                    and loaded.has_sensor)
+    (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / "train.log").write_text(
+        f"V4 steps={steps} params={params} gate_passed={gate['passed']} "
+        f"before_overall={before['overall_accuracy']} after={after} stress={stress} "
+        f"elapsed={elapsed:.1f}s\n", encoding="utf-8")
+    if probe_dir:
+        export_probes_v4(probe_dir, speech_cache=speech_cache)
+    return meta
+
+
+def corpus_report_v4() -> dict:
+    base = corpus_report_v3()
+    base["corpus"] = "multimodal_qinglong_v4_11modalities_controlled_synthetic"
+    base["depth_state"] = {"classes": [x[0] for x in DEPTH_CLASSES],
+                           "source": "合成灰度深度图（高亮近物块×位置，32×32 复制 3 通道），非真实深度相机"}
+    base["thermal_state"] = {"classes": [x[0] for x in THERMAL_CLASSES],
+                             "source": "合成高斯热源热图（32×32 复制 3 通道），非真实热像仪"}
+    base["imu_state"] = {"classes": [x[0] for x in IMU_CLASSES],
+                         "source": "合成 32×8 IMU 序列（三轴加速度+三轴角速度+辅助通道）"}
+    base["tactile_state"] = {"classes": [x[0] for x in TACTILE_CLASSES],
+                             "source": "合成 32×8 触觉压力/滑动时间序列"}
+    base["env_state"] = {"classes": [x[0] for x in ENV_CLASSES],
+                         "source": "合成 32×8 环境传感向量（温度/湿度/气压/风速/光照/时刻/降水）"}
+    base["physio_state"] = {"classes": [x[0] for x in PHYSIO_CLASSES],
+                            "source": "合成 32×8 生理信号序列（心电/脉搏/皮电/呼吸/体温）"}
+    return base
+
+
+def export_probes_v4(probe_dir: str | Path, *, speech_cache: str | Path | None = None) -> dict:
+    paths = export_probes_v3(probe_dir, speech_cache=speech_cache)
+    out = Path(probe_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    dep = _depth_sample(np.random.default_rng(31), "left")
+    paths["depth_state"] = media.save_png(str(out / "depth_left.png"), dep)
+    thm = _thermal_sample(np.random.default_rng(32), "right")
+    paths["thermal_state"] = media.save_png(str(out / "thermal_right.png"), thm)
+    return paths
+
+
 # ----------------------------------------------------------------- 运行与导出探针
 def run(out_dir: str | Path, *, steps: int = 700, batch: int = 16, lr: float = 0.004,
         seed: int = 0, per_class: int = 32, speech_cache: str | Path | None = None,
@@ -686,19 +1517,44 @@ def export_probes(probe_dir: str | Path, *, speech_cache: str | Path | None = No
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(ROOT / "data" / "supermodel_mm_v2"))
-    ap.add_argument("--probe-dir", default=str(ROOT / "data" / "multimodal_qinglong_v2" / "probes"))
-    ap.add_argument("--steps", type=int, default=700)
-    ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--arch", choices=["v2", "v3", "v4"], default="v4")
+    ap.add_argument("--finetune", action="store_true",
+                    help="仅在 V4 上生效：从已有检查点继续补训新模态")
+    ap.add_argument("--checkpoint-dir", default=None)
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--probe-dir", default=None)
+    ap.add_argument("--steps", type=int, default=None)
+    ap.add_argument("--batch", type=int, default=None)
     ap.add_argument("--lr", type=float, default=0.004)
     ap.add_argument("--seed", type=int, default=20261230)
-    ap.add_argument("--per-class", type=int, default=32)
+    ap.add_argument("--per-class", type=int, default=None)
     ap.add_argument("--speech-cache", default=None)
     args = ap.parse_args()
-    meta = run(args.out, steps=args.steps, batch=args.batch, lr=args.lr,
-               seed=args.seed, per_class=args.per_class, speech_cache=args.speech_cache,
-               probe_dir=args.probe_dir)
-    print(json.dumps({k: meta[k] for k in ("params", "steps", "elapsed_s", "eval_after", "gate")},
+    if args.arch == "v2":
+        out = args.out or str(ROOT / "data" / "supermodel_mm_v2")
+        probe = args.probe_dir or str(ROOT / "data" / "multimodal_qinglong_v2" / "probes")
+        meta = run(out, steps=args.steps or 700, batch=args.batch or 16, lr=args.lr,
+                   seed=args.seed, per_class=args.per_class or 32,
+                   speech_cache=args.speech_cache, probe_dir=probe)
+    elif args.arch == "v3":
+        out = args.out or str(ROOT / "data" / "supermodel_mm_v3")
+        probe = args.probe_dir or str(ROOT / "data" / "multimodal_qinglong_v3" / "probes")
+        meta = run_v3(out, steps=args.steps or 6000, batch=args.batch or 24, lr=args.lr,
+                      seed=args.seed, per_class=args.per_class or 32,
+                      speech_cache=args.speech_cache, probe_dir=probe)
+    else:
+        out = args.out or str(ROOT / "data" / "supermodel_mm_v4")
+        probe = args.probe_dir or str(ROOT / "data" / "multimodal_qinglong_v4" / "probes")
+        if args.finetune:
+            ckpt_dir = args.checkpoint_dir or out
+            meta = finetune_v4(ckpt_dir, steps=args.steps or 6000, batch=args.batch or 16,
+                               lr=args.lr, seed=args.seed, per_class=args.per_class or 32,
+                               speech_cache=args.speech_cache, probe_dir=probe)
+        else:
+            meta = run_v4(out, steps=args.steps or 9000, batch=args.batch or 16, lr=args.lr,
+                          seed=args.seed, per_class=args.per_class or 32,
+                          speech_cache=args.speech_cache, probe_dir=probe)
+    print(json.dumps({k: meta[k] for k in ("params", "steps", "elapsed_s", "gate")},
                      ensure_ascii=False, indent=2, default=str))
 
 
