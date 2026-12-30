@@ -38,6 +38,13 @@ def test_weather_query_uses_public_api_and_no_fabrication(monkeypatch):
     assert bad["ok"] is False and "不会编造" in bad["text"]
 
 
+def test_realtime_does_not_hijack_translation_or_tool_selection():
+    assert realtime.detect_intent("把“今天天气很好”翻译成俄语") is None
+    assert realtime.detect_intent("请根据用户需求选择最合适的能力：查询某个城市今天的天气。只输出工具调用 JSON。") is None
+    assert realtime.detect_intent("喀山今天天气怎么样？") == "weather"
+    assert realtime.detect_intent("现在几点了？") == "time"
+
+
 def _fake_backend():
     b = SelfModelBackend.__new__(SelfModelBackend)
     b.name = "amika"
