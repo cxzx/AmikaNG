@@ -37,6 +37,19 @@ MODALITIES = [
 ]
 DATA_DIR = Path(os.environ.get("AMIKA_NEURON_DATA", "/content/amika_neuron_data"))
 SEED = 20261231
+# LIF sparsity tuning for real-data gate: raise threshold to keep firing rate <= 0.60.
+LIF_THRESHOLD = 0.80
+LIF_DECAY = 0.85
+KD_ALPHA = 0.10
+KD_TEMP = 2.0
+FIRING_TARGET = 0.30
+FIRING_BETA = 4.0
+# Per-modality training budgets (difficulty/sample-size based; rows record their own budget).
+MODALITY_BUDGET = {
+    "image": (150, 160, 16),
+    "video": (250, 192, 16),
+    "physio": (250, 192, 16),
+}
 
 
 def log(msg: str) -> None:
@@ -158,22 +171,27 @@ def load_image():
     tr_ds = datasets.CIFAR10(root=str(root), train=True, download=True)
     te_ds = datasets.CIFAR10(root=str(root), train=False, download=True)
     classes = [0, 1, 2, 3]
-    def collect(ds):
-        X, y, counts = [], [], Counter()
+    names = ["airplane", "automobile", "bird", "cat"]
+    def collect(ds, cap):
+        buckets = {c: [] for c in classes}
         for img, lab in zip(ds.data, ds.targets):
             lab = int(lab)
-            if lab in classes and counts[lab] < 300:
-                X.append(_resize_gray(img, 8))
-                y.append(lab)
-                counts[lab] += 1
-            if all(counts[c] >= 300 for c in classes):
-                break
-        return np.asarray(X, np.float32), np.asarray(y, np.int64)
-    Xtr, ytr = collect(tr_ds)
-    Xte, yte = collect(te_ds)
-    tr = _balanced_split(Xtr, ytr)
-    te = _balanced_split(Xte, yte)
-    return tr[0], tr[1], te[0], te[1], ["airplane", "automobile", "bird", "cat"]
+            if lab in buckets and len(buckets[lab]) < cap:
+                buckets[lab].append(_resize_gray(img, 8))
+        return buckets
+    tr_b = collect(tr_ds, 300)
+    te_b = collect(te_ds, 300)
+    # Official train/test split + horizontal-flip augmentation on train only (no leakage).
+    Xtr, ytr, Xte, yte = [], [], [], []
+    for ci, c in enumerate(classes):
+        arr = np.asarray(tr_b[c][:150], np.float32)
+        flips = arr.reshape(-1, 8, 8)[:, :, ::-1].reshape(-1, 64)
+        Xtr.extend([arr, flips])
+        ytr.extend([np.full(len(arr), ci, np.int64), np.full(len(flips), ci, np.int64)])
+        arrt = np.asarray(te_b[c][:100], np.float32)
+        Xte.append(arrt); yte.append(np.full(len(arrt), ci, np.int64))
+    return (np.vstack(Xtr).astype(np.float32), np.concatenate(ytr),
+            np.vstack(Xte).astype(np.float32), np.concatenate(yte), names)
 
 
 def _audio_feature(arr: np.ndarray, sr: int) -> np.ndarray:
@@ -189,8 +207,9 @@ def _audio_feature(arr: np.ndarray, sr: int) -> np.ndarray:
         frames.append(np.abs(np.fft.rfft(a[start:start + n_fft] * np.hanning(n_fft))))
     S = np.asarray(frames, np.float32)  # (F, 513)
     S = np.log1p(S)
-    # 16 log-spaced bands
-    edges = np.unique(np.round(np.geomspace(0, S.shape[1] - 1, 17)).astype(int))
+    # 16 log-spaced bands (start from bin 1: geomspace cannot include zero)
+    edges = np.unique(np.round(np.geomspace(1, S.shape[1] - 1, 16)).astype(int))
+    edges = np.concatenate([[0], edges])
     if len(edges) < 17:
         edges = np.linspace(0, S.shape[1] - 1, 17).astype(int)
     bands = np.stack([S[:, edges[i]:max(edges[i] + 1, edges[i + 1])].mean(axis=1)
@@ -204,21 +223,23 @@ def _audio_feature(arr: np.ndarray, sr: int) -> np.ndarray:
 def load_audio():
     from datasets import load_dataset
     ds = load_dataset("ashraq/esc50", split="train")
-    # category field may be string; use target 0..3 if available
+    # four acoustically distinct ESC-50 classes: dog / rain / crying_baby / helicopter
+    targets = [0, 10, 20, 40]
+    names = ["dog", "rain", "crying_baby", "helicopter"]
+    target_to_lab = {t: i for i, t in enumerate(targets)}
     X, y, counts = [], [], Counter()
     for row in ds:
-        lab = row.get("target", row.get("category"))
-        if isinstance(lab, str):
-            lab = lab
-        else:
-            lab = int(lab)
-        if isinstance(lab, int) and 0 <= lab < 4 and counts[lab] < 260:
+        t = int(row["target"])
+        if t not in target_to_lab:
+            continue
+        lab = target_to_lab[t]
+        if counts[lab] < 40:
             a = row["audio"]
             arr = np.asarray(a["array"], dtype=np.float32)
             X.append(_audio_feature(arr, int(a.get("sampling_rate", 44100))))
             y.append(lab)
             counts[lab] += 1
-        if all(counts[c] >= 260 for c in range(4)):
+        if all(counts[c] >= 40 for c in range(4)):
             break
     if len(set(y)) < 4:
         raise RuntimeError(f"audio classes <4: {Counter(y)}")
@@ -227,43 +248,56 @@ def load_audio():
     rng = np.random.default_rng(SEED)
     rng.shuffle(idx)
     n_train = int(len(idx) * 0.72)
-    tr = _balanced_split(np.asarray(X)[idx[:n_train]], np.asarray(y)[idx[:n_train]])
-    te = _balanced_split(np.asarray(X)[idx[n_train:]], np.asarray(y)[idx[n_train:]])
-    return tr[0], tr[1], te[0], te[1], tr[4]
+    X = np.asarray(X, np.float32); y = np.asarray(y, np.int64)
+    tr = _balanced_split(X[idx[:n_train]], y[idx[:n_train]])
+    te = _balanced_split(X[idx[n_train:]], y[idx[n_train:]])
+    return tr[0], tr[1], te[0], te[1], names
 
 
-def _video_feature(path: Path) -> np.ndarray:
+def _video_features(path: Path, n_clips: int = 3, frames_per_clip: int = 8) -> list:
+    """Return up to 3 temporal-clip 64-d features from one video (4x4 gray mean/std/max/diff)."""
     import cv2
     cap = cv2.VideoCapture(str(path))
-    frames = []
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-    picks = np.linspace(0, max(0, total - 1), 8).astype(int) if total > 0 else list(range(8))
+    sample_n = max(frames_per_clip, n_clips * frames_per_clip)
+    picks = np.linspace(0, max(0, total - 1), sample_n).astype(int) if total > 0 else list(range(sample_n))
+    sampled = []
     for p in picks:
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(p))
+        if total > 0:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(p))
         ok, frame = cap.read()
         if not ok:
             continue
         g = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        frames.append(cv2.resize(g, (4, 4), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0)
+        sampled.append(cv2.resize(g, (4, 4), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0)
     cap.release()
-    if not frames:
-        return np.zeros(64, np.float32)
-    f = np.asarray(frames, np.float32)
-    mean = f.mean(axis=0)
-    std = f.std(axis=0)
-    mx = f.max(axis=0)
-    diff = np.abs(np.diff(f, axis=0)).mean(axis=0) if len(f) > 1 else np.zeros_like(mean)
-    return np.concatenate([mean.reshape(-1), std.reshape(-1), mx.reshape(-1), diff.reshape(-1)]).astype(np.float32)
+    if not sampled:
+        return [np.zeros(64, np.float32)]
+    sampled = np.asarray(sampled, np.float32)  # (N,4,4)
+    n = len(sampled)
+    feats = []
+    for c in range(n_clips):
+        start = int(round(c * max(0, n - frames_per_clip) / max(1, n_clips - 1))) if n > frames_per_clip else 0
+        clip = sampled[start:start + frames_per_clip]
+        if len(clip) < 2:
+            continue
+        mean = clip.mean(axis=0); std = clip.std(axis=0); mx = clip.max(axis=0)
+        diff = np.abs(np.diff(clip, axis=0)).mean(axis=0) if len(clip) > 1 else np.zeros_like(mean)
+        feats.append(np.concatenate([mean.reshape(-1), std.reshape(-1), mx.reshape(-1), diff.reshape(-1)]).astype(np.float32))
+    return feats if feats else [np.zeros(64, np.float32)]
 
 
 def load_video():
     import cv2  # noqa: F401
-    tar_path = _raw_hf("datasets/sayakpaul/ucf101-subset/resolve/main/UCF101_subset.tar.gz", "ucf101_subset.tar.gz")
+    from huggingface_hub import hf_hub_download
+    tar_path = Path(hf_hub_download("sayakpaul/ucf101-subset", "UCF101_subset.tar.gz",
+                                    repo_type="dataset", local_dir=str(DATA_DIR / "hf_ucf")))
     out = DATA_DIR / "ucf101_subset"
-    if not out.exists() or not list(out.rglob("*.avi")):
+    have = list(out.rglob("*.avi")) + list(out.rglob("*.mp4")) if out.exists() else []
+    if not have:
         out.mkdir(parents=True, exist_ok=True)
         log("extract ucf101_subset")
-        with tarfile.open(tar_path, "r:gz") as tf:
+        with tarfile.open(tar_path, "r:*") as tf:
             tf.extractall(out)
     files = list(out.rglob("*.avi")) + list(out.rglob("*.mp4"))
     by_cls = {}
@@ -272,19 +306,21 @@ def load_video():
     classes = sorted([c for c, v in by_cls.items() if len(v) >= 4], key=lambda c: -len(by_cls[c]))[:4]
     if len(classes) < 4:
         classes = sorted(by_cls.keys())[:4]
-    X, y, counts = [], [], Counter()
-    for ci, c in enumerate(classes):
-        for path in sorted(by_cls[c])[:80]:
-            X.append(_video_feature(path))
-            y.append(ci)
-            counts[ci] += 1
-    X, y = np.asarray(X, np.float32), np.asarray(y, np.int64)
-    idx = np.arange(len(X))
+    # Split by video first, then extract 3 temporal clips per video: no clip leakage across splits.
+    Xtr, ytr, Xte, yte = [], [], [], []
     rng = np.random.default_rng(SEED)
-    rng.shuffle(idx)
-    n_train = int(len(idx) * 0.72)
-    tr = _balanced_split(X[idx[:n_train]], y[idx[:n_train]], max_train=60, max_test=25)
-    te = _balanced_split(X[idx[n_train:]], y[idx[n_train:]], max_train=60, max_test=25)
+    for ci, c in enumerate(classes):
+        vids = sorted(by_cls[c])[:80]
+        order = rng.permutation(len(vids))
+        n_tr = max(1, min(len(vids) - 1, int(round(len(vids) * 0.72))))
+        for j in order[:n_tr]:
+            for f in _video_features(vids[j]):
+                Xtr.append(f); ytr.append(ci)
+        for j in order[n_tr:]:
+            for f in _video_features(vids[j]):
+                Xte.append(f); yte.append(ci)
+    tr = _balanced_split(np.asarray(Xtr, np.float32), np.asarray(ytr, np.int64), max_train=120, max_test=50)
+    te = _balanced_split(np.asarray(Xte, np.float32), np.asarray(yte, np.int64), max_train=120, max_test=50)
     return tr[0], tr[1], te[0], te[1], classes
 
 
@@ -331,7 +367,8 @@ def load_event():
     X, y = [], []
     for c in classes:
         try:
-            entries = list(api.list_repo_tree("Blackrose900/N-MNIST", path_in_repo=f"Train/{c}", recursive=False))
+            entries = list(api.list_repo_tree("Blackrose900/N-MNIST", path_in_repo=f"Train/{c}",
+                                              repo_type="dataset", recursive=False))
         except Exception as exc:
             log(f"event list {c} failed: {exc}")
             continue
@@ -443,6 +480,18 @@ def load_imu():
         root.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(zpath) as z:
             z.extractall(root)
+        # UCI HAR zip nests an inner "UCI HAR Dataset.zip"; peel nested zips too.
+        for _ in range(3):
+            nested = [p for p in root.rglob("*.zip") if p.is_file()]
+            if not nested:
+                break
+            for zp in nested:
+                try:
+                    with zipfile.ZipFile(zp) as z:
+                        z.extractall(zp.parent)
+                    zp.unlink()
+                except Exception as exc:
+                    log(f"imu nested zip skip {zp.name}: {exc}")
     xtr_p = list(root.rglob("X_train.txt"))[0]
     xte_p = list(root.rglob("X_test.txt"))[0]
     ytr_p = list(root.rglob("y_train.txt"))[0]
@@ -475,13 +524,19 @@ def load_env():
     csv = list(root.rglob("AirQualityUCI.csv"))[0]
     import pandas as pd
     df = pd.read_csv(csv, sep=";", decimal=",")
-    df = df.replace(-200.0, np.nan).dropna()
+    df = df.dropna(axis=1, how="all")
+    df = df.replace(-200.0, np.nan)
     target = "CO(GT)"
     if target not in df.columns:
         raise RuntimeError(f"env target missing: {df.columns.tolist()}")
+    df[target] = pd.to_numeric(df[target], errors="coerce")
+    df = df[df[target].notna() & (df[target] >= 0)].copy()
     yv = df[target].astype(float).to_numpy()
     feats = df.drop(columns=[c for c in ["Date", "Time", target] if c in df.columns])
-    feats = feats.apply(pd.to_numeric, errors="coerce").fillna(0.0).astype(np.float32).to_numpy()
+    feats = feats.apply(pd.to_numeric, errors="coerce")
+    feats = feats.fillna(feats.median()).fillna(0.0).astype(np.float32).to_numpy()
+    if len(yv) < 100:
+        raise RuntimeError(f"env rows too few after cleaning: {len(yv)}")
     qs = np.quantile(yv[: int(len(yv) * 0.72)], [0.25, 0.5, 0.75])
     y = np.searchsorted(qs, yv)
     lags = []
@@ -535,26 +590,31 @@ def load_tactile():
         log("snapshot Tactilesensing-push")
         snapshot_download("GeorgiaTech/Tactilesensing-push", repo_type="dataset", local_dir=str(out))
     z = zarr.open(str(out / "tactile_trajectories.zarr"), mode="r")
-    state = z["data/state"][:1024]
-    action = z["data/action"][:1024].reshape(-1)
-    arr = np.asarray(state, dtype=np.float32)[:, 3978:4997]  # right/left/chest tactile sensors
+    action = np.asarray(z["data/action"][:]).reshape(-1)
+    vals = np.unique(action)
+    if len(vals) < 2:
+        raise RuntimeError(f"tactile action labels constant: {vals}")
+    # stratified sample across all action-label folders (3 classes: -1/0/1)
+    rng = np.random.default_rng(SEED)
+    sel = []
+    for v in vals:
+        idx = np.where(action == v)[0].copy()
+        rng.shuffle(idx)
+        sel.extend(idx[:260].tolist())
+    sel = sorted(sel)
+    state = np.asarray(z["data/state"][sel], dtype=np.float32)
+    # state layout: [3978 stacked RGB] + [right 416 + left 416 + chest 187 grayscale]
+    arr = state[:, 3978:4997]
     if arr.shape[1] < 1024:
         arr = np.pad(arr, ((0, 0), (0, 1024 - arr.shape[1])))
     arr = arr[:, :1024].reshape(len(arr), 64, 16).mean(axis=2)
-    # labels: discrete if plausible, else quartile
-    vals = np.round(action.astype(float), 4)
-    uniq = np.unique(vals)
-    if len(uniq) <= 10:
-        y = np.searchsorted(uniq, vals)
-    else:
-        y = np.searchsorted(np.quantile(vals, [0.25, 0.5, 0.75]), vals)
+    y = np.array([int(np.where(vals == action[i])[0][0]) for i in sel], dtype=np.int64)
     idx = np.arange(len(arr))
-    rng = np.random.default_rng(SEED)
     rng.shuffle(idx)
     n_train = int(len(idx) * 0.72)
     tr = _balanced_split(arr[idx[:n_train]], y[idx[:n_train]])
     te = _balanced_split(arr[idx[n_train:]], y[idx[n_train:]])
-    return tr[0], tr[1], te[0], te[1], [str(v) for v in (uniq if len(uniq) <= 10 else range(4))]
+    return tr[0], tr[1], te[0], te[1], [str(v) for v in vals]
 
 
 LOADERS = {
@@ -592,8 +652,8 @@ def _build_models(d_in: int, n_classes: int, hidden: int = 128, steps: int = 8):
     class LIF(nn.Module):
         def __init__(self):
             super().__init__()
-            self.decay = 0.85
-            self.th = 0.45
+            self.decay = LIF_DECAY
+            self.th = LIF_THRESHOLD
 
         def forward(self, x, mem):
             mem = self.decay * mem + x
@@ -637,12 +697,13 @@ def _build_models(d_in: int, n_classes: int, hidden: int = 128, steps: int = 8):
                 rate1 = rate1 + s1.mean()
                 rate2 = rate2 + s2.mean()
             logits = logits / self.steps
+            rate_mean = (rate1 + rate2) / (2 * self.steps)
             stats = {
-                "firing_rate": float(((rate1 + rate2) / (2 * self.steps)).detach().cpu()),
+                "firing_rate": float(rate_mean.detach().cpu()),
                 "layer1_firing_rate": float((rate1 / self.steps).detach().cpu()),
                 "layer2_firing_rate": float((rate2 / self.steps).detach().cpu()),
             }
-            return (logits, stats) if return_stats else logits
+            return (logits, stats, rate_mean) if return_stats else logits
 
     return Teacher(), SpikeNet()
 
@@ -676,6 +737,7 @@ def _train_one(name: str, Xtr, ytr, Xte, yte, epochs: int, hidden: int, steps: i
     with torch.no_grad():
         teacher_logits = teacher(xtr)
         teacher_soft = F.softmax(teacher_logits, dim=1)
+        teacher_train_acc = (teacher_logits.argmax(1) == ytr_t).float().mean().item()
         t_acc = (teacher(xte).argmax(1) == yte_t).float().mean().item()
 
     _, student_ce = _build_models(Xtr.shape[1], n_classes, hidden, steps)
@@ -685,34 +747,37 @@ def _train_one(name: str, Xtr, ytr, Xte, yte, epochs: int, hidden: int, steps: i
         perm = torch.randperm(n, device=device)
         for i in range(0, n, bs):
             idx = perm[i:i + bs]
-            loss = F.cross_entropy(student_ce(xtr[idx]), ytr_t[idx])
+            logits, _, fr = student_ce(xtr[idx], return_stats=True)
+            loss = F.cross_entropy(logits, ytr_t[idx]) + FIRING_BETA * (fr - FIRING_TARGET) ** 2
             opt.zero_grad(); loss.backward(); opt.step()
     student_ce.eval()
     with torch.no_grad():
-        ce_logits, ce_stats = student_ce(xte, return_stats=True)
+        ce_logits, ce_stats, _ = student_ce(xte, return_stats=True)
         ce_acc = (ce_logits.argmax(1) == yte_t).float().mean().item()
+        ce_train_acc = (student_ce(xtr).argmax(1) == ytr_t).float().mean().item()
 
     torch.manual_seed(SEED + 1)
     _, student_kd = _build_models(Xtr.shape[1], n_classes, hidden, steps)
     student_kd = student_kd.to(device)
     opt = torch.optim.Adam(student_kd.parameters(), lr=2e-3)
-    alpha = 0.5
-    temp = 2.0
+    alpha = KD_ALPHA
+    temp = KD_TEMP
     for ep in range(epochs):
         perm = torch.randperm(n, device=device)
         for i in range(0, n, bs):
             idx = perm[i:i + bs]
-            logits = student_kd(xtr[idx])
+            logits, _, fr = student_kd(xtr[idx], return_stats=True)
             ce = F.cross_entropy(logits, ytr_t[idx])
             kd = F.kl_div(F.log_softmax(logits / temp, dim=1),
                           F.softmax(teacher_logits[idx] / temp, dim=1),
                           reduction="batchmean") * (temp * temp)
-            loss = ce + alpha * kd
+            loss = ce + alpha * kd + FIRING_BETA * (fr - FIRING_TARGET) ** 2
             opt.zero_grad(); loss.backward(); opt.step()
     student_kd.eval()
     with torch.no_grad():
-        kd_logits, kd_stats = student_kd(xte, return_stats=True)
+        kd_logits, kd_stats, _ = student_kd(xte, return_stats=True)
         kd_acc = (kd_logits.argmax(1) == yte_t).float().mean().item()
+        kd_train_acc = (student_kd(xtr).argmax(1) == ytr_t).float().mean().item()
 
     gap = kd_acc - t_acc
     retention = kd_acc / max(t_acc, 1e-6)
@@ -723,8 +788,11 @@ def _train_one(name: str, Xtr, ytr, Xte, yte, epochs: int, hidden: int, steps: i
         "n_test": int(len(xte)),
         "classes": n_classes,
         "teacher_acc": round(float(t_acc), 4),
+        "teacher_train_acc": round(float(teacher_train_acc), 4),
         "student_ce_acc": round(float(ce_acc), 4),
+        "student_ce_train_acc": round(float(ce_train_acc), 4),
         "student_kd_acc": round(float(kd_acc), 4),
+        "student_kd_train_acc": round(float(kd_train_acc), 4),
         "acc_gap_vs_teacher": round(float(gap), 4),
         "distill_retention_vs_teacher": round(float(retention), 4),
         "firing_rate": round(float(kd_stats["firing_rate"]), 4),
@@ -754,13 +822,18 @@ def run_gate(modalities, per_class_note="120/50", epochs=80, hidden=128, steps=8
         try:
             Xtr, ytr, Xte, yte, classes = LOADERS[name]()
             log(f"{name}: train={Xtr.shape} test={Xte.shape} classes={classes} load={time.time()-t0:.1f}s")
-            row, w = _train_one(name, Xtr, ytr, Xte, yte, epochs, hidden, steps, device)
+            ep, hd, st = MODALITY_BUDGET.get(name, (epochs, hidden, steps))
+            row, w = _train_one(name, Xtr, ytr, Xte, yte, ep, hd, st, device)
+            row["epochs"] = ep
+            row["hidden"] = hd
+            row["steps"] = st
             row["load_and_train_s"] = round(time.time() - t0, 1)
             row["class_names"] = classes
             rows.append(row)
             all_weights[name] = w
-            log(f"{name}: teacher={row['teacher_acc']} student_kd={row['student_kd_acc']} "
-                f"gap={row['acc_gap_vs_teacher']} fire={row['firing_rate']} pass={row['gate_pass']}")
+            log(f"{name}: teacher={row['teacher_acc']} student_ce={row['student_ce_acc']} "
+                f"student_kd={row['student_kd_acc']} gap={row['acc_gap_vs_teacher']} "
+                f"fire={row['firing_rate']} pass={row['gate_pass']}")
         except Exception as exc:
             import traceback
             log(f"{name}: FAILED {type(exc).__name__}: {exc}")
@@ -783,6 +856,12 @@ def run_gate(modalities, per_class_note="120/50", epochs=80, hidden=128, steps=8
         "epochs": epochs,
         "hidden": hidden,
         "steps": steps,
+        "lif_threshold": LIF_THRESHOLD,
+        "lif_decay": LIF_DECAY,
+        "kd_alpha": KD_ALPHA,
+        "kd_temp": KD_TEMP,
+        "firing_target": FIRING_TARGET,
+        "firing_beta": FIRING_BETA,
         "seed": SEED,
         "elapsed_s": round(time.time() - (getattr(run_gate, "_start", time.time())), 1),
         "honesty": ("真实公开数据集 + 手工 64 维特征 + 小规模脉冲 LIF 分类器；"
@@ -801,7 +880,16 @@ def main() -> int:
     ap.add_argument("--steps", type=int, default=8)
     ap.add_argument("--modalities", default=",".join(MODALITIES))
     ap.add_argument("--max-modalities", type=int, default=0)
+    ap.add_argument("--kd-alpha", type=float, default=None)
+    ap.add_argument("--firing-beta", type=float, default=None)
+    ap.add_argument("--firing-target", type=float, default=None)
+    ap.add_argument("--seed", type=int, default=None)
     a = ap.parse_args()
+    global KD_ALPHA, FIRING_BETA, FIRING_TARGET, SEED
+    if a.kd_alpha is not None: KD_ALPHA = a.kd_alpha
+    if a.firing_beta is not None: FIRING_BETA = a.firing_beta
+    if a.firing_target is not None: FIRING_TARGET = a.firing_target
+    if a.seed is not None: SEED = a.seed
     run_gate._start = time.time()
     mods = [m.strip() for m in a.modalities.split(",") if m.strip()]
     rep, weights = run_gate(mods, epochs=a.epochs, hidden=a.hidden, steps=a.steps,
