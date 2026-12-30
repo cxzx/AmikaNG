@@ -647,8 +647,42 @@ def build_registry(config: dict, *, router=None) -> ToolRegistry:
             raise AgentError(f"命令执行超时（{timeout}s）") from exc
         return {"returncode": proc.returncode, "stdout": proc.stdout[-4000:], "stderr": proc.stderr[-2000:]}
 
+    def tool_write_code(args):
+        task = str(args.get("task") or "").strip()
+        if not task:
+            raise AgentError("task 为空")
+        language = str(args.get("language") or "python").strip().lower()
+        from . import selfcode as sc
+        code = sc.compose_code(task, language=language, name=str(args.get("name") or ""))
+        return {"ok": True, "task": task, "language": language, "code": code}
+
+    def tool_weather_now(args):
+        from .selfmodel import realtime
+        city = str(args.get("city") or "").strip()
+        return {"ok": True, **realtime.weather_query(city)}
+
+    def tool_computer_use(args):
+        from . import frontier_agents as fa
+        text = str(args.get("text") or "").strip()
+        if not text:
+            raise AgentError("text 为空")
+        return fa.run_screen_agent(text, execute=bool(args.get("execute", False)),
+                                   approved=bool(args.get("approved", False)),
+                                   pause_file=args.get("pause_file") or None)
+
     reg.register("get_time", "获取当前本地时间（可选 IANA 时区）",
                  {"type": "object", "properties": {"timezone": {"type": "string"}}}, tool_time)
+    reg.register("weather_now", "查询城市实时天气（Open-Meteo，无密钥；失败时不编造温度）",
+                 {"type": "object", "properties": {"city": {"type": "string", "description": "城市名，如 喀山/北京"}}}, tool_weather_now)
+    reg.register("write_code", "按任务写代码（自研 selfcode 模板合成 + AST 语法校验，支持 python/bash/javascript）",
+                 {"type": "object", "properties": {"task": {"type": "string"},
+                                                    "language": {"type": "string", "enum": ["python", "bash", "javascript"]},
+                                                    "name": {"type": "string"}}, "required": ["task"]}, tool_write_code)
+    reg.register("computer_use", "操作本机电脑：点击/双击/右键/拖动/滚动/输入文字/按键/打开应用/等待/停止；默认预演，真实输入需 execute=true，启动应用需 approved=true",
+                 {"type": "object", "properties": {"text": {"type": "string"},
+                                                    "execute": {"type": "boolean"},
+                                                    "approved": {"type": "boolean"},
+                                                    "pause_file": {"type": "string"}}, "required": ["text"]}, tool_computer_use)
     reg.register("calculate", "计算数学表达式，支持 sqrt/sin/cos/log/pi 等",
                  {"type": "object", "properties": {"expression": {"type": "string"}},
                   "required": ["expression"]}, tool_calc)
