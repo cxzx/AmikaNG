@@ -39,3 +39,10 @@
 - https://arxiv.org/html/2603.19519
 - https://arxiv.org/pdf/2610.11966
 - https://arxiv.org/pdf/2603.29353v3
+
+## 五、自研模型 generator 接入（同轮补齐）
+
+- 新增 `amika_ng/model_governance/self_model_generator.py`：`SelfModelIdeaGenerator` 只调用自研 `SelfModelBackend`（纯 NumPy `amika-tiny-1`，当前内置 248,928 参数），不接第三方云端模型；提示要求输出 JSON（title/hypothesis/approach/evaluation_plan/seed_ids），解析器兼容代码块，字段不全或非结构化输出会被筛选门禁拒绝。
+- `AutonomousLifecycle.self_creation_cycle(use_self_model=True)` 优先走自研模型生成；若模型候选没有 shortlisted，记录 `self_model_attempt` 与 `fallback="template_after_self_model_no_shortlist"`，再回退确定性模板组合，避免把空结果伪装成创造成功；CLI 增加 `--use-self-model`。
+- 真实运行实测（内置 `amika-tiny-1`，最大 80 token）：模型只输出 `{` 一个 token，`structured=false`，候选被门禁拒绝；随后模板回退得到 2 个 shortlisted 候选（未验证、未上线）。结论：钩子与回退链路已真实跑通，但当前小模型本体还不具备结构化创新生成能力，需等 80M/更强权重通过质量门禁后再评估模型生成质量。
+- 新增 `tests/test_self_model_generation.py` 4 项：结构化 JSON 接受并 shortlist、非结构化输出保留但拒绝、后端不可用回退模板、空输出拒绝。
