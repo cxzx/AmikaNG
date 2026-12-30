@@ -193,7 +193,9 @@ def _normalize_messages(messages):
                     if isinstance(part, dict):
                         typ = str(part.get("type") or "").lower()
                         if typ in ("image", "image_url", "input_image", "image_path",
-                                   "audio", "input_audio", "audio_url", "audio_path"):
+                                   "audio", "input_audio", "audio_url", "audio_path",
+                                   "video", "video_url", "video_path", "input_video",
+                                   "event", "input_event", "event_ids", "event_tokens"):
                             media_parts = True
                             break
             if not media_parts:
@@ -433,7 +435,8 @@ class GatewayHandler(BaseHTTPRequestHandler):
     def _message_has_media(m) -> bool:
         if not isinstance(m, dict):
             return False
-        for key in ("images", "image_paths", "image_path", "audio", "audio_path", "wav_path", "voice_path"):
+        for key in ("images", "image_paths", "image_path", "audio", "audio_path", "wav_path", "voice_path",
+                    "video", "video_path", "gif_path", "mp4_path", "events", "event", "event_tokens", "event_ids"):
             if m.get(key):
                 return True
         content = m.get("content")
@@ -442,7 +445,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 if isinstance(part, dict):
                     typ = str(part.get("type") or "").lower()
                     if typ in ("image", "image_url", "input_image", "image_path",
-                               "audio", "input_audio", "audio_url", "audio_path"):
+                               "audio", "input_audio", "audio_url", "audio_path",
+                               "video", "video_url", "video_path", "input_video",
+                               "event", "input_event", "event_ids", "event_tokens"):
                         return True
         return False
 
@@ -478,7 +483,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
                             if typ in ("text", "input_text") or (not typ and part.get("text")):
                                 parts.append({"type": "text", "text": str(part.get("text") or "")[:max(0, budget)]})
                             elif typ in ("image", "image_url", "input_image", "image_path",
-                                         "audio", "input_audio", "audio_url", "audio_path"):
+                                         "audio", "input_audio", "audio_url", "audio_path",
+                                         "video", "video_url", "video_path", "input_video",
+                                         "event", "input_event", "event_ids", "event_tokens"):
                                 parts.append(dict(part))
                         elif isinstance(part, str):
                             parts.append({"type": "text", "text": part[:max(0, budget)]})
@@ -486,7 +493,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 else:
                     item["content"] = text
                 for key in ("images", "image_paths", "image_path",
-                            "audio", "audio_path", "wav_path", "voice_path"):
+                            "audio", "audio_path", "wav_path", "voice_path",
+                            "video", "video_path", "gif_path", "mp4_path",
+                            "events", "event", "event_tokens", "event_ids"):
                     if m.get(key):
                         item[key] = m[key]
                 kept.append(item)

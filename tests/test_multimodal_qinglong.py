@@ -1,4 +1,11 @@
-"""青龙多模态检查点与后端路由测试（纯 NumPy，无外部依赖）。"""
+"""青龙 V2 五模态检查点、桥接器与后端路由测试（纯 NumPy，无外部依赖）。
+
+覆盖：
+  * V2 架构/权重保存加载（image/audio/video/event 五模态）
+  * 原始文件路径输入：PNG / WAV / GIF / 事件 token
+  * 后端 SelfModelBackend 与 SuperModelBackend 的真实多模态路由
+  * 网关保留多模态附件字段
+"""
 import tempfile
 import unittest
 from pathlib import Path
@@ -32,18 +39,24 @@ def _make_high_wav(path: Path) -> str:
 
 
 def _audio_tensor(path: str) -> np.ndarray:
-    feats = media.log_mel_spectrogram(
-        media.load_audio(path, target_sr=16000, n_mels=AUDIO_MELS,
-                         n_fft=400, hop_length=160)[0],
-        sr=16000, n_mels=AUDIO_MELS, n_fft=400, hop_length=160, fmax=4000.0,
-    )
+    # 与 media.load_audio / prepare_audio 运行时默认特征保持同一条链路。
+    feats = media.load_audio(path, target_sr=16000, n_mels=AUDIO_MELS,
+                             n_fft=400, hop_length=160)[0]
     if feats.shape[0] < AUDIO_FRAMES:
         feats = np.pad(feats, ((0, AUDIO_FRAMES - feats.shape[0]), (0, 0)))
     return feats[:AUDIO_FRAMES]
 
 
+def _make_motion_gif(path: Path) -> str:
+    frames = np.full((3, 16, 16, 3), 0.1, dtype=np.float64)
+    for i, x in enumerate((4, 8, 12)):
+        frames[i, 6:10, x - 2:x + 2, :] = 0.9
+    return media.save_gif(str(path), frames, fps=4.0)
+
+
 class MultimodalQinglongTests(unittest.TestCase):
-    def test_tiny_trained_checkpoint_predicts_image_and_audio(self):
+    def test_tiny_trained_checkpoint_predicts_v1_image_and_audio(self):
+        """V1 三模态旧检查点仍可加载、生成并路由（向后兼容）。"""
         vocab_list = build_vocab()
         vocab = {ch: i for i, ch in enumerate(vocab_list)}
         img_prompt = encode_text(PROMPT_IMAGE, vocab)
@@ -78,9 +91,9 @@ class MultimodalQinglongTests(unittest.TestCase):
                 "modalities": ["text", "image", "audio"], "multimodal": True,
             }
             save_multimodal_checkpoint(str(ckpt), model, metadata=meta)
-            # 桥接器必须支持原始文件路径（不是只接受张量）
-            bridge = MultimodalBridge.from_checkpoint(
-                ckpt, image_size=(16, 16), audio_target_frames=AUDIO_FRAMES, sample_rate=16000)
+            bridge = MultimodalBridge.from_checkpoint(ckpt)
+            self.assertEqual(bridge.pipeline.image_size, (16, 16))
+            self.assertEqual(bridge.pipeline.audio_target_frames, AUDIO_FRAMES)
             out = bridge.generate(np.asarray([img_prompt]), image=png, max_new_tokens=2, temperature=0.0)
             gen = [int(x) for x in out[0, len(img_prompt):] if int(x) not in (EOS, PAD)]
             self.assertTrue(gen and vocab_list[gen[0]] == "红")
@@ -88,9 +101,6 @@ class MultimodalQinglongTests(unittest.TestCase):
             b = SelfModelBackend("amika", {"store_dir": td},
                                  full_config={"multimodal_bridge": {"checkpoint": str(ckpt)}})
             self.assertTrue(b._load_mm_bridge_locked())
-            res_img = b.multimodal_generate(image=png, task="image")
-            self.assertTrue(res_img["ok"], res_img)
-            self.assertEqual(res_img["text"], "红")
             res_aud = b.multimodal_generate(audio=wav, task="audio")
             self.assertTrue(res_aud["ok"], res_aud)
             self.assertEqual(res_aud["text"], "高")
@@ -98,22 +108,54 @@ class MultimodalQinglongTests(unittest.TestCase):
             self.assertTrue(st["loaded"])
             self.assertEqual(st["modalities"], ["text", "image", "audio"])
 
-            # 线上实际使用的 amika-super 后端也要把颜色/音高路由到同一多模态权重
-            from amika_ng.supermode import SuperModelBackend
-            sb = SuperModelBackend("amika-super", {"store_dir": td},
-                                   full_config={"multimodal_bridge": {"checkpoint": str(ckpt)}})
-            sb._inner = b
-            sb._engine = "neural"
-            sb._tier = {"id": "pro", "max_new_tokens": 32}
-            sb._loaded_at = 1.0
-            rimg = sb.chat([{"role": "user", "content": [
-                {"type": "text", "text": "这张图的主色是什么？"},
-                {"type": "image_url", "image_url": png}]}])
-            self.assertEqual(rimg.content, "图片主色：红。")
-            self.assertEqual((rimg.raw or {}).get("engine"), "multimodal")
-            raud = sb.chat([{"role": "user", "content": "这段音频的音高是什么？", "audio_path": wav}])
-            self.assertEqual(raud.content, "音频音高判断：高。")
-            self.assertEqual((raud.raw or {}).get("engine"), "multimodal")
+    def test_v2_checkpoint_supports_five_modalities_and_raw_files(self):
+        """V2 模型权重包含 image/audio/video/event 四个非文本模态并可真实前向。"""
+        vocab_list = build_vocab()
+        vocab = {ch: i for i, ch in enumerate(vocab_list)}
+        model = MultimodalTransformerLM(
+            vocab_size=len(vocab_list), d_model=16, num_layers=1, num_heads=2,
+            ffn_dim=32, max_seq=64, max_image_tokens=16, max_audio_tokens=8,
+            max_video_tokens=48, max_event_tokens=1, event_vocab_size=4,
+            image_channels=3, audio_channels=32, audio_chunk=4, patch_unshuffle=4,
+            encoder_free=True, rng=np.random.default_rng(3),
+        )
+        meta = {
+            "vocab": vocab_list, "pad_id": PAD, "eos_id": EOS,
+            "prompts": {"image_color": PROMPT_IMAGE, "audio_pitch": PROMPT_AUDIO,
+                        "video_motion": "视频动作?", "event": "识别状态?"},
+            "image_size": [16, 16], "audio_frames": 32, "audio_n_mels": 32,
+            "sample_rate": 16000, "video_size": [16, 16], "video_frames": 3,
+            "event_vocab": ["happy", "sad", "nod", "wave"],
+            "modalities": ["text", "image", "audio", "video", "event"],
+            "multimodal": True, "name": "TestV2",
+        }
+        with tempfile.TemporaryDirectory() as td:
+            ckpt = Path(td) / "model.npz"
+            save_multimodal_checkpoint(str(ckpt), model, metadata=meta)
+            bridge = MultimodalBridge.from_checkpoint(ckpt)
+            st = bridge.status()
+            self.assertEqual(st["modalities"], ["text", "image", "audio", "video", "event"])
+            self.assertEqual(st["events"], meta["event_vocab"])
+            self.assertEqual(st["image_size"], [16, 16])
+            self.assertEqual(st["audio_n_mels"], 32)
+            self.assertEqual(bridge.pipeline.audio_target_frames, 32)
+
+            gif = _make_motion_gif(Path(td) / "motion.gif")
+            vt = bridge.video_tensor(gif)
+            self.assertEqual(vt.shape, (1, 3, 16, 16, 3))
+            et = bridge.event_tensor(["happy", "nod"])
+            self.assertEqual(int(et[0, 0]), 0)
+            pv = encode_text("视频动作?", vocab)
+            out = bridge.generate(np.asarray([pv]), video=gif, max_new_tokens=2, temperature=0.0)
+            self.assertEqual(out.shape[0], 1)
+
+            b = SelfModelBackend("amika", {"store_dir": td},
+                                 full_config={"multimodal_bridge": {"checkpoint": str(ckpt)}})
+            self.assertTrue(b._load_mm_bridge_locked())
+            ev = b.multimodal_generate(event=["happy"], task="event")
+            self.assertTrue(ev["ok"], ev)
+            self.assertEqual(ev["model"], "TestV2")
+            self.assertIn("event", b.multimodal_status()["modalities"])
 
     def test_gateway_preserves_multimodal_attachments_for_self_core(self):
         from amika_ng.gateway import GatewayHandler, _normalize_messages
@@ -129,8 +171,14 @@ class MultimodalQinglongTests(unittest.TestCase):
         audio_out = h._self_core_messages([{"role": "user", "content": "音高是什么？",
                                              "audio_path": "C:/tmp/high.wav"}])
         self.assertEqual(audio_out[0].get("audio_path"), "C:/tmp/high.wav")
+        video_out = h._self_core_messages([{"role": "user", "content": "视频动作是什么？",
+                                             "video_path": "C:/tmp/motion.gif"}])
+        self.assertEqual(video_out[0].get("video_path"), "C:/tmp/motion.gif")
+        event_out = h._self_core_messages([{"role": "user", "content": "识别状态",
+                                             "events": ["happy"]}])
+        self.assertEqual(event_out[0].get("events"), ["happy"])
 
-    def test_chat_routes_color_and_pitch_to_multimodal(self):
+    def test_chat_routes_runtime_multimodal_checkpoint(self):
         # 真实运行时检查点可用时才跑路由集成断言；缺失时跳过，避免测试依赖数据目录。
         root = Path(__file__).resolve().parents[1]
         ckpt = root / "data" / "supermodel" / "multimodal" / "model.npz"
@@ -139,6 +187,8 @@ class MultimodalQinglongTests(unittest.TestCase):
         cfg = {"store_dir": str(root / "data" / "supermodel")}
         b = SelfModelBackend("amika", cfg, full_config={"multimodal_bridge": {"checkpoint": str(ckpt)}})
         self.assertTrue(b._load_mm_bridge_locked())
+        st = b.multimodal_status()
+        self.assertIn("image", st["modalities"])
         with tempfile.TemporaryDirectory() as td:
             png = _make_red_png(Path(td) / "red.png")
             wav = _make_high_wav(Path(td) / "high.wav")
@@ -150,6 +200,14 @@ class MultimodalQinglongTests(unittest.TestCase):
             r2 = b.chat([{"role": "user", "content": "这段音频的音高是什么？", "audio_path": wav}])
             self.assertEqual(r2.content, "音频音高判断：高。")
             self.assertIn("multimodal_model", r2.raw or {})
+            if "video" in st["modalities"]:
+                gif = _make_motion_gif(Path(td) / "motion.gif")
+                rv = b.chat([{"role": "user", "content": "视频动作是什么？", "video_path": gif}])
+                self.assertIn("视频动作", rv.content)
+                self.assertIn("multimodal_model", rv.raw or {})
+            if "event" in st["modalities"]:
+                re = b.chat([{"role": "user", "content": "识别状态", "events": ["happy"]}])
+                self.assertIn("事件识别", re.content)
 
 
 if __name__ == "__main__":

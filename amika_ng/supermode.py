@@ -993,6 +993,64 @@ class SuperModelBackend:
                     out.append(str(val))
         return out
 
+    @staticmethod
+    def _extract_video_sources(messages) -> list[str]:
+        out: list[str] = []
+        for m in messages or []:
+            if not isinstance(m, dict):
+                continue
+            if str(m.get("role") or "").lower() not in ("user", "human"):
+                continue
+            c = m.get("content")
+            if isinstance(c, list):
+                for part in c:
+                    if not isinstance(part, dict):
+                        continue
+                    typ = str(part.get("type") or "").lower()
+                    if typ in ("video", "video_url", "video_path", "input_video"):
+                        val = (part.get("video") or part.get("url") or part.get("path")
+                               or part.get("video_url") or part.get("data"))
+                        if isinstance(val, dict):
+                            val = val.get("url") or val.get("path") or val.get("data")
+                        if val:
+                            out.append(str(val))
+            for key in ("video", "video_path", "gif_path", "mp4_path"):
+                val = m.get(key)
+                if isinstance(val, dict):
+                    val = val.get("url") or val.get("path")
+                if val:
+                    out.append(str(val))
+        return out
+
+    @staticmethod
+    def _extract_event_tokens(messages) -> list:
+        out: list = []
+        for m in messages or []:
+            if not isinstance(m, dict):
+                continue
+            if str(m.get("role") or "").lower() not in ("user", "human"):
+                continue
+            c = m.get("content")
+            if isinstance(c, list):
+                for part in c:
+                    if not isinstance(part, dict):
+                        continue
+                    typ = str(part.get("type") or "").lower()
+                    if typ in ("event", "input_event", "event_ids", "event_tokens"):
+                        val = (part.get("event") or part.get("events") or part.get("value")
+                               or part.get("data") or part.get("ids"))
+                        if val is not None:
+                            out.extend(val if isinstance(val, (list, tuple)) else [val])
+            for key in ("events", "event", "event_tokens", "event_ids"):
+                val = m.get(key)
+                if val is None or val == "" or val == []:
+                    continue
+                if isinstance(val, (list, tuple)):
+                    out.extend(val)
+                else:
+                    out.append(val)
+        return out
+
     def answer(self, user_text: str, *, max_new_tokens: Optional[int] = None,
                temperature: Optional[float] = None, seed: Optional[int] = None, **kw) -> dict:
         self._ensure_loaded()
@@ -1041,37 +1099,49 @@ class SuperModelBackend:
         del model, tools
         user_text, image_sources = self._extract_user_content(messages)
         audio_sources = self._extract_audio_sources(messages)
+        video_sources = self._extract_video_sources(messages)
+        event_tokens = self._extract_event_tokens(messages)
         self._ensure_loaded()
-        # 自研多模态权重：图像主色 / 音频音高直接走统一多模态检查点，
+        # 自研多模态权重：图像/音频/视频/事件直接走统一多模态检查点，
         # 不冒充 10M 文本权重本体能力，也不走通用视觉/语音工具冒充模型生成。
-        if audio_sources and not image_sources and re.search(r"(音高|音调|高音|低音|频率|pitch|tone)", user_text or "", re.I):
-            if self._inner is not None:
-                mm_out = self._inner.multimodal_generate(audio=audio_sources[0], task="audio")
+        def _mm_chat(mm_out, reply_text, flags):
+            out = {"text": reply_text, "raw_text": reply_text, "mean_logprob": 1.0, "sum_logprob": 0.0,
+                   "tokens": 0, "prompt_tokens": 0, "finish": "stop", "latency_ms": 1.0,
+                   "model": self.model_id, "engine": "multimodal"}
+            raw = {"source": "amika_super", "engine": "multimodal", "multimodal": True,
+                   "multimodal_model": mm_out, "event_output": mm_out.get("event_output"), **flags}
+            usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "mean_logprob": 1.0}
+            self._stats["requests"] += 1
+            return ChatResult(content=reply_text, finish_reason="stop", usage=usage,
+                              model=self.model_id, raw=raw)
+
+        if self._inner is not None:
+            if video_sources and not image_sources:
+                mm_out = self._inner.multimodal_generate(video=video_sources[0], task="video_motion")
                 if mm_out.get("ok"):
-                    reply_text = f"音频音高判断：{mm_out.get('text') or '无法判断'}。"
-                    out = {"text": reply_text, "raw_text": reply_text, "mean_logprob": 1.0, "sum_logprob": 0.0,
-                           "tokens": 0, "prompt_tokens": 0, "finish": "stop", "latency_ms": 1.0,
-                           "model": self.model_id, "engine": "multimodal"}
-                    raw = {"source": "amika_super", "engine": "multimodal", "multimodal": True,
-                           "multimodal_model": mm_out, "audio_mode": True}
-                    usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "mean_logprob": 1.0}
-                    self._stats["requests"] += 1
-                    return ChatResult(content=reply_text, finish_reason="stop", usage=usage,
-                                      model=self.model_id, raw=raw)
-        if image_sources and re.search(r"(主色|什么颜色|颜色|色彩|color)", user_text or "", re.I):
-            if self._inner is not None:
-                mm_out = self._inner.multimodal_generate(image=image_sources[0], task="image")
+                    return _mm_chat(mm_out, f"视频动作：{mm_out.get('text') or '无法判断'}。", {"video_mode": True})
+            if event_tokens and not image_sources and not audio_sources and not video_sources:
+                mm_out = self._inner.multimodal_generate(event=event_tokens, task="event")
                 if mm_out.get("ok"):
-                    reply_text = f"图片主色：{mm_out.get('text') or '无法判断'}。"
-                    out = {"text": reply_text, "raw_text": reply_text, "mean_logprob": 1.0, "sum_logprob": 0.0,
-                           "tokens": 0, "prompt_tokens": 0, "finish": "stop", "latency_ms": 1.0,
-                           "model": self.model_id, "engine": "multimodal"}
-                    raw = {"source": "amika_super", "engine": "multimodal", "multimodal": True,
-                           "multimodal_model": mm_out, "image_mode": True}
-                    usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "mean_logprob": 1.0}
-                    self._stats["requests"] += 1
-                    return ChatResult(content=reply_text, finish_reason="stop", usage=usage,
-                                      model=self.model_id, raw=raw)
+                    return _mm_chat(mm_out, f"事件识别：{mm_out.get('text') or '无法判断'}。", {"event_mode": True})
+            if audio_sources and not image_sources:
+                if re.search(r"(音高|音调|高音|低音|频率|pitch|tone)", user_text or "", re.I):
+                    mm_out = self._inner.multimodal_generate(audio=audio_sources[0], task="audio_pitch")
+                    if mm_out.get("ok"):
+                        return _mm_chat(mm_out, f"音频音高判断：{mm_out.get('text') or '无法判断'}。", {"audio_mode": True})
+                if re.search(r"(语音指令|指令|命令|说了什么|说了啥|语音内容|操作指令|打开|关闭|开始训练|报告进度)", user_text or "", re.I):
+                    mm_out = self._inner.multimodal_generate(audio=audio_sources[0], task="audio_command")
+                    if mm_out.get("ok") and mm_out.get("text"):
+                        return _mm_chat(mm_out, f"语音指令：{mm_out.get('text')}。", {"audio_command_mode": True})
+            if image_sources and re.search(r"(主色|什么颜色|颜色|色彩|color)", user_text or "", re.I):
+                mm_out = self._inner.multimodal_generate(image=image_sources[0], task="image_color")
+                if mm_out.get("ok"):
+                    return _mm_chat(mm_out, f"图片主色：{mm_out.get('text') or '无法判断'}。", {"image_mode": True})
+            if image_sources and re.search(r"(截图|界面|屏幕|状态|报错|错误|成功|警告|登录|代码|ui|screen|error|status)", user_text or "", re.I):
+                mm_out = self._inner.multimodal_generate(image=image_sources[0], task="image_screen")
+                if mm_out.get("ok"):
+                    return _mm_chat(mm_out, f"截图状态：{mm_out.get('text') or '无法判断'}。",
+                                    {"image_mode": True, "screenshot_mode": True})
         vision_results = []
         if image_sources:
             from . import vision_engine as VE
