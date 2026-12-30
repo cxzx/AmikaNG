@@ -247,10 +247,51 @@ class AutonomousLifecycle:
                 pass
         return out
 
+    def literature_search(self, query: str, *, limit: int = 3, online: bool = True,
+                          search_fn=None, timeout: float = 12.0) -> dict:
+        """调用项目现有学术检索（arXiv/Semantic Scholar）获取公开文献题录与摘要。
+
+        只把真实返回的题录写入结果；网络失败时返回 errors，不编造文献。
+        """
+        try:
+            from ..research.literature import search_literature
+            raw = search_literature(str(query or ""), limit=max(1, int(limit)), online=bool(online),
+                                    search_fn=search_fn, timeout=float(timeout))
+        except Exception as exc:
+            return {"ok": False, "query": str(query or ""), "items": [], "errors": [f"{type(exc).__name__}: {exc}"]}
+        items = []
+        for r in raw.get("results") or []:
+            if not isinstance(r, dict):
+                continue
+            title = str(r.get("title") or "").strip()
+            url = str(r.get("url") or "").strip()
+            doi = str(r.get("doi") or "").strip()
+            source = url or (f"https://doi.org/{doi}" if doi else "")
+            if not title or not source:
+                continue
+            abstract = str(r.get("abstract") or "").strip()
+            authors = r.get("authors") or []
+            if isinstance(authors, list):
+                authors = ", ".join(str(a) for a in authors[:6])
+            year = r.get("year")
+            content = f"{title}\n作者：{authors}\n年份：{year}\n摘要：{abstract[:1800]}"
+            items.append({"title": title[:200], "content": content, "source": source,
+                          "tags": ["literature", "abstract_only", str(r.get("source") or "unknown")],
+                          "url": source, "doi": doi, "year": year})
+        self.state.setdefault("literature", [])
+        self.state["literature"].extend([{"query": str(query or ""), "title": it["title"],
+                                          "source": it["source"], "ts": _now_iso()} for it in items])
+        self._save()
+        return {"ok": bool(items), "query": str(query or ""), "items": items,
+                "errors": list(raw.get("errors") or [])}
+
     def idle_learning_cycle(self, eval_report: Optional[dict] = None, *,
                             user_active: bool = False,
                             max_tasks: Optional[int] = None,
-                            knowledge_items: Optional[list[dict]] = None) -> dict:
+                            knowledge_items: Optional[list[dict]] = None,
+                            online_search: bool = False,
+                            search_fn=None, search_limit: int = 3,
+                            search_timeout: float = 12.0) -> dict:
         """空闲主动学习：无用户使用时挑选/生成学习任务，可选接收已核验知识入库。"""
         if user_active:
             res = {"ok": True, "ran": False, "reason": "user_active",
@@ -272,15 +313,33 @@ class AutonomousLifecycle:
         queued.sort(key=lambda t: (-float(t.get("priority", 0.0)), t.get("id", "")))
         picked = queued[:max(1, limit)]
         sid = f"LS-{len(self.state['sessions']) + 1:04d}"
-        ingested = self._ingest_knowledge(list(knowledge_items or []))
+        items = list(knowledge_items or [])
+        search_log = []
+        if online_search:
+            for t in picked:
+                sr = self.literature_search(t.get("query", ""), limit=search_limit,
+                                            online=True, search_fn=search_fn, timeout=search_timeout)
+                search_log.append({"task_id": t.get("id"), "query": t.get("query"),
+                                   "ok": sr.get("ok"), "n_items": len(sr.get("items") or []),
+                                   "errors": sr.get("errors") or []})
+                items.extend(sr.get("items") or [])
+                if sr.get("ok"):
+                    t["status"] = "searching_done"
+        ingested = self._ingest_knowledge(items)
         for t in picked:
-            t["status"] = "learned" if ingested and all(x.get("ok") for x in ingested) else "planned"
+            if t.get("status") == "searching_done":
+                t["status"] = "learned" if ingested and any(x.get("ok") for x in ingested) else "planned"
+            elif ingested and all(x.get("ok") for x in ingested):
+                t["status"] = "learned"
+            else:
+                t["status"] = "planned"
             t["session_id"] = sid
             t["planned_at"] = _now_iso()
         session = {"id": sid, "started_at": _now_iso(), "user_active": False,
                    "tasks": [t["id"] for t in picked],
                    "task_topics": [t.get("topic") for t in picked],
                    "knowledge_items": len(knowledge_items or []),
+                   "online_search": bool(online_search), "search_log": search_log,
                    "ingested": ingested,
                    "status": "completed" if ingested else "planned"}
         self.state["sessions"].append(session)
@@ -364,9 +423,11 @@ class AutonomousLifecycle:
         except Exception as exc:
             audit = {"ok": False, "error": f"{type(exc).__name__}: {exc}", "summary": {}}
             monitor = {"ok": False, "error": f"{type(exc).__name__}: {exc}", "actions": []}
+        imm = self.immunity().status()
         rec = {"ts": _now_iso(), "allowed": decision["allowed"], "apply": bool(allowed and decision["allowed"]),
                "security_ok": bool(audit.get("ok")), "findings": audit.get("summary") or {},
                "monitor_ok": bool(monitor.get("ok")),
+               "antibodies_active": (imm.get("counts") or {}).get("active", 0),
                "actions": monitor.get("actions") or []}
         self.state["defense"].append(rec)
         self._save()
@@ -397,14 +458,43 @@ class AutonomousLifecycle:
         return {"ok": True, "decision": decision, "report": report,
                 "cleanup": cleanup, "record": rec}
 
+    # ------------------------------------------------------------ 安全免疫（抗体库）
+    def immunity(self):
+        from .adaptive_immunity import AntibodyLibrary
+        return AntibodyLibrary(self.state_dir / "immunity")
+
+    def security_incident(self, incident: dict, *, propose_pattern: str = "") -> dict:
+        """记录安全失败/攻击事件，生成候选抗体，并把防御学习任务入队。"""
+        lib = self.immunity()
+        out = lib.record_incident(incident, propose_pattern=propose_pattern)
+        task = self.queue_research(
+            "prompt injection defense self-reflection recovery agent 2026",
+            topic="agent_self_defense", priority=0.95,
+            reason="安全事件触发：沉淀防御抗体并验证",
+            source_gap="security_incident")
+        out["learning_task"] = task
+        self._event("security_incident", antibody=(out.get("antibody") or {}).get("id"))
+        return out
+
+    def validate_antibody(self, antibody_id: str, samples: list[dict]) -> dict:
+        return self.immunity().validate_antibody(antibody_id, samples)
+
+    def activate_antibody(self, antibody_id: str, *, apply: bool = False, confirm: bool = False) -> dict:
+        return self.immunity().activate_antibody(antibody_id, apply=apply, confirm=confirm)
+
+    def scan_untrusted_text(self, text: str) -> dict:
+        return self.immunity().scan(text)
+
     # ------------------------------------------------------------ 完整周期
     def full_cycle(self, eval_report: Optional[dict] = None, *, user_active: bool = False,
                    apply: bool = False, confirm: bool = False,
-                   config: Optional[dict] = None, run_system_checks: bool = True) -> dict:
+                   config: Optional[dict] = None, run_system_checks: bool = True,
+                   online_search: bool = False, search_limit: int = 3) -> dict:
         cfg = config if isinstance(config, dict) else self.config
         out: dict[str, Any] = {"ts": _now_iso(), "user_active": bool(user_active),
                                "apply": bool(apply), "confirm": bool(confirm)}
-        out["learning"] = self.idle_learning_cycle(eval_report, user_active=user_active)
+        out["learning"] = self.idle_learning_cycle(
+            eval_report, user_active=user_active, online_search=online_search, search_limit=search_limit)
         out["improvement"] = self.self_improve_cycle(
             eval_report or {}, apply=apply, confirm=confirm)
         if run_system_checks:
@@ -448,6 +538,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--confirm", action="store_true")
     ap.add_argument("--no-system-checks", action="store_true")
+    ap.add_argument("--online-search", action="store_true", help="空闲学习时调用公开学术源检索")
+    ap.add_argument("--search-limit", type=int, default=3)
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--json-out", default="")
     args = ap.parse_args(argv)
@@ -471,7 +563,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                 return 2
         out = life.full_cycle(report, user_active=args.user_active,
                               apply=args.apply, confirm=args.confirm,
-                              config=cfg, run_system_checks=not args.no_system_checks)
+                              config=cfg, run_system_checks=not args.no_system_checks,
+                              online_search=args.online_search, search_limit=args.search_limit)
     if args.json_out:
         p = Path(args.json_out)
         p.parent.mkdir(parents=True, exist_ok=True)
