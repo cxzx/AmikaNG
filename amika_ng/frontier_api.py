@@ -33,3 +33,12 @@ def openfuse_run(goal: str, steps: Optional[list[dict]] = None) -> dict[str, Any
     runner = OpenFuseRunner({"echo": lambda **kw: kw.get("text", ""), "time": lambda **kw: _t.strftime("%H:%M:%S")})
     runner.add_task(goal, steps=steps or [{"tool": "time"}, {"tool": "echo", "args": {"text": f"完成: {goal}"}}])
     return runner.run_next()
+
+
+def computer_use(text: str = "", execute: bool = False, approved: bool = False) -> dict[str, Any]:
+    """自然语言电脑操作入口：点击/双击/右键/拖动/滚动/输入/按键/打开/等待/停止。
+
+    默认预演（execute=False）；真实输入需显式 execute=True；打开应用或高风险动作需 approved=True。
+    """
+    from .frontier_agents import run_screen_agent
+    return run_screen_agent(text, execute=bool(execute), approved=bool(approved))

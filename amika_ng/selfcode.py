@@ -570,6 +570,88 @@ def timestamp_to_iso(ts):
     """Unix 时间戳 → UTC ISO 字符串。"""
     return datetime.fromtimestamp(float(ts), tz=timezone.utc).isoformat(timespec="seconds")
 '''},
+    {"key": "fib", "keywords": ["斐波那契", "fibonacci", "fib"], "imports": [], "code": '''def fibonacci(n, memo=None):
+    """返回第 n 个斐波那契数（迭代实现，n 从 0 开始）。"""
+    n = int(n)
+    if n < 0:
+        raise ValueError("n 必须 >= 0")
+    if memo is not None:
+        if n in memo:
+            return memo[n]
+        val = n if n < 2 else fibonacci(n - 1, memo) + fibonacci(n - 2, memo)
+        memo[n] = val
+        return val
+    a, b = 0, 1
+    for _ in range(n):
+        a, b = b, a + b
+    return a
+
+
+def fibonacci_list(count):
+    """返回前 count 个斐波那契数。"""
+    out, a, b = [], 0, 1
+    for _ in range(max(0, int(count))):
+        out.append(a)
+        a, b = b, a + b
+    return out
+'''},
+    {"key": "bubble", "keywords": ["冒泡", "bubble"], "imports": [], "code": '''def bubble_sort(items):
+    """冒泡排序（原地稳定排序，返回列表）。"""
+    arr = list(items)
+    n = len(arr)
+    for i in range(n - 1):
+        swapped = False
+        for j in range(n - 1 - i):
+            if arr[j] > arr[j + 1]:
+                arr[j], arr[j + 1] = arr[j + 1], arr[j]
+                swapped = True
+        if not swapped:
+            break
+    return arr
+'''},
+    {"key": "factorial", "keywords": ["阶乘", "factorial"], "imports": [], "code": '''def factorial(n):
+    """返回 n 的阶乘（n 为非负整数）。"""
+    n = int(n)
+    if n < 0:
+        raise ValueError("n 必须 >= 0")
+    result = 1
+    for i in range(2, n + 1):
+        result *= i
+    return result
+'''},
+    {"key": "prime", "keywords": ["质数", "素数", "prime"], "imports": [], "code": '''def is_prime(n):
+    """判断 n 是否为质数。"""
+    n = int(n)
+    if n < 2:
+        return False
+    if n in (2, 3):
+        return True
+    if n % 2 == 0 or n % 3 == 0:
+        return False
+    i = 5
+    while i * i <= n:
+        if n % i == 0 or n % (i + 2) == 0:
+            return False
+        i += 6
+    return True
+'''},
+    {"key": "binary_search", "keywords": ["二分查找", "二分搜索", "binary search"], "imports": [], "code": '''def binary_search(items, target):
+    """在升序序列中二分查找 target，返回下标或 -1。"""
+    lo, hi = 0, len(items) - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if items[mid] == target:
+            return mid
+        if items[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return -1
+'''},
+    {"key": "reverse", "keywords": ["反转字符串", "字符串反转", "reverse string"], "imports": [], "code": '''def reverse_string(text):
+    """返回字符串的反转结果。"""
+    return str(text)[::-1]
+'''},
 ]
 
 
