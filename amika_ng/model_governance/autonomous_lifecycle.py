@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import tempfile
@@ -254,7 +255,17 @@ class AutonomousLifecycle:
         只把真实返回的题录写入结果；网络失败时返回 errors，不编造文献。
         """
         try:
-            from ..research.literature import search_literature
+            try:
+                from ..research.literature import search_literature
+            except Exception:
+                # 某些精简部署缺少 research 包的其它子模块；literature.py 本身仅依赖标准库，直接按文件加载。
+                lit_path = Path(__file__).resolve().parents[1] / "research" / "literature.py"
+                spec = importlib.util.spec_from_file_location("amika_literature_standalone", lit_path)
+                if spec is None or spec.loader is None:
+                    raise ImportError(f"cannot load {lit_path}")
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                search_literature = mod.search_literature
             raw = search_literature(str(query or ""), limit=max(1, int(limit)), online=bool(online),
                                     search_fn=search_fn, timeout=float(timeout))
         except Exception as exc:
