@@ -6,7 +6,7 @@
 ## 1. 口径与硬约束
 
 1. **真实参数量以 78.5M 为准**：文档、日志、汇报统一写「目标口径 78.5M（精确值以模型实例 `sum(p.numel() for p in model.parameters())` 实测打印为准）」，不用「80M」四舍五入值冒充实测参数量。
-2. **精度策略**：混合精度用 BF16（T4 支持 BF16，若实测不支持则回退 FP16+GradScaler，待验证）；**LM head 计算保持 FP32**（输出 logits 在交叉熵前 `.float()`），降低 logits 溢出与 loss spike 风险。
+2. **精度策略**：Kaggle Tesla T4 是 Turing 架构，不支持 BF16 硬件加速，**T4 统一用 FP16 autocast + GradScaler**；BF16 仅在 Ampere+（如 A100/RTX30 系）且 `torch.cuda.is_bf16_supported()` 为真时使用。**LM head 计算保持 FP32**（输出 logits 在交叉熵前 `.float()`），降低 logits 溢出与 loss spike 风险。
 3. **续训不丢状态**：checkpoint 同时保存 `model`、`optimizer`、`lr_scheduler`、`scaler`（若启用）、`step`、`rng`（python/numpy/torch/cuda）与 `args` 快照。
 4. **不冒充已训练权重**：骨架只做续训/训练执行，启动时必须从指定 `--init_ckpt` 或 `--resume` 加载，禁止随机初始化后直接宣称「续训完成」。
 
@@ -18,15 +18,15 @@
 | d_model | 768 | 候选（待验证）；以实际模型 config 为准，不一致则拒绝启动 |
 | 层数 n_layer | 12 | 候选（待验证） |
 | head_dim / n_head | 64 / 12 | 12×64=768，与 d_model 对齐（待验证） |
-| FFN 维度 | 3072（4×d_model） | 候选（待验证）；若 SwiGLU 需按实际 hidden 维度核对 |
+| FFN 维度 | 2048（SwiGLU 实际 hidden） | 与候选权重和 `80m_gate.py` 一致；旧版写的 3072 已修正 |
 | seq_len | 1024 | 候选（待验证），OOM 先降 512 |
 | micro_batch | 8 | 单卡候选（待验证）；OOM 按 8→4→2 降档 |
 | grad_accum | 16 | 等效 batch=128 序列（待验证），降 micro_batch 时同比放大保持等效 batch |
 | lr | 3e-4（续训可降至 1.5e-4） | 待验证，续训优先用较低 lr 稳曲线 |
-| warmup_steps | 总步数 3%（下限 100 步） | 待验证，线性 warmup + cosine 衰减 |
+| warmup / 调度 | WSD：A 阶段 warmup 90 + stable 300 + decay 210；B 阶段 warmup 60 + stable 240 + decay 300 | 与 `data/supermodel_80m/curriculum_80m.json` v2 一致；每阶段 600 步，共 1200 步 |
 | grad_clip | 1.0 | 全局梯度范数裁剪阈值；告警阈值另设 5.0 |
 | LM head 精度 | FP32（`logits.float()`） | 硬约束，不随 autocast 降为 BF16 |
-| 混合精度 | BF16 autocast | 待验证；FP16 兜底时才启用 GradScaler |
+| 混合精度 | T4：FP16 autocast + GradScaler；Ampere+：BF16 | T4 不支持 BF16 硬件加速 |
 | checkpoint 间隔 | 每 500 step 且至少保留最近 3 个 | 待验证，另存 `last.pt` 供快速续训 |
 | 监控间隔 | 每 10 step 记 loss/lr/grad_norm；每 50 step 记显存 | 显存用 `torch.cuda.max_memory_allocated()` |
 
@@ -77,6 +77,7 @@ def good_to_save(hist, step):
 
 def train(model, batches, opt, sched, cfg, start_step=0, out_dir="ckpt"):
     os.makedirs(out_dir, exist_ok=True)
+    # T4：use_bf16 为 False，必须改用 torch.cuda.amp.GradScaler + autocast(dtype=torch.float16)
     use_bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
     opt.zero_grad(set_to_none=True)
     hist, step, micro, rollbacks = [], start_step, 0, 0

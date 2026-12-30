@@ -1,10 +1,16 @@
 # -*- coding: utf-8 -*-
 """青龙 80M 质量门禁：输入 model.npz + meta，输出 pass/fail 与逐项证据。
+
 用法：python scripts/80m_gate.py --model data/supermodel/model.npz --stage 10m --json
 """
-import argparse, json, sys
+import argparse
+import json
+import math
+import sys
 from pathlib import Path
+
 import numpy as np
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -26,7 +32,34 @@ def expected_shapes(c):
     return out
 
 
-def evaluate(path, stage):
+def wilson_lower(success, total, z=1.96):
+    if total <= 0:
+        return 0.0
+    p = success / total
+    den = 1.0 + z * z / total
+    center = p + z * z / (2.0 * total)
+    margin = z * math.sqrt((p * (1.0 - p) + z * z / (4.0 * total)) / total)
+    return max(0.0, (center - margin) / den)
+
+
+def parse_ratio(value):
+    """解析 '9/10' / {'pass':9,'total':10} / 0.9 为 (success,total) 或 None。"""
+    if isinstance(value, str) and "/" in value:
+        a, b = value.split("/", 1)
+        try:
+            return int(a), int(b)
+        except ValueError:
+            return None
+    if isinstance(value, dict):
+        k = int(value.get("pass", value.get("success", 0)) or 0)
+        n = int(value.get("total", value.get("n", 0)) or 0)
+        return (k, n) if n > 0 else None
+    if isinstance(value, (int, float)) and 0 <= value <= 1:
+        return int(round(value * 100)), 100
+    return None
+
+
+def evaluate(path, stage, data_audit_path=None):
     p = Path(path)
     ev = []
     if not p.exists():
@@ -48,17 +81,77 @@ def evaluate(path, stage):
                "detail": f"missing_or_bad={shape_issues[:5]} extra={extra[:5]}"})
     finite = all(bool(np.isfinite(v).all()) for v in arrays.values())
     ev.append({"name": "weights_finite", "ok": finite, "detail": "all finite" if finite else "NaN/Inf detected"})
+
+    zero_tensors = [k for k, v in arrays.items() if not np.any(v)]
+    zero_params = int(sum(arrays[k].size for k in zero_tensors))
+    zero_frac = zero_params / max(1, actual_params)
+    ev.append({"name": "nonzero_weight_fraction", "ok": True,
+               "detail": f"nonzero_params={actual_params - zero_params} total={actual_params} zero_tensors={len(zero_tensors)} zero_fraction={zero_frac:.4f}"})
+    if stage == "80m":
+        ev.append({"name": "no_zero_output_layers", "ok": zero_frac <= 0.02,
+                   "detail": f"zero_fraction={zero_frac:.4f} threshold<=0.02 zero_tensors={zero_tensors[:8]}"})
+
     trained = meta.get("trained", True) is not False and int(meta.get("steps", 0) or 0) > 0
-    ev.append({"name": "is_trained_not_candidate", "ok": bool(trained),
-               "detail": f"trained={meta.get('trained', 'unset')} steps={meta.get('steps', 0)} note={meta.get('note', '')[:80]}"})
+    if stage == "80m":
+        trained = meta.get("trained") is True and int(meta.get("steps", 0) or 0) >= 1200
+        ev.append({"name": "is_trained_not_candidate", "ok": bool(trained),
+                   "detail": f"trained={meta.get('trained')} steps={meta.get('steps', 0)} required trained=true steps>=1200"})
+    else:
+        ev.append({"name": "is_trained_not_candidate", "ok": bool(trained),
+                   "detail": f"trained={meta.get('trained', 'unset')} steps={meta.get('steps', 0)} note={meta.get('note', '')[:80]}"})
     vl = meta.get("val_loss")
     vl_ok = isinstance(vl, (int, float)) and np.isfinite(vl) and vl <= (0.90 if stage == "10m" else 0.86)
     ev.append({"name": "val_loss_gate", "ok": bool(vl_ok), "detail": f"val_loss={vl} threshold<={0.90 if stage=='10m' else 0.86}"})
     ta = meta.get("token_acc")
     ta_ok = isinstance(ta, (int, float)) and np.isfinite(ta) and ta >= 0.75
     ev.append({"name": "token_acc_gate", "ok": bool(ta_ok), "detail": f"token_acc={ta} threshold>=0.75"})
-    # 观察项：旧任务保持率、生成探针（有则检查，缺则记 observe 不单独否决）
+
+    # 观察项：旧任务保持率、生成探针
     obs = {"old_task_retention": meta.get("old_task_retention"), "clean": meta.get("clean"), "pass": meta.get("pass")}
+    if stage == "80m":
+        # 1) 80M 数据审计：防泄露、近重复、数据量不足
+        da_path = Path(data_audit_path) if data_audit_path else ROOT / "data/supermodel_80m/data_audit.json"
+        if da_path.exists():
+            da = json.loads(da_path.read_text(encoding="utf-8"))
+            leak_ok = int(da.get("exact_train_val_leak", 1)) == 0
+            near_ok = float(da.get("val_near_dup_5gram_rate", 1.0)) <= 0.30
+            size_ok = bool(da.get("data_adequate_1x", False))
+            ev.append({"name": "data_audit_leak", "ok": leak_ok,
+                       "detail": f"exact_train_val_leak={da.get('exact_train_val_leak')}"})
+            ev.append({"name": "data_audit_near_dup", "ok": near_ok,
+                       "detail": f"val_near_dup_5gram_rate={da.get('val_near_dup_5gram_rate')} threshold<=0.30"})
+            ev.append({"name": "data_size_vs_params", "ok": size_ok,
+                       "detail": f"total_tokens={da.get('total_tokens')} params={da.get('params_80m')} tokens_per_param={da.get('tokens_per_param_80m')} threshold>=1.0"})
+        else:
+            ev.append({"name": "data_audit_exists", "ok": False, "detail": f"missing {da_path}"})
+
+        # 2) 生成探针：优先 eval_chat_normalize，兼容 probe_gate
+        probe = meta.get("eval_chat_normalize") or meta.get("probe_gate")
+        clean_pair = parse_ratio((probe or {}).get("clean")) if isinstance(probe, dict) else None
+        pass_pair = parse_ratio((probe or {}).get("pass")) if isinstance(probe, dict) else None
+        if clean_pair and pass_pair and clean_pair[1] == pass_pair[1]:
+            tot = clean_pair[1]; ck = clean_pair[0]; pk = pass_pair[0]
+            cl = wilson_lower(ck, tot); pl = wilson_lower(pk, tot)
+            probe_ok = tot >= 12 and ck / tot >= 0.90 and pk / tot >= 0.80 and cl >= 0.60 and pl >= 0.50
+            ev.append({"name": "generation_probe_gate", "ok": bool(probe_ok),
+                       "detail": f"clean={ck}/{tot} pass={pk}/{tot} clean_lower95={cl:.3f} pass_lower95={pl:.3f} n>=12 clean>=0.90 pass>=0.80"})
+        else:
+            ev.append({"name": "generation_probe_gate", "ok": False, "detail": f"missing/invalid probe counts: {probe}"})
+
+        # 3) 旧任务保持率
+        ret = meta.get("old_task_retention")
+        if isinstance(ret, dict):
+            ret = ret.get("retention", ret.get("pass_rate"))
+        ret_ok = isinstance(ret, (int, float)) and np.isfinite(ret) and ret >= 0.75
+        ev.append({"name": "old_task_retention_gate", "ok": bool(ret_ok),
+                   "detail": f"old_task_retention={ret} threshold>=0.75"})
+
+        # 4) 多顺序持续学习报告
+        cor = meta.get("continual_order_report")
+        cor_ok = isinstance(cor, dict) and cor.get("status") == "ok" and int(cor.get("n_orders", 0) or 0) >= 2 and cor.get("order_sensitive") is False
+        ev.append({"name": "continual_order_gate", "ok": bool(cor_ok),
+                   "detail": f"status={cor.get('status') if isinstance(cor, dict) else None} n_orders={cor.get('n_orders') if isinstance(cor, dict) else None} order_sensitive={cor.get('order_sensitive') if isinstance(cor, dict) else None}"})
+
     passed = all(x["ok"] for x in ev)
     return {"pass": passed, "stage": stage, "model": str(p), "checks": ev, "observe": obs,
             "rollback": "若失败：停止使用该权重，将 meta.json 的 model_path 指回 D:/AmikaNG/data/supermodel/model.npz 并重启网关；禁止用候选权重覆盖线上。"}
@@ -68,12 +161,14 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=str(ROOT / "data" / "supermodel" / "model.npz"))
     ap.add_argument("--stage", choices=["10m", "80m"], default="10m")
+    ap.add_argument("--data-audit", default="")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    r = evaluate(a.model, a.stage)
+    r = evaluate(a.model, a.stage, a.data_audit or None)
     if a.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     else:
         print(("PASS" if r["pass"] else "FAIL"), r["stage"], r["model"])
-        for c in r["checks"]: print(" ", "OK" if c["ok"] else "FAIL", c["name"], "-", c["detail"])
+        for c in r["checks"]:
+            print(" ", "OK" if c["ok"] else "FAIL", c["name"], "-", c["detail"])
     raise SystemExit(0 if r["pass"] else 2)

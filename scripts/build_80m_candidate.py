@@ -18,6 +18,7 @@ def main():
     cand = out_dir / "model.npz"
     arrs = {k: v.astype(np.float32) for k, v in params.items()}
     meta = dict(NEW_80M_CFG)
+    meta["rope_base"] = report["to"]["rope_base"]
     meta.update({"n_kv_heads": 6, "candidate": True, "trained": False,
                  "source": str(src), "note": "10M→80M candidate init only; not accepted"})
     arrs["__meta__"] = np.array(json.dumps(meta, ensure_ascii=False))

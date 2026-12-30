@@ -1,23 +1,33 @@
-# T234 青龙 80M｜质量门禁与回归回滚标准
+# T234 青龙 80M｜质量门禁与回归回滚标准 v2
 
-实现：`scripts/80m_gate.py`；实测输出：`data/supermodel_80m/gate_10m.json`、`data/supermodel_80m/gate_80m_candidate.json`。
+实现：`scripts/80m_gate.py`；实测输出：`data/supermodel_80m/gate_10m.json`、`data/supermodel_80m/gate_80m_candidate.json`。  
+2026-12-30 起，80M 数据审计、生成探针、旧任务保持率、多顺序持续学习从观察项升级为硬门禁。
 
-## 必须通过项（硬门禁）
-1. 参数量：10M=10,067,328；80M=78,536,448；两者均由 npz 实际数组尺寸求和得出。
+## 硬门禁（全部通过才可上线）
+
+1. 参数量：10M=10,067,328；80M=78,536,448；由 npz 实际数组尺寸求和。
 2. 结构：d_model/n_layers/n_heads/n_kv_heads/d_ff/max_seq 与档位配置完全一致（10M: 384/6/8/4/1024/320；80M: 768/12/12/6/2048/1024）。
-3. 权重可加载：所有期望键存在、shape 无缺失/多余，且全部有限（无 NaN/Inf）。
-4. 不是候选/空壳：80M 候选必须 `trained != False` 且 `steps > 0`；10M v3 实测是600步续训检查点，通过。
-5. 指标：`val_loss` 必须存在且 ≤0.90（10M）/ ≤0.86（80M）；`token_acc` ≥0.75。
-6. 反作弊：门禁不读取任何评测答案；不得把检索/后处理结果写入权重或冒充模型本体；中间 checkpoint 必须带 step 元信息，未验收的候选带 `candidate=true`、`trained=false`，直接判失败。
+3. 权重可加载：期望键无缺失/多余、shape 一致、全部有限。
+4. 非候选/非空壳：80M 必须显式 `trained=true` 且 `steps>=1200`；零输出层参数占比 `<=2%`（防止插入层 wo/w2 未训练仍为零）。
+5. 指标：`val_loss <=0.90`（10M）/ `<=0.86`（80M）；`token_acc >=0.75`。
+6. 数据审计（80M）：`exact_train_val_leak==0`；`val_near_dup_5gram_rate<=0.30`；`tokens>=1× params`（`data_adequate_1x=true`）。
+7. 生成探针（80M）：至少 12 条，`clean>=90%`、`pass>=80%`，且 Wilson 95% 置信下界 `clean_lower>=0.60`、`pass_lower>=0.50`。
+8. 旧任务保持率（80M）：`old_task_retention>=0.75`。
+9. 多顺序持续学习（80M）：`continual_order_report.status=="ok"`、`n_orders>=2`、`order_sensitive==false`。
+10. 反作弊：门禁不读取评测答案；不得把检索/后处理结果写入权重或冒充模型本体；候选必须带 `candidate=true`、`trained=false`。
 
 ## 观察项（报告但不单独否决）
-- 旧任务保持率（目标 ≥0.8）、生成探针 clean/pass（10M 证据：clean 10/10、pass 9/10）。80M 尚无该数据，不能写成已达标。
 
-## 实测样例
-- 10M v3：**PASS**。7 项全通过：params=10,067,328、结构一致、shape 完整、全有限、steps=600、val_loss=0.8595、token_acc=0.8242。
-- 80M 候选：**FAIL**。结构、参数量、shape、有限性通过；因 `trained=False, steps=0`、缺 val_loss/token_acc 被拒，符合“候选不得上线”。
+- 非零权重/总权重、零输出张量列表；
+- 10M 的旧任务保持率与生成探针（10M 证据：clean 10/10、pass 9/10；不作为 80M 达标证据）。
+
+## 实测样例（2026-12-30）
+
+- 10M v3：**PASS**。参数量/结构/shape/有限性/非候选/val_loss=0.8595/token_acc=0.8242 全部通过。
+- 80M 候选：**FAIL**。结构、参数量、shape、有限性通过；因 `trained=false, steps=0`、零输出层占比 16.52%、缺 val_loss/token_acc、数据近重复 71.43%、tokens/param 0.0062、缺探针/保持率/多顺序报告被拒，符合“候选不得上线”。
 
 ## 回滚命令
+
 ```powershell
 # 线上 meta.json 的 model_path 必须指回 10M v3；禁止候选覆盖
 python -c "import json,pathlib; p=pathlib.Path(r'D:/AmikaNG/data/supermodel/meta.json'); m=json.loads(p.read_text(encoding='utf-8')); m['model_path']=r'D:/AmikaNG/data/supermodel/model.npz'; p.write_text(json.dumps(m,ensure_ascii=False,indent=2),encoding='utf-8')"
