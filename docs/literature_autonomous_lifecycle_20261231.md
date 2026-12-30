@@ -58,3 +58,11 @@
 - https://arxiv.org/html/2602.22724
 - https://arxiv.org/html/2608.01955v1
 - https://arxiv.org/pdf/2608.27990
+
+## 五、一次性补齐（同轮追加）
+
+1. **真实联网文献检索**：`AutonomousLifecycle.literature_search()` 接入项目既有 `amika_ng/research/literature.py` 的 `search_literature`（arXiv + Semantic Scholar，stdlib），返回真实题录/摘要/链接；网络失败只返回 errors，不编造文献。实测公开源可用（本轮返回 arXiv 真实条目）。
+2. **空闲学习闭环**：`idle_learning_cycle(..., online_search=True)` 会对选中学习任务真实检索，把题录+摘要写入永久记忆（scope=`amika-learning`，标签 `literature/abstract_only`），未知/无链接结果不入库；会话记录 `search_log`。
+3. **安全自适应抗体库**：新增 `amika_ng/model_governance/adaptive_immunity.py`，流程为“安全事件 → 候选抗体 → 沙箱样本回放验证（召回≥0.90、误报≤0.05）→ apply+confirm 激活 → 扫描仅给命中建议”。永远不自动封禁/删除；实际处置仍由 `hostguard` 确认后执行。
+4. **接入安全周期**：`security_incident()` 记录事件、生成候选抗体并入队防御学习任务；`self_defense_cycle()` 附带活跃抗体数量；`scan_untrusted_text()` 可对不可信外部文本做只读命中检查。
+5. **测试**：新增到 8 项（文献检索假后端入库、事件→抗体→验证→激活→扫描、原有 6 项）。
