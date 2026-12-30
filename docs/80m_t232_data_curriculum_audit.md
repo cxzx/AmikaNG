@@ -1,5 +1,7 @@
 # T232 青龙 80M｜数据课程、回放与泄露审计报告
 
+> **后续口径修正（2026-12-30）**：本文记录的是旧 4,350 对 / 487,448 tokens 审计；该批次存在 `end_id` 错配（写为 2，正确为 0）。当前重建数据与审计见 `data_audit_v3.json`：18,100 对 / 9,200,365 tokens、`end_id=0`、精确泄露 0、近重复 1.69%，`build_80m_dataset.py` 已改为从 tokenizer 读取正确结束符。
+
 数据源：`data/supermodel_10m/kaggle_dataset/data.npz`（token 级实测）。审计脚本：`scripts/audit_80m_data.py`，结果：`data/supermodel_80m/data_audit.json`。
 
 ## 实测统计

@@ -1,5 +1,7 @@
 # T234 青龙 80M｜质量门禁与回归回滚标准 v2
 
+> **后续口径修正（2026-12-30）**：门禁已改为逐元素非零率（全参数零率与逐层零率均须 ≤2%）、默认读取 `data_audit_v3.json` 并校验 `end_id_ok=true`；下文旧候选“零输出层占比 16.52%、数据近重复 71.43%”是旧版整张量统计与旧审计结果，最新门禁结果以 `gate_80m_candidate.json` 为准。
+
 实现：`scripts/80m_gate.py`；实测输出：`data/supermodel_80m/gate_10m.json`、`data/supermodel_80m/gate_80m_candidate.json`。  
 2026-12-30 起，80M 数据审计、生成探针、旧任务保持率、多顺序持续学习从观察项升级为硬门禁。
 
