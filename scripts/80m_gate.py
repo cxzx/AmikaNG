@@ -59,7 +59,7 @@ def parse_ratio(value):
     return None
 
 
-def evaluate(path, stage, data_audit_path=None, hallucination_report_path=None):
+def evaluate(path, stage, data_audit_path=None, hallucination_report_path=None, long_context_report_path=None):
     p = Path(path)
     ev = []
     if not p.exists():
@@ -183,6 +183,20 @@ def evaluate(path, stage, data_audit_path=None, hallucination_report_path=None):
             except Exception as e:
                 ev.append({"name": "hallucination_gate", "ok": False, "detail": f"invalid report: {e}"})
 
+    if long_context_report_path:
+        lp = Path(long_context_report_path)
+        if not lp.exists():
+            ev.append({"name": "long_context_gate", "ok": False, "detail": f"missing {lp}"})
+        else:
+            try:
+                lr = json.loads(lp.read_text(encoding="utf-8"))
+                recall = float(lr.get("recall", 0.0))
+                ok = bool(lr.get("passed")) and recall >= 0.90 and lr.get("kind") == "amika_long_context_self_eval"
+                ev.append({"name": "long_context_gate", "ok": ok,
+                           "detail": f"kind={lr.get('kind')} recall={recall} passed={lr.get('passed')} threshold>=0.90"})
+            except Exception as e:
+                ev.append({"name": "long_context_gate", "ok": False, "detail": f"invalid report: {e}"})
+
     passed = all(x["ok"] for x in ev)
     return {"pass": passed, "stage": stage, "model": str(p), "checks": ev, "observe": obs,
             "rollback": "若失败：停止使用该权重，将 meta.json 的 model_path 指回 D:/AmikaNG/data/supermodel/model.npz 并重启网关；禁止用候选权重覆盖线上。"}
@@ -194,9 +208,10 @@ if __name__ == "__main__":
     ap.add_argument("--stage", choices=["10m", "80m"], default="10m")
     ap.add_argument("--data-audit", default="")
     ap.add_argument("--hallucination-report", default="", help="可选：eval_hallucination.py 输出 JSON；提供后纳入 15% 红线")
+    ap.add_argument("--long-context-report", default="", help="可选：long_context.py 输出 JSON；提供后纳入长文召回门禁")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    r = evaluate(a.model, a.stage, a.data_audit or None, a.hallucination_report or None)
+    r = evaluate(a.model, a.stage, a.data_audit or None, a.hallucination_report or None, a.long_context_report or None)
     if a.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     else:
