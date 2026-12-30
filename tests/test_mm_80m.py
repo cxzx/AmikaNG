@@ -37,10 +37,15 @@ def test_mm_adapter_forward_and_export(tmp_path):
     tasks = {x["task"] for x in raw}
     assert {"image_color", "image_screen", "audio_pitch", "video_motion", "event",
             "depth_state", "thermal_state", "imu_state", "tactile_state", "env_state",
-            "physio_state", "omni_av", "omni_screen_event"} <= tasks
+            "physio_state", "omni_av", "omni_screen_event",
+            "industry_medical", "industry_industrial", "industry_finance",
+            "industry_retail", "industry_agriculture", "industry_construction"} <= tasks
     data = mm.EncodedTaskData(raw, tok, 0)
-    for task in ("image_color", "audio_pitch", "video_motion", "event",
-                 "depth_state", "thermal_state", "imu_state", "omni_av", "omni_screen_event"):
+    check_tasks = ("image_color", "audio_pitch", "video_motion", "event",
+                   "depth_state", "thermal_state", "imu_state", "omni_av", "omni_screen_event",
+                   "industry_medical", "industry_industrial", "industry_finance",
+                   "industry_retail", "industry_agriculture", "industry_construction")
+    for task in check_tasks:
         items = data.by_task[task][:2]
         p, a, media, lens = mm.collate_task(items)
         loss, logits = model.forward_loss(p, a, media, lens)
