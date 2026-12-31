@@ -91,7 +91,6 @@ class Multimodal80MAdapter(nn.Module):
             nn.init.zeros_(m.bias)
 
     def _tokens(self, x: torch.Tensor, mod_id: int, pos_offset: int = 0) -> torch.Tensor:
-        # x: (T, d)
         T = x.shape[0]
         if T > self.max_media_tokens - pos_offset:
             raise ValueError(f"media tokens {T} exceed capacity")
@@ -106,7 +105,7 @@ class Multimodal80MAdapter(nn.Module):
             arr = torch.as_tensor(np.asarray(media["image"], dtype=np.float32), device=device)
             x = arr.permute(2, 0, 1).unsqueeze(0)
             x = F.adaptive_avg_pool2d(x, (16, 16))
-            y = self.patch(x).flatten(2).transpose(1, 2)[0]  # (16,d)
+            y = self.patch(x).flatten(2).transpose(1, 2)[0]
             chunks.append(self._tokens(y, self.MOD_IMAGE))
         if "depth" in media:
             arr = torch.as_tensor(np.asarray(media["depth"], dtype=np.float32), device=device)
@@ -127,9 +126,8 @@ class Multimodal80MAdapter(nn.Module):
             chunks.append(self._tokens(torch.cat(frames, dim=0), self.MOD_VIDEO))
         if "audio" in media:
             arr = torch.as_tensor(np.asarray(media["audio"], dtype=np.float32), device=device)
-            # (128,32) mel -> (1,32,128)
             x = arr.transpose(0, 1).unsqueeze(0)
-            y = self.audio_conv(x).transpose(1, 2)[0]  # (8,d)
+            y = self.audio_conv(x).transpose(1, 2)[0]
             chunks.append(self._tokens(y, self.MOD_AUDIO))
         if "event_ids" in media:
             ids = torch.as_tensor(np.asarray(media["event_ids"], dtype=np.int64), device=device)
@@ -138,7 +136,6 @@ class Multimodal80MAdapter(nn.Module):
             chunks.append(self._tokens(y, self.MOD_EVENT))
         if "sensor" in media:
             arr = torch.as_tensor(np.asarray(media["sensor"], dtype=np.float32), device=device)
-            # (32,8) -> (8,32); 每 4 帧拼成 32 维
             y = self.sensor_proj(arr.reshape(8, 32))
             kind = int(np.asarray(media.get("sensor_type", 0)).reshape(-1)[0])
             kind = max(0, min(3, kind))
@@ -200,16 +197,14 @@ class TorchMMModel(nn.Module):
 
     def encode_batch(self, prompt_ids: torch.Tensor, answer_ids: torch.Tensor,
                      media_list: list[dict]):
-        # 同一任务内媒体 token 数一致
         media_tokens = [self.adapter.encode_media_dict(m) for m in media_list]
         L = media_tokens[0].shape[0]
         if any(m.shape[0] != L for m in media_tokens):
-            # 容错：截到最小长度
             L = min(m.shape[0] for m in media_tokens)
             media_tokens = [m[:L] for m in media_tokens]
-        media = torch.stack(media_tokens, dim=0)  # (B,L,d)
-        prompt = self.embed_text(prompt_ids)  # (B,P,d)
-        answer = self.embed_text(answer_ids)  # (B,A,d)
+        media = torch.stack(media_tokens, dim=0)
+        prompt = self.embed_text(prompt_ids)
+        answer = self.embed_text(answer_ids)
         return media, prompt, answer
 
     def forward_loss(self, prompt_ids, answer_ids, media_list, answer_lens):
@@ -256,9 +251,84 @@ class TorchMMModel(nn.Module):
             return ""
 
 
-# ---------------- 多模态数据集（10 类媒体，13 个任务） ----------------
+# ---------------- 多模态数据集（10 类媒体，13 个任务 + 6 个行业任务） ----------------
 
-def build_mm_dataset(per_class: int, seed: int, split: str = "train"):
+INDUSTRY_TASKS = [
+    ("industry_medical", "这张医学影像是否异常？", [("异常", "abnormal"), ("正常", "normal")]),
+    ("industry_industrial", "工件图像是否有缺陷？", [("缺陷", "defect"), ("良好", "good")]),
+    ("industry_finance", "金融图表趋势是？", [("上涨", "up"), ("下跌", "down")]),
+    ("industry_retail", "货架状态是？", [("缺货", "empty"), ("充足", "full")]),
+    ("industry_agriculture", "叶片状态是？", [("病害", "disease"), ("健康", "healthy")]),
+    ("industry_construction", "施工现场是否安全？", [("安全", "safe"), ("违规", "unsafe")]),
+]
+
+
+def _industry_image_sample(rng: np.random.Generator, task: str, label: str) -> np.ndarray:
+    """确定性的受控合成行业图像（32x32x3），用于行业视觉门禁冒烟，不冒充真实业务数据。"""
+    n = 32
+    noise = rng.normal(0.0, 0.015, size=(n, n, 3))
+    img = np.zeros((n, n, 3), dtype=np.float64)
+    if task == "industry_medical":
+        img[:, :, :] = 0.18
+        yy, xx = np.mgrid[0:n, 0:n]
+        if label == "abnormal":
+            blob = ((yy - 16) ** 2 + (xx - 16) ** 2) <= 36
+            img[blob] = (0.95, 0.95, 0.95)
+        else:
+            img[:] = np.linspace(0.16, 0.24, n)[:, None, None]
+    elif task == "industry_industrial":
+        img[:, :, :] = (0.55, 0.57, 0.60)
+        if label == "defect":
+            img[4:28, 15:17] = (0.06, 0.06, 0.07)
+            img[10:12, 8:24] = (0.08, 0.08, 0.09)
+    elif task == "industry_finance":
+        img[:, :, :] = 0.97
+        for i in range(4):
+            h = 6 + i * 5 if label == "up" else 21 - i * 5
+            col = (0.10, 0.65, 0.25) if label == "up" else (0.80, 0.15, 0.15)
+            x0 = 4 + i * 7
+            img[28 - h:28, x0:x0 + 4] = col
+    elif task == "industry_retail":
+        img[:, :, :] = (0.90, 0.88, 0.82)
+        for r in range(3):
+            y0 = 6 + r * 9
+            img[y0:y0 + 5, 2:30] = (0.25, 0.45, 0.75)
+            if label == "empty":
+                img[y0:y0 + 5, 12:20] = (0.02, 0.02, 0.02)
+    elif task == "industry_agriculture":
+        img[:, :, :] = (0.12, 0.62, 0.18)
+        if label == "disease":
+            for (cy, cx) in ((9, 11), (18, 20), (23, 8), (12, 24)):
+                img[cy - 2:cy + 2, cx - 2:cx + 2] = (0.55, 0.35, 0.08)
+    elif task == "industry_construction":
+        img[:, :, :] = (0.72, 0.74, 0.78)
+        img[14:28, 12:20] = (0.15, 0.25, 0.60)
+        if label == "safe":
+            img[6:13, 11:21] = (0.98, 0.82, 0.05)
+        else:
+            img[6:13, 11:21] = (0.25, 0.15, 0.12)
+    return np.clip(img + noise, 0.0, 1.0).astype(np.float32)
+
+
+def build_industry_mm_dataset(per_class: int, seed: int, split: str = "train") -> list[dict]:
+    """六类行业视觉理解任务（医疗/工业/金融/零售/农业/施工）；受控合成，领域单独计分。"""
+    rng = np.random.default_rng(int(seed) + 777)
+    out: list[dict] = []
+    for task, prompt, classes in INDUSTRY_TASKS:
+        for ans, label in classes:
+            for _ in range(per_class):
+                out.append({
+                    "task": task,
+                    "prompt": prompt,
+                    "answer": ans,
+                    "media": {"image": _industry_image_sample(rng, task, label)},
+                    "domain": task.replace("industry_", ""),
+                })
+    return out
+
+
+def build_mm_dataset(per_class: int, seed: int, split: str = "train",
+                     include_industry: bool = True):
     mm = _load_mm_v4()
     rng = np.random.default_rng(int(seed))
     is_train = split == "train"
@@ -267,32 +337,26 @@ def build_mm_dataset(per_class: int, seed: int, split: str = "train"):
     def add(task: str, prompt: str, ans: str, media: dict):
         out.append({"task": task, "prompt": prompt, "answer": ans, "media": media})
 
-    # 1 图像颜色
     for ans, color in mm.IMAGE_CLASSES:
         for _ in range(per_class):
             add("image_color", mm.PROMPT_IMAGE_COLOR, ans, {"image": mm._image_sample(rng, color)})
-    # 2 屏幕状态
     for ans in mm.SCREEN_CLASSES:
         for _ in range(per_class):
             add("image_screen", mm.PROMPT_IMAGE_SCREEN, ans, {"image": mm._screen_sample(rng, ans)})
-    # 3 音频音高
     for ans, freq in mm.AUDIO_CLASSES:
         for _ in range(per_class):
             add("audio_pitch", mm.PROMPT_AUDIO_PITCH, ans, {"audio": mm._pitch_sample_v2(rng, freq)})
-    # 4 视频动作
     vblocks = [3, 4, 5] if is_train else [4]
     for ans, direction in mm.VIDEO_CLASSES:
         for _ in range(per_class):
             block = int(rng.choice(vblocks))
             add("video_motion", mm.PROMPT_VIDEO_MOTION, ans,
                 {"video": mm._video_sample(rng, direction, block=block)})
-    # 5 事件
     ev_per = max(4, per_class // 3)
     for idx, item in enumerate(mm.EVENT_CLASSES):
         for _ in range(ev_per):
             add("event", mm.PROMPT_EVENT, item[1],
                 {"event_ids": np.asarray([idx], dtype=np.int64)})
-    # 6 音画联合
     omni_pairs = mm._omni_av_pairs()
     n_omni = max(4, per_class // max(1, len(omni_pairs) // 3))
     for ans, direction, freq in omni_pairs:
@@ -302,7 +366,6 @@ def build_mm_dataset(per_class: int, seed: int, split: str = "train"):
                 "video": mm._video_sample(rng, direction, block=block),
                 "audio": mm._pitch_sample_v2(rng, freq),
             })
-    # 7 界面事件联合
     scr_ev = mm._omni_screen_pairs()
     n_se = max(2, per_class // 6)
     for ans, screen, ev_idx in scr_ev:
@@ -311,14 +374,12 @@ def build_mm_dataset(per_class: int, seed: int, split: str = "train"):
                 "image": mm._screen_sample(rng, screen),
                 "event_ids": np.asarray([ev_idx], dtype=np.int64),
             })
-    # 8 深度 9 热成像
     for ans, loc in mm.DEPTH_CLASSES:
         for _ in range(per_class):
             add("depth_state", mm.PROMPT_DEPTH, ans, {"depth": mm._depth_sample(rng, loc)})
     for ans, loc in mm.THERMAL_CLASSES:
         for _ in range(per_class):
             add("thermal_state", mm.PROMPT_THERMAL, ans, {"thermal": mm._thermal_sample(rng, loc)})
-    # 10-13 四类传感器（共享 sensor 输入，sensor_type 区分 IMU/触觉/环境/生理）
     sensor_spec = [
         ("imu_state", mm.PROMPT_IMU, mm.IMU_CLASSES, 0, mm._imu_sample),
         ("tactile_state", mm.PROMPT_TACTILE, mm.TACTILE_CLASSES, 1, mm._tactile_sample),
@@ -332,6 +393,8 @@ def build_mm_dataset(per_class: int, seed: int, split: str = "train"):
                     "sensor": fn(rng, label),
                     "sensor_type": np.asarray(kind, dtype=np.int64),
                 })
+    if include_industry:
+        out.extend(build_industry_mm_dataset(per_class, seed, split))
     return out
 
 
@@ -366,7 +429,6 @@ def evaluate_mm(model: TorchMMModel, val: EncodedTaskData, *, gen_per_task: int 
     tf_report = {}
     gen_report = {}
     for task, items in val.by_task.items():
-        # teacher-forcing exact-match，每次 16 条
         correct = 0
         total = 0
         for i in range(0, len(items), 16):
@@ -377,10 +439,8 @@ def evaluate_mm(model: TorchMMModel, val: EncodedTaskData, *, gen_per_task: int 
             x = torch.cat([media_t, prompt, answer], dim=1)
             logits = model.backbone.forward_embeds(x)
             L = media_t.shape[1]; P = prompt.shape[1]
-            # 在答案位置逐个取 argmax（teacher forcing），与答案序列比对
             start = L + P - 1
             for j, item in enumerate(batch):
-                # logits positions start .. start+len-1 predict answer tokens
                 preds = logits[j, start:start + len(item["answer_ids"])].argmax(dim=-1).tolist()
                 if preds == item["answer_ids"]:
                     correct += 1
@@ -401,7 +461,6 @@ def evaluate_mm(model: TorchMMModel, val: EncodedTaskData, *, gen_per_task: int 
 
 
 def text_probe_loss(model: TorchMMModel, data_npz: str | Path | None, device) -> dict:
-    """在 MM 训练前后检查文本能力没有被破坏（若提供 10M/80M 文本 val 数据则计算 NLL 差）。"""
     if not data_npz:
         return {"text_checked": False}
     z = np.load(str(data_npz), allow_pickle=False)
@@ -420,9 +479,9 @@ def text_probe_loss(model: TorchMMModel, data_npz: str | Path | None, device) ->
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--selflm", required=True, help="torch_selflm.py 路径")
-    ap.add_argument("--backbone", required=True, help="80M text model.npz 路径")
-    ap.add_argument("--tokenizer", required=True, help="tokenizer.json 路径")
+    ap.add_argument("--selflm", required=True)
+    ap.add_argument("--backbone", required=True)
+    ap.add_argument("--tokenizer", required=True)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--steps", type=int, default=800)
     ap.add_argument("--batch", type=int, default=24)
@@ -431,12 +490,11 @@ def main():
     ap.add_argument("--per-class-val", type=int, default=16)
     ap.add_argument("--seed", type=int, default=20261230)
     ap.add_argument("--eval-every", type=int, default=200)
-    ap.add_argument("--gen-per-task", type=int, default=8, help="最终门禁每条任务 greedy 生成条数")
-    ap.add_argument("--unfreeze-last", type=int, default=0,
-                    help="解冻最后 N 层文本 block 与 lnf；0=仅训练适配器")
+    ap.add_argument("--gen-per-task", type=int, default=8)
+    ap.add_argument("--unfreeze-last", type=int, default=0)
     ap.add_argument("--eval-only", action="store_true")
-    ap.add_argument("--adapter", default="", help="eval-only 时加载已有 adapter.npz")
-    ap.add_argument("--data-npz", default="", help="可选文本 val 数据，用于检查文本 NLL 未破坏")
+    ap.add_argument("--adapter", default="")
+    ap.add_argument("--data-npz", default="")
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
@@ -460,7 +518,6 @@ def main():
     n_back = sum(p.numel() for p in backbone.parameters())
     print(f"backbone_params={n_back} adapter_params={n_adapter} total={n_back+n_adapter}", flush=True)
 
-    # 冻结策略
     for p in backbone.parameters():
         p.requires_grad = False
     if args.unfreeze_last > 0:
@@ -496,7 +553,6 @@ def main():
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, args.steps), eta_min=args.lr * 0.05)
 
     tasks = sorted(train_data.by_task.keys())
-    # 任务权重：组合任务/少样本类也保证被采样
     rng = np.random.default_rng(args.seed + 99)
     history = []
     pre_text = text_probe_loss(model, args.data_npz, device)
@@ -532,8 +588,12 @@ def main():
     gen_avg = float(np.mean([v["acc"] for v in gen_rep.values()])) if gen_rep else 0.0
     tf_min = float(min(v["acc"] for v in tf_rep.values()))
     gen_min = float(min(v["acc"] for v in gen_rep.values())) if gen_rep else 0.0
-    # 诚实门禁：所有 13 任务 teacher-forcing >=0.90 且 greedy >=0.80（若运行 greedy）
-    passed = tf_min >= 0.90 and (not gen_rep or gen_min >= 0.80)
+    ind_tf = {k: v for k, v in tf_rep.items() if k.startswith("industry_")}
+    ind_gen = {k: v for k, v in gen_rep.items() if k.startswith("industry_")}
+    ind_tf_min = float(min(v["acc"] for v in ind_tf.values())) if ind_tf else 0.0
+    ind_gen_min = float(min(v["acc"] for v in ind_gen.values())) if ind_gen else 0.0
+    passed = (tf_min >= 0.90 and (not gen_rep or gen_min >= 0.80)
+              and ind_tf_min >= 0.90 and (not ind_gen or ind_gen_min >= 0.80))
     metrics = {
         "kind": "amika80m_multimodal_gate",
         "passed": bool(passed),
@@ -546,6 +606,12 @@ def main():
         "unfreeze_last": int(args.unfreeze_last),
         "modalities": ["text", "image", "audio", "video", "event", "depth", "thermal", "imu", "tactile", "env", "physio"],
         "tasks": sorted(val_data.by_task),
+        "industry_tasks": sorted(ind_tf.keys()),
+        "industry_domains": ["medical", "industrial", "finance", "retail", "agriculture", "construction"],
+        "industry_tf_min": ind_tf_min,
+        "industry_gen_min": ind_gen_min,
+        "industry_teacher_forcing": ind_tf,
+        "industry_greedy_generation": ind_gen,
         "tf_avg": tf_avg, "tf_min": tf_min,
         "gen_avg": gen_avg, "gen_min": gen_min,
         "teacher_forcing": tf_rep,
@@ -554,7 +620,7 @@ def main():
         "text_after": post_text,
         "elapsed_s": round(time.time() - t_start, 1),
         "history": history,
-        "boundary": "全部为受控合成多模态数据；真实相机/麦克风/传感器尚未采集；多模态能力通过 80M backbone + 适配器实现，不冒充 V4 独立模型。",
+        "boundary": "基础模态为受控合成数据；行业任务为受控合成行业图像，用于领域门禁冒烟，不代表真实临床/工业/金融生产数据；多模态能力通过 80M backbone + 适配器实现，不冒充 V4 独立模型。",
     }
     adapter.export_npz(out_dir / "adapter.npz", extra_meta={
         "backbone_path": str(args.backbone),
@@ -565,7 +631,9 @@ def main():
     })
     (out_dir / "mm_gate.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
     print("MM_GATE", json.dumps({"passed": passed, "tf_avg": tf_avg, "tf_min": tf_min,
-                                 "gen_avg": gen_avg, "gen_min": gen_min}, ensure_ascii=False), flush=True)
+                                 "gen_avg": gen_avg, "gen_min": gen_min,
+                                 "industry_tf_min": ind_tf_min,
+                                 "industry_gen_min": ind_gen_min}, ensure_ascii=False), flush=True)
     print("SAVED", str(out_dir / "adapter.npz"), flush=True)
 
 

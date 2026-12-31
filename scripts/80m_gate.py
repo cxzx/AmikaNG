@@ -59,7 +59,7 @@ def parse_ratio(value):
     return None
 
 
-def evaluate(path, stage, data_audit_path=None):
+def evaluate(path, stage, data_audit_path=None, hallucination_report_path=None, long_context_report_path=None):
     p = Path(path)
     ev = []
     if not p.exists():
@@ -117,10 +117,8 @@ def evaluate(path, stage, data_audit_path=None):
     ta_ok = isinstance(ta, (int, float)) and np.isfinite(ta) and ta >= 0.75
     ev.append({"name": "token_acc_gate", "ok": bool(ta_ok), "detail": f"token_acc={ta} threshold>=0.75"})
 
-    # 观察项：旧任务保持率、生成探针
     obs = {"old_task_retention": meta.get("old_task_retention"), "clean": meta.get("clean"), "pass": meta.get("pass")}
     if stage == "80m":
-        # 1) 80M 数据审计：防泄露、近重复、数据量不足
         da_path = Path(data_audit_path) if data_audit_path else ROOT / "data/supermodel_80m/data_audit_v3.json"
         if da_path.exists():
             da = json.loads(da_path.read_text(encoding="utf-8"))
@@ -139,7 +137,6 @@ def evaluate(path, stage, data_audit_path=None):
         else:
             ev.append({"name": "data_audit_exists", "ok": False, "detail": f"missing {da_path}"})
 
-        # 2) 生成探针：优先 eval_chat_normalize，兼容 probe_gate
         probe = meta.get("eval_chat_normalize") or meta.get("probe_gate")
         clean_pair = parse_ratio((probe or {}).get("clean")) if isinstance(probe, dict) else None
         pass_pair = parse_ratio((probe or {}).get("pass")) if isinstance(probe, dict) else None
@@ -152,7 +149,6 @@ def evaluate(path, stage, data_audit_path=None):
         else:
             ev.append({"name": "generation_probe_gate", "ok": False, "detail": f"missing/invalid probe counts: {probe}"})
 
-        # 3) 旧任务保持率
         ret = meta.get("old_task_retention")
         if isinstance(ret, dict):
             ret = ret.get("retention", ret.get("pass_rate"))
@@ -160,11 +156,46 @@ def evaluate(path, stage, data_audit_path=None):
         ev.append({"name": "old_task_retention_gate", "ok": bool(ret_ok),
                    "detail": f"old_task_retention={ret} threshold>=0.75"})
 
-        # 4) 多顺序持续学习报告
         cor = meta.get("continual_order_report")
         cor_ok = isinstance(cor, dict) and cor.get("status") == "ok" and int(cor.get("n_orders", 0) or 0) >= 2 and cor.get("order_sensitive") is False
         ev.append({"name": "continual_order_gate", "ok": bool(cor_ok),
                    "detail": f"status={cor.get('status') if isinstance(cor, dict) else None} n_orders={cor.get('n_orders') if isinstance(cor, dict) else None} order_sensitive={cor.get('order_sensitive') if isinstance(cor, dict) else None}"})
+
+    if hallucination_report_path:
+        hp = Path(hallucination_report_path)
+        if not hp.exists():
+            ev.append({"name": "hallucination_gate", "ok": False, "detail": f"missing {hp}"})
+        else:
+            try:
+                hr = json.loads(hp.read_text(encoding="utf-8"))
+                if "passed" in hr and "sample_hallucination_rate" in hr:
+                    ok = bool(hr.get("passed")) and float(hr.get("sample_hallucination_rate", 1.0)) <= 0.15 \
+                        and float(hr.get("claim_hallucination_rate", 1.0)) <= 0.15 \
+                        and int(hr.get("n", 0)) >= 20
+                    ev.append({"name": "hallucination_gate", "ok": ok,
+                               "detail": f"sample={hr.get('sample_hallucination_rate')} claim={hr.get('claim_hallucination_rate')} n={hr.get('n')} threshold<=0.15 n>=20"})
+                else:
+                    from amika_ng.model_governance.hallucination_gate import evaluate_hallucination
+                    rows = hr.get("rows") if isinstance(hr, dict) else hr
+                    rep = evaluate_hallucination(rows if isinstance(rows, list) else [])
+                    ev.append({"name": "hallucination_gate", "ok": bool(rep["passed"]),
+                               "detail": f"sample={rep['sample_hallucination_rate']} claim={rep['claim_hallucination_rate']} n={rep['n']} threshold<=0.15 n>=20"})
+            except Exception as e:
+                ev.append({"name": "hallucination_gate", "ok": False, "detail": f"invalid report: {e}"})
+
+    if long_context_report_path:
+        lp = Path(long_context_report_path)
+        if not lp.exists():
+            ev.append({"name": "long_context_gate", "ok": False, "detail": f"missing {lp}"})
+        else:
+            try:
+                lr = json.loads(lp.read_text(encoding="utf-8"))
+                recall = float(lr.get("recall", 0.0))
+                ok = bool(lr.get("passed")) and recall >= 0.90 and lr.get("kind") == "amika_long_context_self_eval"
+                ev.append({"name": "long_context_gate", "ok": ok,
+                           "detail": f"kind={lr.get('kind')} recall={recall} passed={lr.get('passed')} threshold>=0.90"})
+            except Exception as e:
+                ev.append({"name": "long_context_gate", "ok": False, "detail": f"invalid report: {e}"})
 
     passed = all(x["ok"] for x in ev)
     return {"pass": passed, "stage": stage, "model": str(p), "checks": ev, "observe": obs,
@@ -176,9 +207,11 @@ if __name__ == "__main__":
     ap.add_argument("--model", default=str(ROOT / "data" / "supermodel" / "model.npz"))
     ap.add_argument("--stage", choices=["10m", "80m"], default="10m")
     ap.add_argument("--data-audit", default="")
+    ap.add_argument("--hallucination-report", default="", help="可选：eval_hallucination.py 输出 JSON；提供后纳入 15% 红线")
+    ap.add_argument("--long-context-report", default="", help="可选：long_context.py 输出 JSON；提供后纳入长文召回门禁")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    r = evaluate(a.model, a.stage, a.data_audit or None)
+    r = evaluate(a.model, a.stage, a.data_audit or None, a.hallucination_report or None, a.long_context_report or None)
     if a.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     else:
