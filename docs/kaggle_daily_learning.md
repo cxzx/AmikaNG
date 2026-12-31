@@ -306,3 +306,47 @@ Kaggle 模型卡 `google/functiongemma`（https://www.kaggle.com/models/google/f
 - `SessionState` 目前是内存对象与 JSON 快照工具，未接 SQLite/服务端持久化；真实重启恢复与大并发会话隔离需后续接入现有存储层。
 - completion-only masking 与 BOS 一致性尚待对 `multimodal_training.py` 做代码走查与真实 token 测试，本轮未修改该训练路径，也未宣称多模态微调指标提升。
 - 情感语音仅登记 valence–arousal 粗粒度标签、增强策略与分类别 F1 报告口径；未训练自研语音情感模型，不能把 notebook 的公开 accuracy 0.73 当成本项目能力。
+
+## 2026-12-31 晚间轮次（智星云 V100 续训 + 脉冲语言模型文献完善）
+
+- 状态：使用本机已配置的 Kaggle CLI 登录态（账号 terryzhangku，未记录任何密码/token/cookie/kaggle.json 内容）检索了脉冲网络相关公开内容；同时检索了 2025–2026 年脉冲语言模型/训练稳定性文献，落地 1 个报告审计模块与 9 项测试；智星云学生时长卡 V100-32GB 实例已启动 80M 自研 LIF 续训（结果见文末更新）。
+- Kaggle 公开内容浏览（只登记思想与来源链接，未复制第三方源码/数据/权重）：
+  1. **Neuromorphic Computing Logs**（Kaggle Dataset）：模拟神经形态脉冲事件日志，字段含 neuron_id、timestamp、spike_event、synaptic_weight、input_stimulus、network_state；定位为可复现的脉冲活动诊断/异常检测练习数据，不是语言模型训练语料，本轮未下载、未混入青龙语料。
+     来源：https://www.kaggle.com/datasets/ahsanneural/neuromorphic-computing-logs
+  2. **MNIST spiking neural network**（Kaggle Notebook，公开 votes 188）：经典 MNIST 脉冲网络教学 notebook，价值在于展示“脉冲网络的小数据可复现实验”结构；仅为方法了解，未复制代码。
+     来源：https://www.kaggle.com/code/dlarionov/mnist-spiking-neural-network
+  3. Models 检索 `spiking` 返回多为关键词噪声（如 Wikipedia attention decay 等），Discussions 站内检索无返回；本轮不把无关模型/讨论强凑为学习材料。
+- 相关文献与对 AmikaNG 的启发（clean-room，只吸收思想，不复制源码）：
+  1. **Stabilizing Direct Training of Spiking Neural Networks: Membrane Potential Initialization and Threshold-robust Surrogate Gradient**（arXiv 2511.08708v1）：指出用代理梯度直接训练内部脉冲参数（尤其阈值 V_thr）对阈值尺度高度敏感；提出 TrSG，在训练前向把脉冲乘以阈值，使代理梯度对阈值尺度不变，并配合膜电位初始化 MP-Init 稳定训练。启发：我们 `experiments/spiking_transformer.py` 已有 `trsg` 开关，但本轮长训使用 `--trsg 0`；下一轮应对 TrSG/MP-Init 做短程消融，不能直接宣称收益。
+     来源：https://arxiv.org/pdf/2511.08708v1
+  2. **NeuronSpark: Selective Spiking State Space Models with Adaptive Computation for Language Modeling**（arXiv 2603.16148v2）：指出固定脉冲神经元对每个 token 用同一放电敏感度，会产生密集放电或静默放电两种极端，单靠全局阈值难解；用 token 内容相关的 decay/gain/threshold 选择性动力学 + 门控关联记忆，在 1.1B 参数/2.1B tokens 上从头预训练。启发：本轮实测 mean_firing_rate≈0.40，仍偏密集；下一阶段应加入逐层/逐 token 放电率正则与输入相关的阈值/衰减调制，而不是只调全局阈值。
+     来源：https://arxiv.org/html/2603.16148v2
+  3. **SymbolicLight V1: Spike-Gated Dual-Path Language Modeling at High Encoder Spike Sparsity**（arXiv 2605.21333）：用 LIF 二值门控配合连续残差流、双路径混合器和 ATan 代理梯度，在 194M 模型/3B token 上把与 GPT-2 201M 的 token 加权 PPL 差距压到 7.7%；说明“连续残差流 + 脉冲门控”比纯二值化更利于语言建模。启发：与我们现有 residual-centering/coact attention 路线一致；下一步可做“残差流保持 FP32、仅 LIF 分支脉冲化”的消融，不改变自研内核与 clean-room 边界。
+     来源：https://arxiv.org/html/2605.21333
+  4. **Adaptive Spiking Neurons for Vision and Language Modeling**（arXiv 2604.12365）：ASN/NASN 用可训练膜电位动力学与归一化稳定训练。启发：把 LayerNorm/归一化放进自适应脉冲神经元内部（而非只放在 Transformer block 外）是后续结构候选。
+     来源：https://arxiv.org/pdf/2604.12365
+  5. **sLoTh: Parameter Efficient Continual Learning for Sparse Event-based Transformers**（arXiv 2608.26720）：冻结骨干，仅更新低秩注意力适配器和共享神经元阈值调制，无需回放缓冲即可持续学习。启发：后续 80M 继续学习阶段可评估“共享阈值调制 + 低秩适配”作为低成本持续学习方案，但必须先做旧任务回放校验。
+     来源：https://arxiv.org/pdf/2608.26720
+- 本轮真实落地项：
+  - 新增 `amika_ng/selfmodel/spiking_training_audit.py`（纯标准库、无第三方 ML 依赖）：审计 80M LIF 训练报告自洽性——`gate_pass` 必须与 `val_token_acc / mean_firing_rate / gate_acc_threshold` 一致；检查 NaN/越界放电率、报告 best_val_loss 与独立 `eval_compare` 最佳值差异、train_log 跳步/非有限 loss；即使 gate_pass=true，`online_replacement_allowed` 也恒为 False，必须再经独立全验证与发布评审。
+  - 新增 `tests/test_selfmodel_spiking_training_audit.py`（9 项）：诚实未通过报告、伪造 gate_pass、零/饱和放电率、缺失与 NaN 字段、保守 false、通过但需复核、eval_compare 不一致与矛盾、train_log 跳步/坏行、非法输入。
+  - 验证：`pytest tests/test_selfmodel_spiking_training_audit.py -q` → **9 passed**；`python scripts/audit_architecture.py` → **OK：141 模块 = 118 主核 + 23 工具箱，覆盖率 100%，外部 ML 框架违规 0，跨层违规 0，旧 llama/GGUF 残留 0**。
+- 智星云 V100-32GB 续训（学生时长卡，预付费 ¥0.00，单次 2 小时）：
+  - 新实例 `e85cc205c072413dafc80f6f60f1f701_u1_c0`（Tesla V100-SXM2-32GB、8 核/16G、200G 磁盘），2026-12-31 15:46:43（Europe/Moscow）启动，17:46:43 到期；代码包 v9 与 data.npz/tokenizer/best_lif_80m.npz 均经 CDN 分片回传并 sha256 校验一致。
+  - 续训配置：从 `best_lif_80m.npz`（上一轮 step950）恢复；`--start-step 950 --steps 10450`（本轮 9500 步目标）、FP32（`--amp 0`）、batch 4、seq 256、lr 5e-6 cosine→5e-7、warmup 100、grad-clip 1.0、param-clip 1.0、freeze neuron params、residual-centering+nat-comp、纯 CE（本轮未上传 continuous teacher，故 `--kd-alpha 0`，训练口径为 CE-only 续训）、eval/save every 250；V100 实测约 0.30–0.38 s/step。
+  - 训练最终结果（已完成，未达门禁）：2026-12-31 21:54:18 CST 训练结束，实际完成 9500/9500 步（step 950→10450），总耗时 3347.3s（约 55.8 分钟），skipped_steps=0、grad_skipped_steps=0，峰值显存约 3430MB；训练内 16×1 快速验证 best 出现在 step9500（val_loss=4.445945），最后 step10450 快速验证 val_loss=4.496667、acc=0.123457、mean_firing_rate=0.4225，`gate_pass=false`（门槛 acc=0.80），**不替换线上模型**。
+  - 独立全验证集（224 pairs、9074 val tokens，batch 1、seq 256、FP32，脚本 `code/scripts/eval_spiking_full.py`）：
+    - 基线 step950：val_loss=4.728417、val_token_acc=0.098633、val_top5_acc=0.216332、mean_firing_rate=0.4016（min 0.0758/max 0.6003）。
+    - 本轮 best step9500：val_loss=4.420639、val_token_acc=0.121887、val_top5_acc=0.282896、mean_firing_rate=0.4229（min 0.0700/max 0.6850）；相对基线 val_loss −0.3078（约 −6.5%）、token acc +0.023254（相对 +23.6%）、top5 acc +0.066564；权重 sha256 `441d82916a400cf701364a377b5d692bd978794608e5f7c7b7aefecc1095a354`（291,710,487 bytes）。
+    - 本轮 latest step10450：val_loss=4.425394、val_token_acc=0.119683、val_top5_acc=0.285872、mean_firing_rate=0.4225（min 0.0605/max 0.6729）；sha256 `b46d6ebfae13c5728db010f459c25bcb39b75036f5dd5662b6c2845668a963f9`（291,713,651 bytes）。
+    - 结论：独立全验证确认 new best 明显优于基线（loss 下降、token/top-5 acc 上升），但 val_token_acc 仅 0.122，距离 0.80 门禁仍很远，`gate_pass=false`；mean_firing_rate 0.42 仍偏密集，符合文献提示的放电率失衡风险。
+  - 审计：用本轮新增 `python -m amika_ng.selfmodel.spiking_training_audit` 对最终 `training_report.json` + `eval_compare_full.json` + `train_log.jsonl` 审计 → `ok=true, status=gate_blocked, gate_pass=false, gate_pass_consistent=true, issues=[], online_replacement_allowed=false`；仅 1 条 warning（报告内 16 样本快速验证 best_val_loss=4.445945 与独立全验证 best=4.420639 口径不同）。
+  - 本地归档：权重已回传并写入 `C:\Users\Terry\OneDrive\AmikaNG\weights_80m_lif_v100_fp32_20261231\{best_lif_80m.npz,latest_lif_80m.npz}`；报告写入 `C:\Users\Terry\OneDrive\AmikaNG\reports_20261231\v100_fp32_long\{eval_compare_full.json,training_report.json,progress.json,train_log.jsonl,spiking_training_audit.json,eval_full_stdout.log,stdout.log}`，合并后已校验 sha256/大小一致。
+- 数据本地化与下载边界：
+  - 本地 OneDrive 已存在 `C:\Users\Terry\OneDrive\AmikaNG\training_data_v4\data.npz`（120,599,575 bytes）与 `tokenizer.json`（7,261 bytes），即 v4 82,000,555 tokens 训练语料；本轮训练实例使用同一份 data.npz（sha256 55d80d754c137b922fff2a13ce50441a18b050dbeed7e3522e4a48b281506bd3）。
+  - 智星云公开数据集 FTP `ftp://datasets.blockelite.cn` 在新 V100 实例内仍返回 `No route to host`，未列出/下载任何数据集；非公开数据尚未向客服申请，不宣称已获取。
+- 待办（未执行，诚实边界）：
+  - 9500 步续训已完成独立全验证与审计（见上），结论仍 `gate_pass=false`；best step9500 只作为下一轮权重候选，不写入线上。
+  - 下一步从 best step9500 继续：优先做 TrSG/MP-Init（`--trsg 1`、膜电位初始化）与放电率正则/自适应阈值/逐层 firing-rate 约束的短程消融，并补回 continuous teacher KD 对照；必须独立全验证 + 泄露审计 + 显式发布评审后才允许替换线上。
+  - 本轮仅 CE-only 续训，未上传 teacher；若全验证显示 CE-only 与上轮 KD 口径不可比，需在报告中明确区分，不混用指标。
+  - 智星云公开数据集需改走控制台/客服渠道确认可下载入口；未下载前不把“免费训练数据”写成已落袋。
