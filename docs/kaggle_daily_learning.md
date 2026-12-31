@@ -255,3 +255,54 @@ Kaggle 模型卡 `google/functiongemma`（https://www.kaggle.com/models/google/f
 - 有效参数/总参数分列已记录为 80M 门禁与报告修订项，尚未改 `scripts/80m_gate.py`。
 - 多轮会话历史过滤思维链内容属于团队运行时改动项，登记给交互层走查，不在本轮自研模型仓库中直接改运行服务。
 - 混合滑动窗口/全局注意力、可变视觉 token 预算、PLE 类参数高效结构仅作后续架构候选登记，需单独做消融后再决定是否进入青龙模型主线。
+
+## 2026-12-31 学习记录（Kaggle 公开内容，clean-room 只登记思想与链接）
+
+凭据说明：沿用本机已配置的 Kaggle CLI 登录态（账号 terryzhangku），未把密码 / token / cookie / kaggle.json 任何内容写入日志、仓库或本文件。当天 `kaggle datasets/kernels/models list` 与公开 notebook 元数据读取可用；datasets 查询出现过一次 SSL EOF，未反复无效重试，改用 kernels / models 与公开 notebook 说明文字完成本轮学习。
+
+### 三条关键思想
+
+1. **Session 是 Events + State；State 必须按会话隔离并用前缀分区。**
+   来源：https://www.kaggle.com/code/kaggle5daysofai/day-3a-agent-sessions
+   核心：Session 保存单次连续会话的按时间事件（用户输入、模型回复、工具调用、工具输出），State 是会话内共享的 `{key, value}` 便签；State 默认按 session 隔离，不跨用户、不跨 Agent 自动共享；公开做法用 `user:`、`app:`、`temp:` 前缀区分可跨会话、应用级与临时状态，跨会话共享需要显式搬运指定键，而不是把整段历史复制过去。
+   对 AmikaNG 的启发：团队多个 Agent 轮流接同一任务时，不能把整段对话历史当状态传来传去；应把用户偏好、应用级配置、临时草稿分区，临时键不落持久化、不随共享复制，避免会话间串味与隐私泄漏。
+
+2. **上下文压缩要按阈值触发并保留最近重叠窗口，旧事件不能静默消失。**
+   来源：https://www.kaggle.com/code/kaggle5daysofai/day-3a-agent-sessions
+   核心：长会话把全部 events 带进模型会持续抬高延迟与成本；公开实现用 `compaction_interval`（每 N 轮触发）与 `overlap_size`（保留最近若干轮做重叠）控制压缩，旧事件被替换为一条摘要事件，摘要可以接入自定义 compactor，静态指令另用 context caching 降低重复开销。
+   对 AmikaNG 的启发：我们已有长期记忆与对话记录，但缺“会话内旧事件压缩”这一层。压缩必须可审计：原始旧事件另存为 archived_events，活动上下文只放一条摘要事件；没有模型摘要器时可退回确定性摘录摘要并标注方法，摘要器报错要记录原因而不是假装总结成功。
+
+3. **多模态对话微调只对助手回复计算损失，注意 BOS 重复与适配器导出边界。**
+   来源：https://www.kaggle.com/code/danielhanchen/gemma-3n-4b-multimodal-finetuning-inference
+   核心：公开 notebook 用统一的对话模板渲染多轮消息，再通过 completion-only masking 只在助手输出 token 上算 loss，忽略用户输入部分；模板处理器会自动加 BOS，因此需要避免在渲染文本里重复保留 BOS；LoRA 只保存适配器，部署前还要单独做合并或导出，不能把适配器文件当成完整模型；示例给出多模态采样建议 `temperature=1.0, top_p=0.95, top_k=64`，但属于特定模型卡建议，不是通用真理。
+   对 AmikaNG 的启发：后续检查自有 `multimodal_training.py` 的对话/多模态损失掩码与 BOS 处理，必须用真实 token 序列验证“只算助手回复”而不是靠配置声明；LoRA 产出与可部署权重分开登记，避免把适配器或中间检查点冒充完整模型能力。
+
+补充线索（情感语音）：Kaggle notebook `homohl/speech-emotion-recognition-in-tinyml`（https://www.kaggle.com/code/homohl/speech-emotion-recognition-in-tinyml ）用 valence–arousal 二维情感模型把 Angry/Sad 合并为 Unpleasant，配合 RAVDESS/TESS/SAVEE 多说话人数据、噪声/变速/变调增强，并报告分类别 F1 与混淆矩阵（公开结果整体 accuracy=0.73，Neutral 0.84 / Happy 0.66 / Surprise 0.64 / Unpleasant 0.76）。启发：我们的 6 情绪档位后续应补“粗粒度情感轴 + 分类别 F1/混淆矩阵”评测，不能只看整体准确率；真实自研语音情感模型本轮未训练，只登记方法与来源。
+
+### 落地项（本轮真实实现）
+
+新增 `amika_ng/selfmodel/session_context.py`（纯标准库，无第三方 ML 依赖，未复制任何第三方源码）：
+
+- `compact_events(events, compaction_interval=6, overlap_size=2, max_summary_chars=800, summarizer=None)`：
+  - 达到 `compaction_interval` 才触发；保留最近 `overlap_size` 条原始事件，把更早事件压成一条 `kind=compaction_summary` 摘要事件；
+  - 返回 `archived_events` 保存被压缩旧事件的副本，原输入不被修改；摘要事件 meta 记录压缩条数、保留条数、角色计数、被压事件 id、摘要方法与截断标记；
+  - 默认使用确定性摘录摘要（明确标注 `deterministic_extractive`，不冒充 LLM 语义总结）；自定义摘要器返回空或抛错时回退确定性摘要，并把异常写入 `stats.summarizer_error`；
+  - 校验 interval/overlap/摘要长度/事件结构，避免把全部事件压掉或无限触发。
+- `SessionState(session_id, values=None)`：
+  - 只接受 `user:` / `app:` / `temp:` 前缀键，键值用 JSON 往返做深拷贝并拒绝 NaN/Inf 与非序列化对象；
+  - `export_persistable()` / `to_persistable_json()` / `from_persistable()` 只持久化 `user:` 与 `app:`，`temp:` 不入快照；反序列化发现 `temp:` 直接拒绝；
+  - `share_to(target, keys=None)` 是显式跨会话共享入口，只共享可持久化键，跳过并报告 `temp:` 键，缺失键单列；不提供隐式共享。
+- 新增 `tests/test_selfmodel_session_context.py`（13 项）：阈值未触发、触发后重叠保留与归档、摘要角色/内容、自定义摘要器、摘要器异常/空返回回退、摘要截断、参数/事件校验、状态前缀与隔离、深拷贝保护、临时状态不持久化与快照往返、显式共享跳过 temp/报告缺失、NaN 与空 session 拒绝。
+
+### 验证结果
+
+- `pytest tests/test_selfmodel_session_context.py tests/test_selfmodel_trace_eval.py tests/test_selfmodel_growth.py tests/test_selfmodel_leak_audit.py tests/test_selfmodel_judge_eval.py tests/test_selfmodel_prompt_eval.py tests/test_selfmodel_knowledge_unlearning.py tests/test_architecture_qinglong.py -q` → **79 passed**
+- `python scripts/audit_architecture.py` → OK：140 模块 = 117 主核 + 23 工具箱，覆盖率 100%，外部 ML 框架违规 0、跨层违规 0、旧 llama/GGUF 残留 0。
+- 附带运行 `tests/test_selfmodel_memory_store.py` 时有 1 项既有失败：`test_core_exports_and_old_package_removed` 检测到 `amika_ng.memory` 命名空间仍存在；本轮未改该目录，未将其计入通过结果。
+
+### 待办与诚实边界
+
+- 本轮只提供会话上下文压缩与状态隔离工具及测试，**没有接入线上对话/团队调度默认路径**，不能宣称线上上下文成本已下降或会话串味已解决；接入前需在真实会话回放上对比摘要保真度、token 成本与工具调用轨迹。
+- `SessionState` 目前是内存对象与 JSON 快照工具，未接 SQLite/服务端持久化；真实重启恢复与大并发会话隔离需后续接入现有存储层。
+- completion-only masking 与 BOS 一致性尚待对 `multimodal_training.py` 做代码走查与真实 token 测试，本轮未修改该训练路径，也未宣称多模态微调指标提升。
+- 情感语音仅登记 valence–arousal 粗粒度标签、增强策略与分类别 F1 报告口径；未训练自研语音情感模型，不能把 notebook 的公开 accuracy 0.73 当成本项目能力。
