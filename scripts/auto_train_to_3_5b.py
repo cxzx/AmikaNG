@@ -348,7 +348,10 @@ def load_code_urls(state_dir: str | Path) -> Dict[str, str]:
 def build_notebook(stage: Dict[str, Any], recipe: Dict[str, Any], ckpt_rel: str,
                    nproc: int = 2, code_files: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """生成 Kaggle notebook（从 GitHub raw 拉取最新代码，权重从 Kaggle 数据集挂载）。"""
-    files = dict(code_files or default_code_files())
+    primary = dict(code_files or default_code_files())
+    defaults = default_code_files()
+    files = {name: ([primary.get(name, defaults[name])] + ([defaults[name]] if primary.get(name) and primary.get(name) != defaults[name] else []))
+             for name in defaults}
     # 第一轮起始权重使用 Kaggle 数据集挂载的本地文件；静态数据/教师走既有公开短链。
     cell1 = f"""import os, subprocess, sys, json, glob
 print('TORCH', __import__('torch').__version__, 'CUDA', __import__('torch').cuda.is_available(),
@@ -357,13 +360,18 @@ root='/kaggle/working/amika'
 os.makedirs(root+'/experiments', exist_ok=True)
 os.makedirs(root+'/scripts', exist_ok=True)
 files={json.dumps(files, ensure_ascii=False)}
-for name, url in files.items():
+for name, urls in files.items():
     dst=os.path.join(root, name)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     if not os.path.exists(dst) or os.path.getsize(dst)==0:
-        print('GET', url, '->', dst, flush=True)
-        subprocess.run(['curl','--http1.1','-L','--fail','--max-time','600','--retry','4',
-                        '--retry-all-errors','--retry-delay','2','-o',dst,url], check=True)
+        ok=False
+        for url in urls:
+            print('GET', url, '->', dst, flush=True)
+            rc=subprocess.run(['curl','--http1.1','-L','--fail','--max-time','600','--retry','4',
+                               '--retry-all-errors','--retry-delay','2','-o',dst,url]).returncode
+            if rc==0 and os.path.exists(dst) and os.path.getsize(dst)>0:
+                ok=True; break
+        assert ok, 'failed to download '+name
     print(dst, os.path.getsize(dst), flush=True)
 for url,dst in [( '{STATIC_DATA_URL}', root+'/multilingual_data_v3.npz'),
                 ( '{STATIC_TEACHER_URL}', root+'/teacher_v4_7800.npz')]:
