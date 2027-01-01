@@ -1461,6 +1461,161 @@ def build_registry(config: dict, *, router=None) -> ToolRegistry:
                                                     "out": {"type": "string"}, "out_dir": {"type": "string"},
                                                     "title": {"type": "string"}, "font_size": {"type": "number"}}}, tool_latex_compile)
 
+    sc_cfg = dict(config.get("sciverse") or {})
+
+    def _sc_timeout(args):
+        try:
+            t = float(args.get("timeout_s") or sc_cfg.get("timeout_s") or 30.0)
+        except (TypeError, ValueError):
+            t = 30.0
+        return max(5.0, min(t, 120.0))
+
+    def tool_sciverse_search(args):
+        from . import sciverse as sv
+        query = str(args.get("query") or "").strip()
+        if not query:
+            raise AgentError("query 为空")
+        try:
+            limit = int(args.get("limit") or args.get("top_k") or sc_cfg.get("default_limit") or 5)
+        except (TypeError, ValueError):
+            limit = 5
+        limit = max(1, min(limit, 20))
+        yf = args.get("year_from")
+        yt = args.get("year_to")
+        out = sv.evidence(
+            query, limit=limit, read_top=bool(args.get("read_top", False)),
+            max_content_chars=max(500, min(int(args.get("max_content_chars") or 1800), 4000)),
+            collection=str(args.get("collection") or "papers"),
+            year_from=int(yf) if yf not in (None, "") else None,
+            year_to=int(yt) if yt not in (None, "") else None,
+            mode=str(args.get("mode") or "auto"),
+            max_snippet_chars=max(100, min(int(args.get("max_snippet_chars") or 600), 2000)),
+            timeout=_sc_timeout(args), config=config)
+        out["note"] = "证据来自 Sciverse 检索层；引用必须保留 doc_id/doi/unique_id，不得当作模型自身能力"
+        return out
+
+    def tool_sciverse_read(args):
+        from . import sciverse as sv
+        doc_id = str(args.get("doc_id") or "").strip()
+        if not doc_id:
+            raise AgentError("doc_id 为空（先调用 sciverse_search 获取）")
+        return sv.read_content(
+            doc_id, offset=max(0, int(args.get("offset") or 0)),
+            limit=max(1, min(int(args.get("limit") or 1500), 4000)),
+            timeout=_sc_timeout(args), config=config)
+
+    def tool_sciverse_catalog(args):
+        from . import sciverse as sv
+        return sv.catalog(timeout=_sc_timeout(args), config=config)
+
+    def tool_sciverse_meta_search(args):
+        from . import sciverse as sv
+        query = str(args.get("query") or "").strip()
+        filters = args.get("filters") if isinstance(args.get("filters"), list) else None
+        sort = args.get("sort") if isinstance(args.get("sort"), list) else None
+        if not query and not filters and not sort:
+            raise AgentError("meta_search 至少需要 query / filters / sort 之一")
+        try:
+            limit = int(args.get("limit") or args.get("page_size") or 10)
+        except (TypeError, ValueError):
+            limit = 10
+        return sv.meta_search(
+            query or None, filters=filters, sort=sort,
+            page=max(1, int(args.get("page") or 1)),
+            page_size=max(1, min(limit, 100)),
+            timeout=_sc_timeout(args), config=config)
+
+    def tool_sciverse_semantic_search(args):
+        from . import sciverse as sv
+        query = str(args.get("query") or "").strip()
+        if not query:
+            raise AgentError("query 为空")
+        try:
+            limit = int(args.get("limit") or args.get("top_k") or 10)
+        except (TypeError, ValueError):
+            limit = 10
+        filters = args.get("filters") if isinstance(args.get("filters"), dict) else None
+        out = sv.agentic_search(
+            query, top_k=max(1, min(limit, 100)), filters=filters,
+            sub_queries=max(0, min(int(args.get("sub_queries") or 0), 4)),
+            timeout=_sc_timeout(args), config=config)
+        out["note"] = "证据来自 Sciverse 语义片段检索；引用必须保留 doc_id/chunk_id/offset，不得当作模型自身能力"
+        return out
+
+    def tool_sciverse_resource(args):
+        from pathlib import Path
+        from . import sciverse as sv
+        file_name = str(args.get("file_name") or "").strip()
+        if not file_name:
+            raise AgentError("file_name 为空（从 sciverse_read 返回的 Markdown 中获取相对路径）")
+        ws = str((config.get("agent") or {}).get("workspace") or "data/agent_workspace")
+        save_dir = Path(ws).expanduser() / "sciverse_resources"
+        out = sv.resource(file_name, save_dir=str(save_dir), timeout=_sc_timeout(args),
+                          config=config)
+        out["note"] = "图表已下载到 Agent 工作区；仅按原文许可用于阅读/研究，不得作为独立素材再分发"
+        return out
+
+    def tool_sciverse_relations(args):
+        from . import sciverse as sv
+        unique_id = str(args.get("unique_id") or "").strip()
+        if not unique_id:
+            raise AgentError("unique_id 为空（先调用 sciverse_search 获取，不要传 doc_id）")
+        return sv.paper_relations(
+            unique_id, relation=str(args.get("relation") or "REFERENCES"),
+            limit=max(1, min(int(args.get("limit") or 20), 50)),
+            timeout=_sc_timeout(args), config=config)
+
+    reg.register("sciverse_search",
+                 "Sciverse 科研证据检索（论文/图书/专利；支持年份过滤、可选读取首篇全文切片）。返回标题/作者/年份/DOI/doc_id/unique_id/snippet，引用必须保留 doc_id 或 DOI；用于科研、文献综述、论文专利核查",
+                 {"type": "object", "properties": {
+                     "query": {"type": "string", "description": "研究问题、关键词、DOI 或论文标题"},
+                     "limit": {"type": "integer", "description": "返回条数 1-20，默认5"},
+                     "collection": {"type": "string", "enum": ["papers", "books", "patents", "authors", "sources"]},
+                     "year_from": {"type": "integer"}, "year_to": {"type": "integer"},
+                     "read_top": {"type": "boolean", "description": "是否读取第一篇可读全文的前若干字符作为证据"},
+                     "max_content_chars": {"type": "integer"}, "mode": {"type": "string"}},
+                  "required": ["query"]}, tool_sciverse_search)
+    reg.register("sciverse_read",
+                 "读取 Sciverse 文献原文切片（按字符 offset/limit 续读）。必须带 sciverse_search 返回的 doc_id；引用需给出 doc_id 与 offset 范围",
+                 {"type": "object", "properties": {
+                     "doc_id": {"type": "string"}, "offset": {"type": "integer"},
+                     "limit": {"type": "integer", "description": "字符数，默认1500，最大4000"}},
+                  "required": ["doc_id"]}, tool_sciverse_read)
+    reg.register("sciverse_relations",
+                 "查询 Sciverse 论文引用关系：CITATIONS 被引 / REFERENCES 参考文献 / RELATED_WORKS 相关工作，传 unique_id（不要传 doc_id）",
+                 {"type": "object", "properties": {
+                     "unique_id": {"type": "string"},
+                     "relation": {"type": "string", "enum": ["CITATIONS", "REFERENCES", "RELATED_WORKS"]},
+                     "limit": {"type": "integer"}}, "required": ["unique_id", "relation"]},
+                 tool_sciverse_relations)
+    reg.register("sciverse_catalog",
+                 "查询 Sciverse meta-search 可用字段、筛选算子与排序能力（动态构造过滤器的前置步骤）",
+                 {"type": "object", "properties": {"timeout_s": {"type": "number"}}},
+                 tool_sciverse_catalog)
+    reg.register("sciverse_meta_search",
+                 "Sciverse 结构化元数据检索：按年份/期刊/引用数等字段过滤与排序论文。filters 形如 [{field,operator,value}]，sort 形如 [{field,order}]；字段先查 sciverse_catalog",
+                 {"type": "object", "properties": {
+                     "query": {"type": "string", "description": "可选；自然语言或标题/DOI"},
+                     "filters": {"type": "array", "items": {"type": "object"},
+                                 "description": "过滤条件数组 [{field, operator, value}]，算子用 FILTER_OP_EQ / FILTER_OP_IN / FILTER_OP_GTE / FILTER_OP_LTE"},
+                     "sort": {"type": "array", "items": {"type": "object"},
+                              "description": "排序 [{field, order}]，order 用 SORT_ORDER_ASC / SORT_ORDER_DESC"},
+                     "page": {"type": "integer"}, "limit": {"type": "integer"}},
+                  "required": []}, tool_sciverse_meta_search)
+    reg.register("sciverse_semantic_search",
+                 "Sciverse 语义片段检索（/agentic-search）：返回可引用的正文证据片段与 doc_id/chunk_id，用于需要原文片段的科研问答",
+                 {"type": "object", "properties": {
+                     "query": {"type": "string"},
+                     "limit": {"type": "integer", "description": "返回条数 1-100，默认10"},
+                     "filters": {"type": "object", "description": "可选过滤对象，如 lang/年份范围/topics"},
+                     "sub_queries": {"type": "integer"}},
+                  "required": ["query"]}, tool_sciverse_semantic_search)
+    reg.register("sciverse_resource",
+                 "下载 Sciverse 论文图表/附件：传入从 sciverse_read 原文 Markdown 中得到的相对 file_name；保存到 Agent 工作区 sciverse_resources",
+                 {"type": "object", "properties": {
+                     "file_name": {"type": "string", "description": "论文内相对路径，如 dt=xxx/p_yyy/f3.png"},
+                     "timeout_s": {"type": "number"}}, "required": ["file_name"]},
+                 tool_sciverse_resource)
     reg.register("shell", "在工作区执行系统命令（默认禁用，需显式开启）",
                  {"type": "object", "properties": {"command": {"type": "string"},
                                                     "timeout_s": {"type": "number"}}, "required": ["command"]},

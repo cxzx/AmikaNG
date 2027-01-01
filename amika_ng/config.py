@@ -397,6 +397,12 @@ DEFAULT_CONFIG = {
         "default_alpha": 0.05,
         "default_power": 0.8,
     },
+    "sciverse": {
+        "enabled": True,                    # Sciverse 科研证据检索工具层（非模型、不生成答案）
+        "api_token": "",                    # 建议留空：用 SCIVERSE_API_TOKEN 环境变量或 ~/.amika/sciverse.json
+        "timeout_s": 30,                    # 单次请求超时秒
+        "default_limit": 5,                 # 工具默认返回条数（1-20）
+    },
     "agent": {
         "max_steps": 6,
         "workspace": "data/agent_workspace",

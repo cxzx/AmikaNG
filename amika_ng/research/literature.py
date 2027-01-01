@@ -79,10 +79,49 @@ def search_semantic_scholar(query: str, *, max_results: int = 5, timeout: float 
     return out
 
 
+def search_sciverse(query: str, *, max_results: int = 5, timeout: float = 15.0,
+                    token: Optional[str] = None) -> list[dict]:
+    """检索 Sciverse 科研证据层（配置了 SCIVERSE_API_TOKEN 时启用；否则抛错由上层记录并降级）。"""
+    from .. import sciverse as _sv
+    res = _sv.search(query, limit=max(1, int(max_results)), token=token, timeout=timeout)
+    out: list[dict] = []
+    for it in res.get("items") or []:
+        if not isinstance(it, dict):
+            continue
+        title = str(it.get("title") or "").strip()
+        if not title:
+            continue
+        out.append({
+            "title": title[:300], "authors": list(it.get("authors") or []),
+            "year": it.get("year"), "venue": str(it.get("venue") or ""),
+            "url": str(it.get("url") or ""), "abstract": str(it.get("snippet") or it.get("abstract") or "")[:4000],
+            "doi": str(it.get("doi") or ""), "doc_id": str(it.get("doc_id") or ""),
+            "unique_id": str(it.get("unique_id") or ""), "has_fulltext": bool(it.get("has_fulltext")),
+            "source": "sciverse", "citations": it.get("citation_count"),
+        })
+    return out
+
+
+def _auto_backends() -> tuple:
+    """有 Sciverse token 时优先走可信证据检索，再接 arXiv/Semantic Scholar 公开源。"""
+    try:
+        from ..sciverse import load_token
+        if load_token():
+            return ("sciverse", "arxiv", "semantic_scholar")
+    except Exception:
+        pass
+    return ("arxiv", "semantic_scholar")
+
+
 def search_literature(query: str, *, limit: int = 5, online: bool = True,
                       search_fn: Optional[Callable[[str, int], list]] = None,
-                      backends: tuple = ("arxiv", "semantic_scholar"), timeout: float = 15.0) -> dict:
-    """多来源文献检索：按 backends 顺序尝试，合并去重，返回 {query, results, errors}。"""
+                      backends: Optional[tuple] = None, timeout: float = 15.0) -> dict:
+    """多来源文献检索：按 backends 顺序尝试，合并去重，返回 {query, results, errors}。
+
+    backends 为 None 时自动选择：配置了 Sciverse token 则 sciverse 优先，否则 arXiv/Semantic Scholar。
+    """
+    if backends is None:
+        backends = _auto_backends()
     result = {"query": str(query), "results": [], "errors": []}
     if search_fn is not None:
         try:
@@ -96,7 +135,8 @@ def search_literature(query: str, *, limit: int = 5, online: bool = True,
         return result
     seen: set = set()
     for b in backends:
-        fn = {"arxiv": search_arxiv, "semantic_scholar": search_semantic_scholar}.get(b)
+        fn = {"sciverse": search_sciverse, "arxiv": search_arxiv,
+              "semantic_scholar": search_semantic_scholar}.get(b)
         if fn is None:
             continue
         try:

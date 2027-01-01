@@ -417,6 +417,12 @@
     "default_alpha": 0.05,
     "default_power": 0.8
   },
+  "sciverse": {
+    "enabled": true,
+    "api_token": "",
+    "timeout_s": 30,
+    "default_limit": 5
+  },
   "agent": {
     "max_steps": 6,
     "workspace": "data/agent_workspace",
