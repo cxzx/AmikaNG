@@ -350,3 +350,46 @@ Kaggle 模型卡 `google/functiongemma`（https://www.kaggle.com/models/google/f
   - 下一步从 best step9500 继续：优先做 TrSG/MP-Init（`--trsg 1`、膜电位初始化）与放电率正则/自适应阈值/逐层 firing-rate 约束的短程消融，并补回 continuous teacher KD 对照；必须独立全验证 + 泄露审计 + 显式发布评审后才允许替换线上。
   - 本轮仅 CE-only 续训，未上传 teacher；若全验证显示 CE-only 与上轮 KD 口径不可比，需在报告中明确区分，不混用指标。
   - 智星云公开数据集需改走控制台/客服渠道确认可下载入口；未下载前不把“免费训练数据”写成已落袋。
+
+
+## 2027-01-01 学习记录（Kaggle 公开内容，clean-room 只登记思想与链接）
+
+凭据说明：沿用本机已配置的 Kaggle CLI 登录态（账号 terryzhangku），未把密码 / token / cookie / kaggle.json 任何内容写入日志、仓库或本文件。当天 `kaggle search`、`kaggle datasets list` 与 notebooks 元数据/说明读取可用；为阅读公开 notebook 的 markdown 说明，临时拉到系统 `%TEMP%\kaggle_daily_20270101`，未复制任何第三方源码进仓库或本文件。
+
+### 三条关键思想
+
+1. **持续学习要区分类别重叠流，不能只用 disjoint 基准的单一总分。**
+   来源：https://www.kaggle.com/code/danushkumarv/clover-class-overlap-in-continual-learning
+   核心：公开 notebook「CLOVER: Class-Overlap in Continual Learning」指出，多数持续学习基准把每个类别只放进一个任务（disjoint），但真实数据流会重复出现旧类别；disjoint 基准会高估/低估遗忘，按 disjoint 调出的方法也可能利用现实中不存在的干净任务边界。它构造 disjoint、partial overlap、exact replay 三种数据流，画标准 accuracy matrix `R[k, t]`，除 ACC/BWT 外还专门比较「revisiting 类」与「fresh 类」的准确率签名，并分析 forward transfer 与类别生命周期。
+   对 AmikaNG 的启发：`growth.py` 已有阶段×任务矩阵的 `continual_metrics` 和多顺序敏感性报告，但没有把「首次出现的 fresh 类别」与「此前已见过、再次出现的 revisited 类别」拆开统计；如果只看总分，会把重新暴露后的恢复或二次覆盖混在一起。先补一个纯统计口径的 overlap 报告工具，等有真实类别级评测矩阵后再回填成长账本。
+
+2. **Session 是短期会话状态，Memory 是跨会话长期知识；Memory 需要摄入、检索与 consolidation。**
+   来源：https://www.kaggle.com/code/kaggle5daysofai/day-3b-agent-memory
+   核心：公开课程 notebook 把 Session 定义为单次对话的短期状态，把 Memory 定义为跨多次对话持久保存、可检索的长期知识；流程是 Initialize → Ingest（把 session 数据转入 memory）→ Retrieve（搜索相关记忆）。它区分「智能抽取/consolidation 把多条原始消息压成关键事实」与「直接存全部消息」，并提醒教学用 InMemoryMemoryService 只是关键词匹配、不持久化，不能当成生产级记忆库。
+   对 AmikaNG 的启发：已有会话压缩（session_context）与长期 memory_store，但「会话结束后把哪些事实抽取为长期记忆、如何去重/合并/打分」还没有独立可测的 consolidation 模块；后续应补基于确定性规则的事实抽取与合并工具，并标明未接线上数据库，不把关键词检索冒充语义检索。
+
+3. **Transformer 压缩是多种方法的组合，量化/蒸馏/剪枝都需要独立评测，不能只看权重误差。**
+   来源：https://www.kaggle.com/code/rhtsingh/all-the-ways-you-can-compress-transformers
+   核心：公开 notebook 将压缩方法分为数值精度降低（混合精度、int8/FP4 类量化及校准）、知识蒸馏、剪枝、动态推理加速、矩阵分解、算子融合与模块替换；其中量化需要校准，并应比较量化前后输出分布/任务指标，而不是只把模型变小。
+   对 AmikaNG 的启发：`amika_ng/selfmodel/weight_quant.py` 已有自研块级 FP4 权重打包与 RMS/max abs 误差统计，但还缺「校准集上的输出分布散度（如 KL）」与端到端任务指标对照；后续应先做小规模校准脚本与测试，再决定是否进入推理路径，不能把权重误差小写成能力无损。
+
+### 落地项（本轮真实实现）
+
+- 新增 `amika_ng/selfmodel/continual_overlap.py`（纯标准库 + NumPy，clean-room 自研，未复制任何第三方源码）：
+  - `classify_stream(task_classes)`：校验任务-类别清单，判定 `disjoint` / `partial_overlap` / `exact_replay`，统计唯一类别数、重复类别数、重复成员数、`revisit_ratio` 与任务类别数。
+  - `overlap_report(class_scores, task_classes, *, class_order=None, tolerance=0.05)`：输入「阶段×类别」评测矩阵，按每个任务首次出现/此前出现划分 fresh 与 revisited 类别；给出按出现次数加权的 `fresh_acc_mean`、`revisit_acc_mean`、`revisit_gap`、`revisit_signature`（`revisit_better` / `fresh_better` / `neutral_within_tol` / `not_applicable`）以及逐阶段明细和最终阶段签名；没有 revisit 时返回 None，而不是伪造 0 分；校验非方阵场景的阶段数/类别列数、NaN/Inf、重复/空任务、非法 tolerance。
+  - 该模块只输出统计口径，不自动写入成长账本，也不宣称任何模型已达到重叠流持续学习能力。
+- 新增 `tests/test_selfmodel_continual_overlap.py`（15 项）：三种流分类、partial overlap 加权均值与逐阶段明细、exact replay 的 revisit 签名、disjoint 的 not_applicable、fresh_better 签名、tolerance 边界、默认类别顺序与输入不变性、非法输入参数化校验。
+
+### 验证结果
+
+- `pytest tests/test_selfmodel_continual_overlap.py tests/test_selfmodel_growth.py tests/test_selfmodel_session_context.py -q` → **43 passed**
+- `python scripts/audit_architecture.py` → **OK：147 模块 = 124 主核 + 23 工具箱，覆盖率 100%，外部 ML 框架违规 0，跨层违规 0，旧 llama/GGUF 模块残留 0**。
+
+### 待办与诚实边界
+
+- 本轮只新增 overlap 统计工具与测试，**没有在真实 80M 训练/类别级评测矩阵上运行**，也不能宣称模型已具备类别重叠持续学习能力；距离 `val_token_acc>=0.80` 门禁仍以真实训练结果为准。
+- overlap 报告尚未接入 `GrowthLedger`、`scripts/80m_gate.py` 或能力调度器；接入前需要先定义稳定的类别级评测输出格式。
+- Agent Memory 的 consolidation/去重/重要度打分与持久化检索仍未实现；`session_context` 的确定性摘要不等于语义记忆抽取，内存原型也不等于生产记忆库。
+- 量化输出 KL 校准与任务指标对照尚未实现；`weight_quant.py` 当前只有权重级误差/压缩比，不把量化后的模型当作已验证无损。
+- 上述均为公开内容的思想层面借鉴，未复制第三方源码、数据或权重；如后续临时拉取公开 notebook，只读说明并在 `%TEMP%` 清理，不进入仓库。
