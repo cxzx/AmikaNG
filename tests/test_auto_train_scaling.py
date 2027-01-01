@@ -211,3 +211,11 @@ def test_fsdp_state_dict_export_roundtrip(tmp_path):
     for (n1, p1), (n2, p2) in zip(m.named_parameters(), m2.named_parameters()):
         assert p1.shape == p2.shape, (n1, n2)
         assert bool(__import__("torch").allclose(p1.float(), p2.float(), atol=1e-5)), (n1, n2)
+
+
+def test_clean_gate_license_variants():
+    allow = C.LICENSE_OK_DEFAULT
+    assert C.license_allowed("CC-BY-2.0-FR", allow)
+    assert C.license_allowed("cc0-1.0", allow)
+    assert not C.license_allowed("proprietary-all-rights-reserved", allow)
+    assert not C.license_allowed("", allow)

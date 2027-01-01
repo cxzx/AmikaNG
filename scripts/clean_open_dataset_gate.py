@@ -178,6 +178,22 @@ LICENSE_OK_DEFAULT = {
 }
 
 
+def license_allowed(license_s: str, allowed: Set[str]) -> bool:
+    """允许 CC-BY-2.0-FR 这类版本/地区变体匹配 cc-by 白名单前缀。"""
+    norm = str(license_s or "").strip().lower().replace("_", "-").replace(" ", "-")
+    if not norm:
+        return False
+    allow = {str(a).strip().lower().replace("_", "-").replace(" ", "-") for a in allowed}
+    if norm in allow:
+        return True
+    for a in allow:
+        if not a:
+            continue
+        if norm.startswith(a) and len(norm) > len(a) and norm[len(a)] in "-.":
+            return True
+    return False
+
+
 def clean_records(records: Iterable[Dict[str, Any]], *, min_chars: int = 50, max_chars: int = 20000,
                   require_license: bool = False, allowed_licenses: Optional[Set[str]] = None,
                   contamination: Optional[ContaminationIndex] = None, near_hamming: int = 8) -> Tuple[List[Dict[str, Any]], Dict[str, Any], List[Dict[str, Any]]]:
@@ -198,7 +214,7 @@ def clean_records(records: Iterable[Dict[str, Any]], *, min_chars: int = 50, max
         reason = ""
         if require_license and not license_s:
             reason = "drop_missing_license"
-        elif require_license and allow and license_s not in allow and license_s not in {a.replace("-", "_") for a in allow}:
+        elif require_license and allow and not license_allowed(license_s, allow):
             reason = "drop_license"
         elif len(text) < min_chars or len(text) > max_chars:
             reason = "drop_short_long"
