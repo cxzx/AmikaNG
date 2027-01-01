@@ -6,88 +6,70 @@
 
 本轮只交付诊断方案，不修改源码。
 
-真实 Voice Gender 基线未完成复现：当前可核实的证据只证明基线实现和测试曾连续失败，未找到经核验的真实 `voice.csv`，因此不能把任何准确率或 F1-macro 数值写成已实测。
+此前最明确的失败证据是测试收集阶段的 `ModuleNotFoundError`：测试环境未安装 `sklearn`，而实现把依赖放在模块顶层无条件导入，收集测试时即中断。最小修复应保持固定口径不变，只修改实现的依赖导入边界：
 
-上一轮被驳回的根因是实现口径与文档口径不一致：
+1. 保留 `train_test_split(test_size=0.2, stratify=y, random_state=42)`。
+2. 保留 `Pipeline(StandardScaler, LogisticRegression)`。
+3. 对缺失的 `sklearn`/`numpy` 使用顶层可捕获的依赖导入；缺失依赖时依赖名置为 `None`。
+4. 只有在真正调用 `train_and_evaluate` 或其他需要 sklearn 的训练路径时，才抛出明确的运行时依赖错误。
+5. `load_csv` 和契约校验不依赖 sklearn，应在当前轻量环境下仍可单测。
+6. 若修复依赖导入后仍因错误文案不匹配失败，应只改实现的报错文案以对齐测试，不改测试、不改口径。
 
-1. 文档要求 sklearn 的分层切分和 `Pipeline`，但实现没有落地该口径。
-2. 实现曾在分层时未按标签分层。
-3. 未知标签曾静默映射为 `female`，掩盖了越界输入。
-4. 实现未完整落地标签别名与归一化、20 列数值校验、缺失值校验以及有限值校验。
+## 根因证据
 
-上述结论来自本任务的只读证据摘录和审核驳回记录；不是对未提供的源码或数据进行推断。
+以下结论来自本轮任务快照中的实测记录与历史归档；未作新环境复跑：
 
-## 已实测
+- 历史实测摘要记录：测试失败发生在 `tests/test_voicegender_baseline.py` 收集阶段，堆栈指向模块导入产生的 `ModuleNotFoundError`。
+- 同一份历史摘要明确指出实现曾在模块顶层无条件导入 sklearn，原因成立所需证据是测试环境缺少 sklearn。
+- 固定口径来自任务中的资料约束：随机种子 `42`、分层切分 `test_size=0.2`、标签仅 `male/female`、特征为 `20` 列数值、模型为 `Pipeline(StandardScaler, LogisticRegression)`。
 
-| 项目 | 证据 | 状态 |
-|---|---|---|
-| 基线环境曾报缺少 pandas | 前序实测摘录：`tests/test_voicegender_baseline.py` 第 8 行 `import pandas as pd`，报 `ModuleNotFoundError: No module named 'pandas'` | 已实测 |
-| 分层切分曾因测试样本不足失败 | 前序实测摘录：`stratified split requires at least 2 rows for label ...` 报错 | 已实测 |
-| 审核明确拒绝非 sklearn 实现 | 审核记录：未实现文档规定的 sklearn 分层切分与 Pipeline，切分口径不一致，无法确认通过测试 | 已实测 |
-| 数据集实际来源未被定位 | 当前任务证据未提供可验证的真实 `voice.csv` 路径或日志 | 未实测 |
-| 数据行数和指标 | 约 3168 行是资料口径，不是当前实测结果；准确率、F1-macro 均未实测 | 未实测 |
-
-## 待核实
-
-| 项目 | 待核实口径 |
-|---|---|
-| 数据源 | 实际 `voice.csv` 的仓库内路径、来源和校验和 |
-| 原始记录数 | CSV 中读入的完整行数 |
-| 最终使用数 | 经过标签、列、缺失值和有限值校验后保留的行数 |
-| 标签分布 | male/female 计数及是否有未知标签 |
-| 最终指标 | 一次真实运行产出的 accuracy 和 F1-macro |
-| 模型口径 | sklearn 是否包含标准化与逻辑回归，参数是否与文档一致 |
-
-数据口径约定如下；其中数据行数和指标仍为待核实时期：
-
-| 项目 | 规定口径 |
-|---|---|
-| 数据集 | Kaggle voicegender |
-| 特征数 | 20 个声学特征 |
-| 标签 | male、female |
-| 随机种子 | 42 |
-| 切分 | 使用 sklearn 分层切分，训练集 80%、测试集 20% |
-| 预处理与模型 | 使用 sklearn `Pipeline`，包含标准化和逻辑回归 |
-| 主要指标 | accuracy、F1-macro |
-| 数据记录数 | 原始记录数和最终使用数必须同时记录 |
-
-本表区分资料口径和已实测证据：随机种子、特征数、标签集合和约 3168 行均来自任务资料，未经真实文件核验。
-
-## 根因
-
-根因是三层口径断链：
-
-1. 文档口径未与实现口径绑定。
-2. 测试只关注局部异常，没有从真实数据入口、分层切分和最终指标形成端到端证据链。
-3. 标签处理和输入校验没有前置为硬失败规则，未知标签和异常数值可能被静默处理。
-
-直接证据：
-
-- `tests/test_voicegender_baseline.py` 曾因缺少 pandas 阻塞收集。
-- 分层切分曾因每个标签可用记录不足而抛出 `ValueError`。
-- 审核记录明确指出 sklearn 分层切分与 `Pipeline` 未落地。
-- 当前证据中没有真实 `voice.csv` 与运行日志，不能证实约 3168 行口径或任何指标。
+证据等级：静态证据和历史实测摘要为主要依据；本轮没有对当前工作区执行新一轮命令复跑，因此不能宣称当前源码状态、测试状态或指标已经复现。
 
 ## 最小修复方案
 
-只允许在后续实现轮次修改文档和必要的脚本、测试；本轮不落地任何源码修改。
+只允许改动一个实现文件：`experiments/voicegender_baseline.py`。测试文件和口径文档不修改。
 
-```python
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
-from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import train_test_split
+依赖处理应满足：
 
-pipeline = Pipeline([
-    ("standardize", StandardScaler()),
-    ("classifier", LogisticRegression(random_state=42, max_iter=1000)),
-])
+- 模块顶层可成功导入，即使 sklearn 或 numpy 未安装。
+- 缺失依赖时不隐藏为静默成功。
+- 标签、特征列数、缺失值、非数值、非有限值和行列数不匹配均继续抛出 `ValueError`。
+- 训练入口缺失依赖时抛出可判定的 `RuntimeError`，而不是在测试收集阶段抛出 `ModuleNotFoundError`。
+- 不使用合成数据伪造真实指标。
 
-train_x, test_x, train_y, test_y = train_test_split(
-    features,
-    labels,
-    test_size=0.20,
-    random_state=42,
-    stratify=labels,
-)
-pipeline.fit(train_x, train_y)
+不建议在本轮诊断方案之外：
+
+- 不改为手写模型替代 sklearn `Pipeline`。
+- 不删除分层切分或随机种子。
+- 不把未知标签静默映射成已知标签。
+- 不新增与任务无关的文件或依赖。
+
+## 验证步骤
+
+1. 在已装 pytest 与缺少 sklearn 的轻量环境运行：
+   `C:\Users\Terry\AppData\Local\Programs\Python\Python311\python.exe -m pytest tests/test_voicegender_baseline.py -q`
+2. 验证测试收集不再因模块顶层导入失败。
+3. 验证 `load_csv` 与数据契约测试可运行；无效分支应按测试文案产生 `ValueError`。
+4. 验证训练入口在缺少 sklearn 时产生明确的 `RuntimeError`。
+5. 在具备 sklearn、numpy 和真实 `voice.csv` 的环境运行完整基线：
+   固定切分、固定种子、只允许 `male/female`、只接受 `20` 列数值特征，并记录结果。
+
+## 实测与待核实
+
+| 项目 | 状态 |
+|---|---|
+| 固定切分资料口径 | 已有资料口径；待对当前实现逐行核验 |
+| 模型资料口径 | 已有资料口径；待对当前实现逐行核验 |
+| 标签和特征契约 | 已有资料口径；待对当前实现逐行核验 |
+| `ModuleNotFoundError` 根因 | 历史实测摘要支持；本轮未新复跑 |
+| sklearn 缺失时依赖边界修复 | 最小方案；待实现并跑回归 |
+| 真实数据指标约 97% accuracy | 待核实；无真实数据不可实测 |
+| 数据约 3168 行、20 个特征 | 待核实；无数据或数据描述来源不可确认 |
+| 测试最终通过 | 待核实；本轮未取得新测试输出 |
+
+## 风险与验收口径
+
+- 中风险：真实数据缺失时，指标类测试应跳过；不能用合成数据冒充真实准确率。
+- 中风险：把 sklearn 改成延迟导入只能解决收集失败；若测试中的错误文案与实现不一致，仍需逐条核对。
+- 高风险：若只根据资料口径宣称约 97% accuracy 已复现，将越过可验证性红线。
+- 验收以真实测试输出和真实数据运行为准，而不是静态常量或历史结论。
