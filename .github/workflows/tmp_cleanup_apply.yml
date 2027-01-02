@@ -9,7 +9,6 @@ permissions:
 
 jobs:
   apply:
-    if: ${{ github.event.head_commit.message == 'chore: apply cleanup patch' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,6 +17,7 @@ jobs:
       - name: Apply cleanup
         run: |
           set -euo pipefail
+          if [ ! -f .cleanup_final.py ]; then echo 'cleanup already applied'; exit 0; fi
           python3 .cleanup_final.py
           git rm -q .cleanup_final.py .cleanup_trigger .github/workflows/tmp_cleanup_apply.yml
           git config user.name "github-actions[bot]"
