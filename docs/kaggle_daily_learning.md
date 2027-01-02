@@ -393,3 +393,45 @@ Kaggle 模型卡 `google/functiongemma`（https://www.kaggle.com/models/google/f
 - Agent Memory 的 consolidation/去重/重要度打分与持久化检索仍未实现；`session_context` 的确定性摘要不等于语义记忆抽取，内存原型也不等于生产记忆库。
 - 量化输出 KL 校准与任务指标对照尚未实现；`weight_quant.py` 当前只有权重级误差/压缩比，不把量化后的模型当作已验证无损。
 - 上述均为公开内容的思想层面借鉴，未复制第三方源码、数据或权重；如后续临时拉取公开 notebook，只读说明并在 `%TEMP%` 清理，不进入仓库。
+
+## 2027-01-02 学习记录（Kaggle 公开内容，clean-room 只登记思想与链接）
+
+凭据说明：沿用本机已配置的 Kaggle CLI 登录态（账号 terryzhangku），未把密码 / token / cookie / kaggle.json 任何内容写入日志、仓库或本文件。`kaggle search` / `kaggle datasets list` / `kaggle kernels list` 正常；为阅读公开 notebook 的 markdown 说明，临时拉到系统 `%TEMP%\\kaggle_daily_20270102_observability`，只读说明，未复制任何第三方源码进仓库或本文件。
+
+### 三条关键思想
+
+1. **旧知识保持要同时对照“第一天锚点”和“上一轮”，不能只看紧邻一轮。**
+   来源：https://www.kaggle.com/discussions/general/770770
+   核心：公开讨论「Never Forget: a 135M model learns 10 lessons in its weights without losing old knowledge」记录了一个小模型连续学习 10 个 lesson 的实验：把初始模型复制并冻结为 day-one anchor，每个新 lesson 后同时对照该锚点和上一轮检查旧课；并提到自生成旧课练习、保留高置信项、适度向初始模型拉回，以及三种措辞优于六种。讨论也明确承认旧课分数仍弱于新课。
+   对 AmikaNG 的启发：`growth.py` 的持续学习矩阵按阶段算分数，但缺少“相对初始锚点是否回退”的独立报告；只看上一轮会把“已经比第一天差”误判为稳定。先补一个纯统计的锚点对照工具，等真实评测明细接入后再写入成长账本。
+
+2. **样本效率应看“首次达到隐藏阈值的 lesson 数”，并同时记录最佳分。**
+   来源：https://www.kaggle.com/discussions/general/775594
+   核心：公开讨论「Fast Learner: how many lessons a small brain needs to pass a hidden exam」以首次达到隐藏考试阈值的 lesson 数衡量学习效率，而不是只看最终分数；同时记录 best score，因为后期每涨一分成本更高，空白记忆槽也会拖慢学习。讨论还注明单卡 58 分钟限制下的实验局限。
+   对 AmikaNG 的启发：80M LIF 续训报告已有 `best_val_loss` 与最终步结果，但没有“首次达到阈值的 lesson/步数”这一口径；补一个只看给定评测序列的确定性统计函数，未达标时返回 `passed=False`，不拿最后分数冒充通过。
+
+3. **Agent 可观测性应区分单事件日志、跨步骤因果链与聚合指标，并保留全量输入/内部状态。**
+   来源：https://www.kaggle.com/code/kaggle5daysofai/day-4a-agent-observability
+   核心：公开课程 notebook 的 markdown 说明把 Agent 可观测性拆成 logs（单事件）、traces（跨步骤因果链）、metrics（聚合指标）三支柱，并强调记录完整的 prompt、工具列表与内部状态，而不是只留一个最终结果。
+   对 AmikaNG 的启发：团队调度与会话链路已有事件日志，但还缺统一的 trace 视图与聚合指标口径；本轮只登记为后续 TODO，不宣称已接入线上可观测性。
+
+### 落地项（本轮真实实现）
+
+- 新增 `amika_ng/selfmodel/anchor_eval.py`（纯标准库 + NumPy，clean-room 自研，未复制任何第三方源码）：
+  - `lessons_to_threshold(lessons, scores, threshold)`：校验一维数值序列、长度一致、`lessons` 非递减、阈值有限；返回 `passed`、首次达标下标/lesson、`best_score` / `best_lesson`、评测次数；未达标时 `first_pass_lesson=None`，不伪造通过。
+  - `anchor_report(day_one_scores, previous_scores, current_scores, *, task_names=None, tolerance=0.05)`：同时对比 day-one 锚点、上一轮锚点与当前旧任务分数，返回三组均值、均值差、逐任务差值、相对两个锚点的回归任务列表、最差下降任务与 `verdict`（`day_one_regression` / `improved_vs_day_one` / `stable_within_tol`）；校验长度一致、有限值、任务名唯一、tolerance 非负。
+  - 该模块只输出给定评测向量的统计口径，不读取/训练权重，不自动写入成长账本或替换线上权重。
+- 新增 `tests/test_selfmodel_anchor_eval.py`（20 项）：首次达标与最佳分、立即达标/永不达标、重复 lesson 与阈值相等边界、非法输入（空、长度不符、递减、NaN/Inf）、锚点稳定/改善/相对第一天回退（即使相对上一轮改善）、均值与逐任务回退、默认任务名与零基线、参数化非法输入校验。
+
+### 验证结果
+
+- `python -m pytest tests/test_selfmodel_anchor_eval.py tests/test_selfmodel_growth.py tests/test_selfmodel_continual_overlap.py tests/test_architecture_qinglong.py -q` → **54 passed**
+- `python scripts/audit_architecture.py` → **OK：159 模块 = 136 主核 + 23 工具箱，覆盖率 100%，外部 ML 框架违规 0，跨层违规 0，旧 llama/GGUF 模块残留 0**。
+
+### 待办与诚实边界
+
+- 本轮只新增锚点/达标效率统计工具与测试，**没有在真实 80M 训练评测序列上运行**，不能宣称模型遗忘已降低或已通过 `val_token_acc>=0.80` 门禁；门禁仍以真实训练与独立全验证为准。
+- `anchor_report` 使用固定容差比较，不证明新任务已学会，也不代表可以替换线上权重；接入 `GrowthLedger` / `scripts/80m_gate.py` 前需先定义真实锚点权重与统一任务级评测输出格式。
+- Agent 可观测性三支柱（logs/traces/metrics）与全量 prompt/工具列表/内部状态记录仅登记为 TODO，尚未接入团队编排器。
+- 另外看到 Discussion #775412（GPT-2 列顺序/标签位置会影响分类结果）可作“输入顺序/特征顺序对照”评测启发，本轮未采用、未实现。
+- 上述均为公开内容的思想层面借鉴，未复制第三方源码、数据或权重；临时拉取的公开 notebook 说明仅存 `%TEMP%`，不进入仓库。
