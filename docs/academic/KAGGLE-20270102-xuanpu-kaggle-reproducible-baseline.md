@@ -2,22 +2,32 @@
 
 ## 结论
 
-本轮只建立可复现基线，不宣称任何未实跑分数。今日基线使用固定 seed、分层切分、冻结测试集和显式提示词版本；指标均标为“待核实”，直到原始数据、manifest 与运行日志同时存在。
+玄圃于 2027-01-02 建立 `voicegender-named-audio-llm-zero-shot-v1` 的可复现基线口径。
+本轮只落盘切分生成器、证据要求和复现命令，不宣称任何实测分数。
 
-| 项目 | 今日口径 |
-|---|---|
-| 基线名 | `voicegender-named-audio-llm-zero-shot-v1` |
-| 固定 seed | `340` |
-| 分层切分 | 训练 70%、验证 15%、冻结测试 15%；按标签分层 |
-| 冻结集 | 只在最终一次评测读取，不参与训练、提示词选择或阈值调整 |
-| 主指标 | macro-F1 |
-| 次指标 | balanced accuracy、accuracy |
-| 提示词版本 | `audio-gender-v1` |
-| 最小基线 | 命名音频零样本判别，不启用微调或蒸馏 |
+| 项目 | 今日口径 | 状态 |
+|---|---|---|
+| 基线名 | `voicegender-named-audio-llm-zero-shot-v1` | 已定义 |
+| 固定 seed | `340` | 已定义 |
+| 分层切分 | 70% 训练、15% 验证、15% 冻结测试 | 待原始数据实跑 |
+| 冻结集 | 最终评测最多读取一次；不参与训练、提示词选择或阈值调整 | 待封存索引 |
+| 主指标 | accuracy | 已定口径，待立准复核 |
+| 次指标 | macro-F1、balanced accuracy | 待核实 |
+| 不确定性 | 95% bootstrap CI，B=1000 | 待立准复核 |
+| 提示词版本 | `voicegender-zero-shot-v1` | 已定义 |
+| 最小对照 | 仅变更模型或提示词；切分 manifest 不变 | 待核实验 |
 
-## 固定提示词
+## 证据
+
+- 实现：`scripts/kaggle_voicegender_baseline.py`
+- 回归测试：`tests/test_kaggle_voicegender_baseline.py`
+- 原始数据 SHA-256、行数、列结构：待核实
+- 冻结集索引：待封存
+- 实跑日志：待生成
+- 实测分数：不得落盘
+
+## 最小复现命令
 
 ```text
-Classify the named audio clip as male or female.
-Return exactly one label: male or female.
-Do not include explanations.
+C:\Users\Terry\AppData\Local\Programs\Python\Python311\python.exe scripts/kaggle_voicegender_baseline.py <VOICEGENDER.csv> --id-column audio_id --label-column label --output team/reports/kaggle_voicegender_baseline
+C:\Users\Terry\AppData\Local\Programs\Python\Python311\python.exe -m unittest tests.test_kaggle_voicegender_baseline -v

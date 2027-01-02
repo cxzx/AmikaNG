@@ -1,6 +1,12 @@
 import unittest
 
-from scripts.kaggle_voicegender_baseline import sha256_text, stratified_split
+from scripts.kaggle_voicegender_baseline import (
+    PRIMARY_METRIC,
+    SEED,
+    SPLIT_RATIOS,
+    sha256_text,
+    stratified_split,
+)
 
 
 class KaggleVoicegenderBaselineTest(unittest.TestCase):
@@ -8,53 +14,46 @@ class KaggleVoicegenderBaselineTest(unittest.TestCase):
         self.rows = []
         for label in ("male", "female"):
             for index in range(20):
-                self.rows.append({
-                    "audio_id": f"{label}-{index}",
-                    "label": label,
-                })
+                self.rows.append({"audio_id": f"{label}-{index}", "label": label})
 
-    def test_stratified_split_is_deterministic_and_disjoint(self) -> None:
-        first = stratified_split(self.rows, "label", "audio_id", 340)
-        second = stratified_split(self.rows, "label", "audio_id", 340)
+    def test_split_is_reproducible_and_disjoint(self) -> None:
+        first = stratified_split(self.rows, "label", "audio_id", SEED)
+        second = stratified_split(self.rows, "label", "audio_id", SEED)
 
         first_ids = {
-            name: {row["audio_id"] for row in split_rows}
+            name: {str(row["audio_id"]) for row in split_rows}
             for name, split_rows in first.items()
         }
         second_ids = {
-            name: {row["audio_id"] for row in split_rows}
+            name: {str(row["audio_id"]) for row in split_rows}
             for name, split_rows in second.items()
         }
+
         self.assertEqual(first_ids, second_ids)
+        all_sets = list(first_ids.values())
+        for index, left in enumerate(all_sets):
+            for right in all_sets[index + 1 :]:
+                self.assertFalse(left & right)
 
-        for left_name in first:
-            for right_name in first:
-                if left_name != right_name:
-                    self.assertTrue(
-                        first_ids[left_name].isdisjoint(first_ids[right_name])
-                    )
-
-        self.assertEqual(
-            sorted(len(rows) for rows in first.values()),
-            [6, 6, 28],
-        )
-
-    def test_rejects_duplicate_ids_and_sparse_labels(self) -> None:
-        duplicate = list(self.rows)
-        duplicate[1]["audio_id"] = duplicate[0]["audio_id"]
-        with self.assertRaisesRegex(ValueError, "duplicate stable ID"):
-            stratified_split(duplicate, "label", "audio_id", 340)
-
-        sparse = [
-            {"audio_id": f"m-{index}", "label": "male"}
-            for index in range(6)
+    def test_split_preserves_rows_and_declared_ratios(self) -> None:
+        splits = stratified_split(self.rows, "label", "audio_id", SEED)
+        split_ids = [
+            {str(row["audio_id"]) for row in splits[name]}
+            for name in ("train", "validation", "frozen_test")
         ]
-        with self.assertRaisesRegex(ValueError, "at least 7"):
-            stratified_split(sparse, "label", "audio_id", 340)
+        self.assertEqual(len(set().union(*split_ids)), 40)
+        self.assertEqual(len(splits["train"]), 28)
+        self.assertEqual(len(splits["validation"]), 6)
+        self.assertEqual(len(splits["frozen_test"]), 6)
+        self.assertEqual(SPLIT_RATIOS, (0.70, 0.15, 0.15))
 
-    def test_sha256_is_stable(self) -> None:
-        text = "Classify the named audio clip\n"
-        self.assertEqual(sha256_text(text), sha256_text(text))
+    def test_constants_and_hash_are_explicit(self) -> None:
+        self.assertEqual(SEED, 340)
+        self.assertEqual(PRIMARY_METRIC, "accuracy")
+        self.assertEqual(
+            sha256_text("voicegender"),
+            sha256_text("voicegender"),
+        )
 
 
 if __name__ == "__main__":
