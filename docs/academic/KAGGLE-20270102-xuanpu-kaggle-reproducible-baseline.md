@@ -2,32 +2,54 @@
 
 ## 结论
 
-玄圃于 2027-01-02 建立 `voicegender-named-audio-llm-zero-shot-v1` 的可复现基线口径。
-本轮只落盘切分生成器、证据要求和复现命令，不宣称任何实测分数。
+今日口径固定为：
 
-| 项目 | 今日口径 | 状态 |
+- 基线名：`voicegender-named-audio-llm-zero-shot-v1`
+- 固定随机种子：`340`
+- 切分：训练集 70%、验证集 15%、冻结测试集 15%，按标签分层
+- 冻结集：封存审计完成前禁止读取、训练、调提示词或调整阈值
+- 主指标：accuracy
+- 不确定性：accuracy 的 95% bootstrap 百分位置信区间，重采样次数 `B=1000`
+- 提示词版本：`voicegender-zero-shot-v1`
+- 提示词模板：下方现行提示词
+- 本轮状态：口径已定义，未执行任何训练或评测，不落任何实测分数
+
+团队事实库中的现行口径优先于记忆片段。
+
+| 项目 | 口径 | 当前状态 |
 |---|---|---|
-| 基线名 | `voicegender-named-audio-llm-zero-shot-v1` | 已定义 |
 | 固定 seed | `340` | 已定义 |
-| 分层切分 | 70% 训练、15% 验证、15% 冻结测试 | 待原始数据实跑 |
-| 冻结集 | 最终评测最多读取一次；不参与训练、提示词选择或阈值调整 | 待封存索引 |
-| 主指标 | accuracy | 已定口径，待立准复核 |
-| 次指标 | macro-F1、balanced accuracy | 待核实 |
-| 不确定性 | 95% bootstrap CI，B=1000 | 待立准复核 |
+| 数据切分 | 70% 训练、15% 验证、15% 冻结测试 | 待原始数据实跑 |
+| 分层规则 | 按标签分层；每层不得进入多个子集 | 待数据 manifest 核验 |
+| 冻结集 | 单次最终评测后封存，不参与切分、训练或提示词选择 | 待封存审计 |
+| 主指标 | accuracy | 已定义 |
+| 置信区间 | 95% bootstrap percentile CI，B=1000 | 待实测 |
 | 提示词版本 | `voicegender-zero-shot-v1` | 已定义 |
-| 最小对照 | 仅变更模型或提示词；切分 manifest 不变 | 待核实验 |
+| 原始数据指纹 | SHA-256、行数、文件路径 | 待核实 |
+| 冻结集 manifest | 冻结样本 ID、标签、行数、分层比例、SHA-256 | 待核实 |
+| 运行环境 | Python、分类库版本、Kaggle kernel 版本 | 待核实 |
+| 实测分数 | 无实测证据 | 不落盘 |
 
-## 证据
+## 冻结集与切分规则
 
-- 实现：`scripts/kaggle_voicegender_baseline.py`
-- 回归测试：`tests/test_kaggle_voicegender_baseline.py`
-- 原始数据 SHA-256、行数、列结构：待核实
-- 冻结集索引：待封存
-- 实跑日志：待生成
-- 实测分数：不得落盘
+1. 对原始样本按标签分层。
+2. 使用 seed `340`，首次按 70%/30% 切出训练集和临时集。
+3. 对临时集使用同一 seed `340`，按 1:1 切出验证集和冻结测试集。
+4. 最终比例应为 70%/15%/15%，小类别导致比例偏差时，以冻结的 manifest 实际比例为准，不重新切分。
+5. 冻结测试集的生成和封存只执行一次。
+6. 除最终一次评测外，冻结测试集不得读取标签或文件内容。
+7. 每次切分必须校验：
+   - 三个子集无样本交集
+   - 冻结集样本数与原始 manifest 一致
+   - 三个子集均按标签分层
+   - manifest 与原始数据 SHA-256一致
+   - 未发现重复样本、重复 ID 或泄漏样本
 
-## 最小复现命令
+## 现行提示词
+
+提示词版本：`voicegender-zero-shot-v1`
 
 ```text
-C:\Users\Terry\AppData\Local\Programs\Python\Python311\python.exe scripts/kaggle_voicegender_baseline.py <VOICEGENDER.csv> --id-column audio_id --label-column label --output team/reports/kaggle_voicegender_baseline
-C:\Users\Terry\AppData\Local\Programs\Python\Python311\python.exe -m unittest tests.test_kaggle_voicegender_baseline -v
+请判断以下音频片段中说话人的声音性别。
+只输出一个类别：male 或 female。
+不输出解释、置信度或其他文本。
