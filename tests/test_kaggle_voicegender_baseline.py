@@ -1,59 +1,60 @@
+import csv
+import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.kaggle_voicegender_baseline import (
-    PRIMARY_METRIC,
-    SEED,
-    SPLIT_RATIOS,
-    sha256_text,
-    stratified_split,
+    paired_bootstrap,
+    read_pairs,
+    stratified_ids,
 )
 
 
-class KaggleVoicegenderBaselineTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.rows = []
-        for label in ("male", "female"):
-            for index in range(20):
-                self.rows.append({"audio_id": f"{label}-{index}", "label": label})
-
-    def test_split_is_reproducible_and_disjoint(self) -> None:
-        first = stratified_split(self.rows, "label", "audio_id", SEED)
-        second = stratified_split(self.rows, "label", "audio_id", SEED)
-
-        first_ids = {
-            name: {str(row["audio_id"]) for row in split_rows}
-            for name, split_rows in first.items()
-        }
-        second_ids = {
-            name: {str(row["audio_id"]) for row in split_rows}
-            for name, split_rows in second.items()
-        }
-
-        self.assertEqual(first_ids, second_ids)
-        all_sets = list(first_ids.values())
-        for index, left in enumerate(all_sets):
-            for right in all_sets[index + 1 :]:
-                self.assertFalse(left & right)
-
-    def test_split_preserves_rows_and_declared_ratios(self) -> None:
-        splits = stratified_split(self.rows, "label", "audio_id", SEED)
-        split_ids = [
-            {str(row["audio_id"]) for row in splits[name]}
-            for name in ("train", "validation", "frozen_test")
+class KaggleVoicegenderBaselineTests(unittest.TestCase):
+    def test_stratified_split_is_complete_disjoint_and_deterministic(self):
+        rows = [
+            {"id": f"id-{index}", "label": "female" if index < 20 else "male"}
+            for index in range(40)
         ]
-        self.assertEqual(len(set().union(*split_ids)), 40)
-        self.assertEqual(len(splits["train"]), 28)
-        self.assertEqual(len(splits["validation"]), 6)
-        self.assertEqual(len(splits["frozen_test"]), 6)
-        self.assertEqual(SPLIT_RATIOS, (0.70, 0.15, 0.15))
+        first = stratified_ids(rows, "id", "label", 340)
+        second = stratified_ids(rows, "id", "label", 340)
+        self.assertEqual(first, second)
+        self.assertEqual(set(first), {row["id"] for row in rows})
 
-    def test_constants_and_hash_are_explicit(self) -> None:
-        self.assertEqual(SEED, 340)
-        self.assertEqual(PRIMARY_METRIC, "accuracy")
+        counts = {
+            name: sum(value == name for value in first.values())
+            for name in ("train", "validation", "frozen-test")
+        }
         self.assertEqual(
-            sha256_text("voicegender"),
-            sha256_text("voicegender"),
+            counts,
+            {"train": 28, "validation": 6, "frozen-test": 6},
         )
+
+    def test_duplicate_ids_are_rejected(self):
+        rows = [
+            {"id": "same", "label": "female"},
+            {"id": "same", "label": "male"},
+        ]
+        with self.assertRaises(ValueError):
+            stratified_ids(rows, "id", "label", 340)
+
+    def test_paired_bootstrap_is_reproducible(self):
+        pairs = [("female", "female"), ("male", "female")]
+        first = paired_bootstrap(pairs, 1000, 340)
+        second = paired_bootstrap(pairs, 1000, 340)
+        self.assertEqual(first, second)
+        self.assertEqual(first["n"], 2)
+        self.assertEqual(first["metric"], "accuracy")
+        self.assertEqual(first["point_estimate"], 0.5)
+
+    def test_read_pairs_requires_truth_and_prediction_columns(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pairs.csv"
+            with path.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=["truth", "prediction"])
+                writer.writeheader()
+                writer.writerow({"truth": "female", "prediction": "male"})
+            self.assertEqual(read_pairs(path), [("female", "male")])
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic voicegender baseline split utilities."""
+"""Reproducible manifest and paired-bootstrap utilities."""
 
 from __future__ import annotations
 
@@ -8,142 +8,263 @@ import csv
 import hashlib
 import json
 import random
-from collections import defaultdict
+import sys
+from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Iterable, Mapping, Sequence
-
+from typing import Iterable, Sequence
 
 SEED = 340
 SPLIT_RATIOS = (0.70, 0.15, 0.15)
 BASELINE_NAME = "voicegender-named-audio-llm-zero-shot-v1"
 PROMPT_VERSION = "voicegender-zero-shot-v1"
-PRIMARY_METRIC = "accuracy"
-BOOTSTRAP_RESAMPLES = 1000
 
 
-def sha256_text(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
-def sha256_file(path: str | Path) -> str:
+def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
 
 
-def stratified_split(
-    rows: Sequence[Mapping[str, object]],
-    label_column: str,
-    id_column: str,
-    seed: int = SEED,
-) -> dict[str, list[Mapping[str, object]]]:
-    grouped: dict[str, list[Mapping[str, object]]] = defaultdict(list)
-    seen: set[str] = set()
+def read_rows(path: Path) -> tuple[list[str], list[dict[str, str]]]:
+    if path.suffix.lower() == ".jsonl":
+        rows: list[dict[str, str]] = []
+        with path.open("r", encoding="utf-8") as handle:
+            for line_number, line in enumerate(handle, 1):
+                if not line.strip():
+                    continue
+                value = json.loads(line)
+                if not isinstance(value, dict):
+                    raise ValueError(f"JSONL line {line_number} is not an object")
+                rows.append({str(key): str(value[key]) for key in value})
+        if not rows:
+            raise ValueError("input has no rows")
+        return list(rows[0]), rows
 
-    for row in rows:
-        row_id = str(row[id_column])
-        if row_id in seen:
-            raise ValueError("Duplicate id in source rows: " + row_id)
-        seen.add(row_id)
-        grouped[str(row[label_column])].append(row)
-
-    rng = random.Random(seed)
-    result: dict[str, list[Mapping[str, object]]] = {
-        "train": [],
-        "validation": [],
-        "frozen_test": [],
-    }
-
-    for label in sorted(grouped):
-        label_rows = sorted(grouped[label], key=lambda row: str(row[id_column]))
-        rng.shuffle(label_rows)
-        count = len(label_rows)
-        train_end = int(round(count * SPLIT_RATIOS[0]))
-        validation_end = train_end + int(round(count * SPLIT_RATIOS[1]))
-        result["train"].extend(label_rows[:train_end])
-        result["validation"].extend(label_rows[train_end:validation_end])
-        result["frozen_test"].extend(label_rows[validation_end:])
-
-    for name in result:
-        result[name].sort(key=lambda row: str(row[id_column]))
-    return result
-
-
-def read_csv(path: str | Path, id_column: str, label_column: str) -> list[dict[str, str]]:
-    with Path(path).open("r", newline="", encoding="utf-8-sig") as stream:
-        reader = csv.DictReader(stream)
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
         if reader.fieldnames is None:
             raise ValueError("CSV has no header")
-        missing = [name for name in (id_column, label_column) if name not in reader.fieldnames]
-        if missing:
-            raise ValueError("Missing required columns: " + ", ".join(missing))
-        return [dict(row) for row in reader]
+        return list(reader.fieldnames), list(reader)
+
+
+def ordered_by_seed(values: Iterable[str], seed: int) -> list[str]:
+    def rank(value: str) -> str:
+        return sha256_bytes(f"{seed}\0{value}".encode("utf-8"))
+
+    return sorted(set(values), key=lambda value: (rank(value), value))
+
+
+def stratified_ids(
+    rows: Sequence[dict[str, str]],
+    id_column: str,
+    label_column: str,
+    seed: int,
+) -> dict[str, str]:
+    seen: set[str] = set()
+    by_label: dict[str, list[str]] = defaultdict(list)
+
+    for row in rows:
+        record_id = row.get(id_column)
+        label = row.get(label_column)
+        if record_id is None or record_id == "":
+            raise ValueError(f"missing value in id column: {id_column}")
+        if label is None or label == "":
+            raise ValueError(f"missing value in label column: {label_column}")
+        if record_id in seen:
+            raise ValueError(f"duplicate record id: {record_id}")
+        seen.add(record_id)
+        by_label[label].append(record_id)
+
+    assignment: dict[str, str] = {}
+    for label in sorted(by_label):
+        ids = ordered_by_seed(by_label[label], seed)
+        train_count = int(len(ids) * SPLIT_RATIOS[0])
+        validation_count = int(len(ids) * SPLIT_RATIOS[1])
+        split_names = (
+            ["train"] * train_count
+            + ["validation"] * validation_count
+            + ["frozen-test"] * (len(ids) - train_count - validation_count)
+        )
+        for record_id, split_name in zip(ids, split_names):
+            assignment[record_id] = split_name
+    return assignment
 
 
 def write_manifest(
-    output_dir: str | Path,
-    source_path: str | Path,
+    input_path: Path,
     id_column: str,
     label_column: str,
-    splits: Mapping[str, Sequence[Mapping[str, object]]],
-) -> Path:
-    output = Path(output_dir)
-    output.mkdir(parents=True, exist_ok=True)
-    source = Path(source_path)
+    output_dir: Path,
+) -> dict[str, object]:
+    fields, rows = read_rows(input_path)
+    if id_column not in fields:
+        raise ValueError(f"id column not found: {id_column}")
+    if label_column not in fields:
+        raise ValueError(f"label column not found: {label_column}")
 
-    manifest = {
+    assignment = stratified_ids(rows, id_column, label_column, SEED)
+    label_by_id = {row[id_column]: row[label_column] for row in rows}
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_files: dict[str, Path] = {}
+
+    for split_name in ("train", "validation", "frozen-test"):
+        path = output_dir / f"{split_name}.csv"
+        output_files[split_name] = path
+        ids = [value for value in assignment if assignment[value] == split_name]
+        ids.sort(key=lambda value: sha256_bytes(f"{SEED}\0{value}".encode("utf-8")))
+        with path.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=[id_column, label_column])
+            writer.writeheader()
+            for record_id in ids:
+                writer.writerow(
+                    {id_column: record_id, label_column: label_by_id[record_id]}
+                )
+
+    split_counts = Counter(assignment.values())
+    result: dict[str, object] = {
         "baseline": BASELINE_NAME,
+        "prompt_version": PROMPT_VERSION,
         "seed": SEED,
-        "source": str(source),
-        "source_sha256": sha256_file(source),
+        "ratios": {"train": 0.70, "validation": 0.15, "frozen-test": 0.15},
+        "input": str(input_path),
+        "input_sha256": sha256_file(input_path),
+        "input_rows": len(rows),
         "id_column": id_column,
         "label_column": label_column,
-        "prompt_version": PROMPT_VERSION,
-        "primary_metric": PRIMARY_METRIC,
-        "bootstrap": {
-            "resamples": BOOTSTRAP_RESAMPLES,
-            "confidence": 0.95,
+        "counts": dict(sorted(split_counts.items())),
+        "files": {
+            name: {"path": str(path), "sha256": sha256_file(path)}
+            for name, path in output_files.items()
         },
-        "split_ratios": {
-            "train": SPLIT_RATIOS[0],
-            "validation": SPLIT_RATIOS[1],
-            "frozen_test": SPLIT_RATIOS[2],
-        },
-        "frozen_test_reads_allowed": 1,
-        "splits": {
-            name: [str(row[id_column]) for row in rows]
-            for name, rows in splits.items()
-        },
+        "frozen_test_locked": True,
+        "frozen_test_sealed": False,
     }
 
-    manifest_path = output / "manifest.json"
+    manifest_path = output_dir / "manifest.json"
     manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        json.dumps(result, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    return manifest_path
-
-
-def main(argv: Iterable[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate a reproducible voicegender split manifest")
-    parser.add_argument("csv", help="Input CSV")
-    parser.add_argument("--output", default="team/reports/kaggle_voicegender_baseline")
-    parser.add_argument("--id-column", default="audio_id")
-    parser.add_argument("--label-column", default="label")
-    args = parser.parse_args(list(argv) if argv is not None else None)
-
-    rows = read_csv(args.csv, args.id_column, args.label_column)
-    splits = stratified_split(rows, args.label_column, args.id_column)
-    manifest = write_manifest(
-        args.output,
-        args.csv,
-        args.id_column,
-        args.label_column,
-        splits,
+    manifest_hash_path = output_dir / "manifest.sha256"
+    manifest_hash_path.write_text(
+        sha256_file(manifest_path) + "\n",
+        encoding="ascii",
     )
-    print(str(manifest))
+    result["manifest_sha256"] = sha256_file(manifest_path)
+    return result
+
+
+def read_pairs(path: Path) -> list[tuple[str, str]]:
+    if path.suffix.lower() == ".jsonl":
+        pairs: list[tuple[str, str]] = []
+        with path.open("r", encoding="utf-8") as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                pairs.append((str(row["truth"]), str(row["prediction"])))
+        return pairs
+
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames is None or not {"truth", "prediction"} <= set(reader.fieldnames):
+            raise ValueError("predictions CSV requires truth and prediction columns")
+        return [(row["truth"], row["prediction"]) for row in reader]
+
+
+def paired_bootstrap(
+    pairs: Sequence[tuple[str, str]],
+    repetitions: int,
+    seed: int,
+) -> dict[str, object]:
+    if not pairs:
+        raise ValueError("predictions contain no rows")
+    rng = random.Random(seed)
+    samples: list[float] = []
+
+    for _ in range(repetitions):
+        correct = 0
+        for _ in range(len(pairs)):
+            truth, prediction = pairs[rng.randrange(len(pairs))]
+            correct += truth == prediction
+        samples.append(correct / len(pairs))
+
+    samples.sort()
+    lower_index = int((len(samples) - 1) * 0.025)
+    upper_index = int((len(samples) - 1) * 0.975)
+    return {
+        "metric": "accuracy",
+        "n": len(pairs),
+        "bootstrap_repetitions": repetitions,
+        "seed": seed,
+        "lower_95": samples[lower_index],
+        "upper_95": samples[upper_index],
+        "point_estimate": (
+            sum(truth == prediction for truth, prediction in pairs) / len(pairs)
+        ),
+    }
+
+
+def verify_frozen_seal(seal_path: Path) -> dict[str, object]:
+    seal = json.loads(seal_path.read_text(encoding="utf-8"))
+    required = {"manifest_sha256", "frozen_test_sha256", "frozen_test_rows"}
+    missing = required - set(seal)
+    if missing:
+        raise ValueError("freeze seal missing fields: " + ", ".join(sorted(missing)))
+    if seal.get("sealed") is not True:
+        raise ValueError("freeze seal is not marked sealed=true")
+    return seal
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    manifest = subparsers.add_parser("manifest")
+    manifest.add_argument("--input", required=True, type=Path)
+    manifest.add_argument("--id-column", required=True)
+    manifest.add_argument("--label-column", required=True)
+    manifest.add_argument("--output-dir", required=True, type=Path)
+
+    bootstrap = subparsers.add_parser("bootstrap")
+    bootstrap.add_argument("--predictions", required=True, type=Path)
+    bootstrap.add_argument("--output", required=True, type=Path)
+
+    frozen = subparsers.add_parser("frozen-eval")
+    frozen.add_argument("--predictions", required=True, type=Path)
+    frozen.add_argument("--seal", required=True, type=Path)
+    frozen.add_argument("--output", required=True, type=Path)
+
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "manifest":
+            result = write_manifest(
+                args.input,
+                args.id_column,
+                args.label_column,
+                args.output_dir,
+            )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            if args.command == "frozen-eval":
+                verify_frozen_seal(args.seal)
+            pairs = read_pairs(args.predictions)
+            result = paired_bootstrap(pairs, 1000, SEED)
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(
+                json.dumps(result, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+    except (ValueError, json.JSONDecodeError, OSError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
     return 0
 
 
