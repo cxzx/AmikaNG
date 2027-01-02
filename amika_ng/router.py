@@ -102,11 +102,8 @@ class ProviderRouter:
                 sc.update({k: v for k, v in item.items() if k not in ("type", "name")})
                 backends.append(SuperModelBackend(name or "amika-super", sc, full_config=config, hardware=hw))
             elif ptype in ("amika_self", "amika", "amika-self", "selfmodel", "self", "self_model"):
-                # Amika 自研小模型（原创实现，纯 NumPy，进程内加载）
-                from .selfmodel.backend import SelfModelBackend
-                sc = dict(config.get("selfmodel") or {})
-                sc.update({k: v for k, v in item.items() if k not in ("type", "name")})
-                backends.append(SelfModelBackend(name or str(sc.get("provider_name") or "amika"), sc, full_config=config))
+                # 旧 SelfLM/SelfModelBackend（amika-tiny-1）已废弃，不再接线到旧 NumPy Transformer。
+                log.warning("跳过已废弃的旧自研后端 provider: %s (%s)", name, ptype)
             elif ptype in ("amika_p1", "amika-p1", "p1", "qinglong_p1", "qinglong-p1"):
                 # 东方青龙（龙女）P1 云端训练检查点：纯 NumPy 内核直接加载 best.npz / model.npz
                 from .backends.p1_backend import P1Backend
@@ -116,9 +113,8 @@ class ProviderRouter:
                                           store_dir=sc.get("store_dir"), full_config=config))
             else:
                 log.warning("跳过未知类型的 provider: %s (%s)", name, ptype)
-        # 自研模型自动接线：配置里 selfmodel.enabled=true 且没有显式声明 amika_self provider 时自动追加。
-        # 不再有 complement/own/remote 之分：自研模型固定排在链末（它只做测评与训练，
-        # 线上主链由第三方/本地算力承担，是否剔除见下方 product_line.self_serving）。
+        # 旧 selfmodel（SelfLM / amika-tiny-1）已废弃：不再自动接线旧 NumPy Transformer。
+        # 自研 LIF 神经元模型走独立训练/推理入口，不在这里回退到旧后端。
         sc = config.get("selfmodel") or {}
         sup = config.get("supermode") or {}
         has_super = any(str(getattr(b, "provider_type", "")) == "amika_super" for b in backends)
@@ -128,11 +124,7 @@ class ProviderRouter:
             backends.insert(0, SuperModelBackend("amika-super", dict(sup), full_config=config, hardware=hw))
             has_super = True
         if isinstance(sc, dict) and sc and sc.get("enabled", True) is not False:
-            has_self = any(str(getattr(b, "provider_type", "")) in ("amika_self", "amika_super") for b in backends)
-            if not has_self:
-                from .selfmodel.backend import SelfModelBackend
-                be = SelfModelBackend(str(sc.get("provider_name") or "amika"), sc, full_config=config)
-                backends.append(be)
+            log.warning("旧 selfmodel 自动接线已下线（SelfModelBackend 已废弃）；请改用 LIF 神经元模型入口")
         if not backends:
             raise ValueError("配置里没有可用的推理后端（检查 providers 与 local.enabled）")
         # 自研模型只用于测评/训练，不当线上主脑：product_line.self_serving=false 时，

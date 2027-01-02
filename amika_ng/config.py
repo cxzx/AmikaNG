@@ -367,9 +367,7 @@ DEFAULT_CONFIG = {
         "font_size": 20.0,
     },
     "selfmodel": {
-        "enabled": True,                      # Amika 自研小语言模型（原创手写 NumPy Transformer，进程内）
-        # 没有 mode / upgrade_logprob / log_escalations：自研模型只由自己作答，不升级给第三方，
-        # 判「答得不好」的门槛是 amika_ng/selfmodel/brain.py 里的写死常数 _DEGRADED_LOGPROB。
+        "enabled": False,                     # 旧 SelfLM（amika-tiny-1）已废弃；自研 LIF 神经元模型走独立训练/推理入口
         "provider_name": "amika",
         "model_id": "amika-tiny-1",
         "store_dir": "data/selfmodel",        # 权重 model.npz / 分词器 / 收集到的对话 / 进化历史

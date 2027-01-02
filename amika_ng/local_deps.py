@@ -27,7 +27,6 @@ SELF_DEVELOPED = (
     "amika_ng.selfmodel.nn",
     "amika_ng.selfmodel.model",
     "amika_ng.selfmodel.train",
-    "amika_ng.selfmodel.backend",
     "amika_ng.selfmodel.memory_store",
     "amika_ng.selfmodel.ears",
     "amika_ng.selfmodel.sound",

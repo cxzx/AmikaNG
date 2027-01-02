@@ -30,7 +30,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Optional
 
-from .selfmodel.backend import BackendUnavailable, SelfModelBackend
+from .backends.base import BackendUnavailable
+
+try:
+    # 旧 SelfLM/SelfModelBackend 已废弃；只为旧测试/旧调用提供明确失败，不再加载旧 Transformer。
+    from .selfmodel.backend import SelfModelBackend as _LegacySelfModelBackend
+except Exception:  # pragma: no cover - 新布局下旧模块不存在
+    _LegacySelfModelBackend = None
+
+
+def _make_legacy_backend(*args, **kwargs):
+    if _LegacySelfModelBackend is None:
+        raise BackendUnavailable("旧 SelfModelBackend（amika-tiny-1）已废弃并移除；请改用 LIF 神经元模型入口")
+    return _LegacySelfModelBackend(*args, **kwargs)
 
 SERVER_VERSION = "amika-super-serve/1.0"
 
@@ -93,7 +105,7 @@ class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     # 由 serve() 注入
-    backend: SelfModelBackend = None  # type: ignore[assignment]
+    backend: object = None  # type: ignore[assignment]
     model_id: str = "amika-super-1"
     model_info: dict = {}
     ctx_size: int = 1024
@@ -345,7 +357,11 @@ def serve(argv: Optional[list] = None) -> int:
     cfg, sc = build_config(args.model_path, model_id=args.model_id,
                            ctx_size=args.ctx_size, max_new_tokens=args.max_new_tokens,
                            temperature=args.temperature)
-    backend = SelfModelBackend(config=sc, store_dir=sc["store_dir"], full_config=cfg)
+    try:
+        backend = _make_legacy_backend(config=sc, store_dir=sc["store_dir"], full_config=cfg)
+    except BackendUnavailable as exc:
+        sys.stderr.write(f"[amika-super] {exc}\n")
+        return 2
     t0 = time.time()
     st = backend.status()
     if not st.get("loaded"):
