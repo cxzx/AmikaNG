@@ -23,7 +23,7 @@
 - `scripts/80m_growth_audit.py`：`verdict=pass`，`lineage_ok=true`，插入层与新增容量非零激活检查通过，有效 rope_base 一致。
 - 功能保持校准（验证集 16 条、最多 320 token、共 1,190 个有效 target token）：
   - NLL 差 `-0.000395`（阈值 `<=0.01`）；top-1 一致率 `0.9874`（阈值 `>=0.98`）。
-- 首步梯度实测（PyTorch，`torch_selflm.TorchLM.from_npz`）：78,536,448 个参数、110 个参数张量，`dead=0`（无零梯度张量），无 NaN/Inf。
+- 首步梯度实测（PyTorch，`旧 PyTorch Transformer（已清理）`）：78,536,448 个参数、110 个参数张量，`dead=0`（无零梯度张量），无 NaN/Inf。
 - 门禁（`scripts/80m_gate.py`）已改为**逐元素**统计零值率，并默认读取 `data_audit_v3.json`；候选仍因未训练（`trained=false, steps=0`）和数据量不足被 80M 门禁正确拒绝。
 - `pytest tests/test_80m_growth.py -q`：4 passed，覆盖 shape/前向、近函数保持、新增容量全非零及首步全参数梯度非零、80M 参数量公式。
 

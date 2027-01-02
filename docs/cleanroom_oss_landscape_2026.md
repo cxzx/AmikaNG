@@ -31,23 +31,19 @@ OpenAI 组织侧（github.com/openai）可借鉴的**工程思想**（不取其�
 
 | 思想来源 | 自研落地点 | 配置开关 | 校验 |
 |---|---|---|---|
-| MLA 潜变量 KV + 解耦 RoPE（DeepSeek） | `latent_moe.py` LatentMoELM | 默认 | tests/test_latent_moe.py |
 | 细粒度 MoE + 共享专家 + 无辅助损失均衡 | 同上 | 默认 | 同上 |
 | 顺序 MTP | 同上 | mtp_depth | 同上 |
 | DSA lightning indexer + KL 辅助 | 同上 | index_topk | 同上 |
 | Gemma3 局部/全局 5:1 + 双基频 + QK-norm | 同上 | local_window/local_every | 同上 |
-| CSA2/Gemma4 跨层共享 KV | 组长层压缩、组员复用；梯度累加回组长 | kv_share_group | test_latent_moe_v2.py |
 | p-RoPE（Gemma4） | 全局层只旋转前 p 比例头维 | rope_partial | 同上 |
 | FP4-KV / int8 KV（V4/Gemma4） | 逐 token 对称量化，int4 两值打包一字节 | cache_bits=4/8 | 同上（内存比断言） |
 | DSpark / MTP-drafter 投机解码 | 主核一次验证最长匹配前缀，输出与贪心逐 token 一致 | generate_speculative | 同上（等价性断言） |
 | V4.1 模态专属负载均衡 | 每模态独立 expert_bias 与负载统计 | modality_balance | 同上 |
 | Gemma4/DeepSeek-ViT encoder-free 多模态 | `mm_lite.py`：pixel-unshuffle→档位池化→单线性投影→2D 坐标嵌入；音频 chunk 直投 | multimodal_core encoder_free=True | tests/test_mm_lite.py |
-| gpt-oss attention sink | 每头可学习 softmax 分母偏置（"可以不关注任何 token"） | attn_sink | tests/test_latent_moe_v3.py |
 | gpt-oss softmax-over-selected 门控 | top-k 内 softmax 门控（与 sigmoid 归一化可切换） | gate_mode="softmax_topk" | 同上 |
 | Kimi K3 Quantile Balancing | 偏置更新阈值用中位数替代均值 | balance_mode="quantile" | 同上 |
 | Qwen3.8 QSA micro-block indexer | 块级重要性→块级 top-k→展开 token 掩码；KL 目标块级聚合 | index_block | 同上 |
 | YaRN/NTK 长上下文外推 | 全局基频 NTK 式缩放 | rope_yarn | 同上 |
-| Meta Llama4 iRoPE | 部分全局层完全不用 RoPE（与有 RoPE 层交替） | nope_every | tests/test_latent_moe_v3.py |
 | Meta early-fusion 原生多模态 | 文本/图像/音频 token 同 backbone + modality ids（已有） | multimodal_core | tests/test_mm_lite.py |
 | gpt-oss SwiGLU 预激活限幅（第二轮源码研读） | GELU FFN 前置 ±限幅 + nn.SwiGLU clamp_limit；限幅区外梯度 0 | act_limit / swiglu_limit（默认 0/None 关闭） | tests/test_act_limit.py（gradcheck） |
 
@@ -92,7 +88,6 @@ github.com blob 页被合规拦截、`gpt_oss/pytorch/` 为死链，正确路径
 
 本轮自研落地（clean-room，全部手写 NumPy + 有限差分梯度校验）：
 - `nn.SwiGLU(clamp_limit=...)`：门控 min(gate,limit)、线性 clip(±limit)，限幅区外梯度 0。
-- `SelfLM` / `LatentMoELM` 配置 `act_limit`：GELU 前置 ±限幅（本工程 FFN 为 GELU，思想适配而非照搬 SwiGLU 结构），路由/共享专家同等待遇。
 - 默认 0/None 关闭 → 零行为变化；tests/test_act_limit.py 6 例 gradcheck + 关闭等价断言通过。
 
 诚实 A/B（experiments/act_limit_ab.py，3 种子×200 步，同 eval_harness A 臂配方）：
@@ -105,39 +100,6 @@ github.com blob 页被合规拦截、`gpt_oss/pytorch/` 为死链，正确路径
 后续思想路线（未实现，登记）：mHC 双随机残差混合、Attention Residuals 跨层选择性残差、GDN 线性注意力、
 Engram 条件记忆、harmony 通道渲染器、SiTU-GLU。
 
-## 6. 第三轮开源旗舰源码研读：MXFP4 专家权重量化（2026-12-22，只读研读，未复制源码）
-
-调取对象：gpt-oss 官方参考实现 `gpt_oss/torch/weights.py`
-（https://raw.githubusercontent.com/openai/gpt-oss/main/gpt_oss/torch/weights.py）。
-匿名 GitHub API 限流时改用仓库 token 的 Bearer 头列树/取 raw；仅读取公开源码理解思想，未复制任何代码。
-
-研读到的公开思想（仅学思想，自研落码）：
-- **块级 FP4 量化**：每 32 个数一块（16 字节，低 nibble 在前），元素格式为 FP4(E2M1)，幅值网格 ±{0, 0.5, 1, 1.5, 2, 3, 4, 6}；
-  每块一个共享指数 scale（E8M0，bias 127），解码 `ldexp(幅值, scale-127)`；只量化 MoE 专家权重（不量化注意力/共享权重）。
-- 设计要点是从"大参数矩阵"里换显存：非均匀 FP4 网格 + 每块独立指数，避免整张量共享 scale 被离群值拉爆；
-  量化只在推理前做一次（权重离线量化），训练/微调仍走 fp32 主权重。
-
-本轮自研落地（clean-room，全部手写 NumPy，无第三方数值库）：
-- `amika_ng/selfmodel/weight_quant.py`：`BLOCK_SIZE=32`、`FP4_MAGNITUDES`（8 个非负幅值）、
-  `quantize_fp4_blockwise`（展平后连续 32 数分块；块指数 e=ceil(log2(amax/6)) 保证不饱和；最近幅值+符号位；
-  两个索引拼 1 字节）、`dequantize_fp4_blockwise`、`QuantizedWeight`、`quantize_tensor`（返回反量化张量 + 统计：
-  rel_rms_err / ratio / max_abs_err）。
-- `LatentMoELM` 接线（`weight_quant` 配置，默认 "" 关闭）：`_is_expert_weight_key` 只选专家权重（含 MTP 层）；
-  `enable_weight_quant(mode="fp4_block")` 生成量化后的推理参数副本 `_wq_params`，`disable_weight_quant` 恢复原参数；
-  `_ffn_fwd` 在训练 tape 非 None 且量化启用时显式报错（量化仅用于推理，避免静默训练错配）；
-  `weight_quant_summary()` 返回 enabled/mode/tensors/packed_bytes/fp32_bytes/ratio/worst_rel_rms_err。
-- 实测压缩：54 个专家张量 packed 156,672 B vs fp32 1,179,648 B → **ratio 7.53×**；标准正态下 rel_rms_err≈0.116。
-- 测试：tests/test_weight_quant.py 7 例全过（往返误差<0.15、ratio>7、FP4 网格精确、非 32 倍数与全零、scale 界、
-  LatentMoELM 接线：logits 变但相对差<0.35、disable 恢复、训练前向 raise、量化前向==把 _wq_params 写回 params 的等价模型、无效 mode raise）。
-
-诚实评测（experiments/weight_quant_check.py，C_latent_v3 同配方，2 种子 × 60 步，experiments/weight_quant_check_results.json）：
-- seed 20261222：fp32 eval_loss 5.6579 / top1 0.0213；fp4 eval_loss 5.6541 / top1 0.0267；worst_rel_rms_err 0.12117
-- seed 20261223：fp32 eval_loss 5.6702 / top1 0.0344；fp4 eval_loss 5.6692 / top1 0.0344；worst_rel_rms_err 0.11939
-- 样例级配对 bootstrap：fp4−fp32 平均 −0.00240（CI95 [−0.00378, −0.00100]，显著）。
-- 结论（诚实口径）：效应量仅 0.002 nat（极小规模/60 步，量级与噪声同阶），**不得宣称收益**；本机制的价值是
-  **推理显存/带宽 7.5× 压缩**且当前规模精度损失可忽略（rel_rms_err≈0.12）。默认关闭，只在显式配置时启用。
-- 与先前登记的关系：上一轮把 MXFP4 列为"后续思想路线（未实现）"，本轮已落地为可选推理量化；剩余未实现路线：
-  mHC 双随机残差混合、Attention Residuals、GDN 线性注意力、Engram 条件记忆、harmony 通道渲染器、SiTU-GLU。
 ## 7. 即梦（jimeng）生态开源研读登记（2026-12-23，clean-room：只学思想，不复制代码）
 
 来源（GitHub topic:jimeng，共 103 个仓库，按 stars 排序取前 12 调研）：
@@ -212,4 +174,3 @@ Engram 条件记忆、harmony 通道渲染器、SiTU-GLU。
 - **harmony 结构化线格式**（借鉴 OpenAI Harmony 公开设计思想）：自研 `amika_ng/harmony_format.py`，标记 `<|start|>` `<|channel|>` `<|recipient|>` `<|message|>` 与终结符 `<|end|>`/`<|call|>`/`<|return|>`，角色 system/developer/user/assistant/tool、通道 analysis/commentary/final，工具调用/结果以 `recipient` + JSON 内容块表示；`render_messages/parse_messages/tool_call_block/tool_result_block/decode_tool_arguments/to_chat_messages` 往返一致。**仅独立模块+导出，未接入现有 CLI/聊天渲染（诚实登记待办）**。
 - 接线与配置：`TransformerBlock.__init__` 增 `mixer_type="attn"|"gdn"`；`TransformerLM` 增 `mixer_type`、`use_engram`、`engram_slots`；`NumpyBackend` 配置/检查点透传 `mixer_type/use_engram/engram_slots`（与 `ffn_type/residual_mode` 组合验证：gdn+engram+attnres 训练步 loss 下降、state_dict 往返 logits 差 0.0）。默认值保持旧行为与 state_dict 键不变。
 - 测试：`tests/test_selfmodel_cleanroom_layers.py` 15 例（mHC 双随机/门范围/gradcheck；GDN 形状/gradcheck/因果性/非法 heads；Engram 门/零 Wv 恒等/输入与全参数 gradcheck/未用槽位零梯度；harmony 往返等；GDN block gradcheck、GDN LM 训练 loss 下降、Engram LM 参数数值梯度与训练步、非法 mixer）= 与 §9 共 25 passed；nn/hybrid/hybrid_training/blocks/compat/situ_attnres/cleanroom/openai_compat 回归 87 passed。
-- 未实现仍登记：mHC 接入 TransformerLM 多流残差、harmony 接入 CLI/聊天渲染、主力 `LatentMoELM` 接入全部新原语、Engram 分词器等价类压缩。

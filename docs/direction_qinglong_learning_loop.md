@@ -29,9 +29,9 @@
 | --- | --- | --- |
 | 持续学习、逐渐长大 | selfmodel 训练接力（Kaggle/Colab/AutoDL）+ selfmaint 自进化 + memory_store | **课程学习 curriculum**（按"学期"混样难度递增）+ **防遗忘回放 replay**；成长曲线评测 |
 | 数据+知识双轮 | corpus + booklib 书库 + academic 引用库/元分析 | 知识约束解码/检索增强接线（思想登记，未实现） |
-| 多模态感知（文/图/视频/音） | multimodal_core + mm_lite（encoder-free 投影、pixel-unshuffle、token 档位、chunk 音频） | early-fusion 统一 backbone、模态专属负载均衡已入 latent_moe；对齐任务进评测 |
+| 多模态感知（文/图/视频/音） | multimodal_core + mm_lite（encoder-free 投影、pixel-unshuffle、token 档位、chunk 音频） | early-fusion 统一 backbone、模态专属负载均衡已入 旧版MoE（已清理）；对齐任务进评测 |
 | 创作（诗/画/曲） | maker + 即梦/小云雀插件 + seed-music | "神似→形似"两阶段生成管线：意图/情绪条件草稿 → 技巧调优（登记为管线策略） |
-| 推理 | latent_moe（MTP/投机解码/稀疏 indexer）+ academic 模拟 | 多步工具调用 agent（按 ai-agent-engineering 核心需求门/证据闭合） |
+| 推理 | 旧版MoE（已清理）（MTP/投机解码/稀疏 indexer）+ academic 模拟 | 多步工具调用 agent（按 ai-agent-engineering 核心需求门/证据闭合） |
 | 情感交互/表情 | pet_app 2.5D 视差 + 数字人控制器 + 立绘/动作 GIF | **青龙情绪状态机**：情绪→表情/动作/语音韵律映射（三种以上表情档） |
 | 虚拟人形象 | 东方青龙·龙女（原创立绘、呼吸微摆、透视转头） | 实体仅为东方青龙（龙女），与华智冰无身份关联；东方神话意象（青龙=东方/春/木/青色系），文化一致性即品牌 |
 | 成长可度量 | eval_harness（样例级+配对 CI+红线准出） | **学期维度成长曲线**：checkpoint 序列 × 固定任务集；记忆保持/新技能融入指标 |

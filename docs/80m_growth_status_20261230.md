@@ -25,7 +25,7 @@
 
 ## 推理能力（已在真实 1200 步 80M 上跑完，未过门禁）
 
-- `experiments/eval_80m_reasoning.py`：6 类 23 条探针（math 7、word_problem 3、code 3、tool 4、logic 3、chat 3），门禁阈值 math≥0.70、word_problem≥0.50、code≥0.50、tool≥0.60、logic≥0.50、chat≥0.60、clean≥0.85。
+- `（旧 80M Transformer 推理探针，已清理）`：6 类 23 条探针（math 7、word_problem 3、code 3、tool 4、logic 3、chat 3），门禁阈值 math≥0.70、word_problem≥0.50、code≥0.50、tool≥0.60、logic≥0.50、chat≥0.60、clean≥0.85。
 - 真实 1200 步模型 CPU 评测结果（`data/supermodel_80m/kaggle_run1200/reasoning_gate.json`）：
   - `passed = false`，`clean_rate = 0.9565`
   - math `5/7 = 0.7143`（通过阈值；但 13×6 漏算、72-38 减错）
@@ -39,10 +39,10 @@
 
 ## 多模态（11 模态：文本 + 10 类媒体）
 
-- `experiments/mm_80m.py` 新增：`Multimodal80MAdapter`（image/audio/video/event/depth/thermal/imu/tactile/env/physio 10 类媒体 + text）、`TorchMMModel` 前缀拼接、answer-only loss、greedy 生成。
+- `（旧 80M Transformer 多模态脚本，已清理）` 新增：`Multimodal80MAdapter`（image/audio/video/event/depth/thermal/imu/tactile/env/physio 10 类媒体 + text）、`TorchMMModel` 前缀拼接、answer-only loss、greedy 生成。
 - 13 个合成任务（image_color、image_screen、audio_pitch、video_motion、event、omni_av、omni_screen_event、depth_state、thermal_state、imu_state、tactile_state、env_state、physio_state）。
 - 门禁：13 任务 teacher-forcing ≥0.90 且 greedy ≥0.80，否则不 passed。
-- 已用 d=32/L=1 微型模型 CPU 冒烟通过（`tests/test_mm_80m.py` 2 passed）；**真实 80M adapter 权重尚未训练完成**，因此 80M 目前还不能称为多模态模型。
+- 已用 d=32/L=1 微型模型 CPU 冒烟通过（`（旧 80M Transformer 多模态测试，已清理）` 2 passed）；**真实 80M adapter 权重尚未训练完成**，因此 80M 目前还不能称为多模态模型。
 
 ## 线上状态
 

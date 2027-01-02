@@ -1,7 +1,7 @@
 """大模型研发插件：把仓库里已有的自研训练/评测/量化/语料/分词能力，做成成员能点的工具。
 
 背景：`amika_ng/selfmodel/` 下本来就有 train.py / corpus.py / tokenizer.py /
-weight_quant.py / distill.py / *_eval.py，但那些是给人和 CLI 用的库函数。
+distill.py / *_eval.py，但那些是给人和 CLI 用的库函数。
 成员（聊天模型）只能靠 `[[shell:]]` 手拼命令，参数一错就白跑一轮，而且看不到
 结构化结论。这里把常用动作收成固定动词，参数白名单化，输出统一成"数字 + 路径 + 结论"。
 
@@ -13,7 +13,6 @@ weight_quant.py / distill.py / *_eval.py，但那些是给人和 CLI 用的库�
 命令（`[[mrd:命令 参数]]`）：
   corpus                     语料体检：对话条数、字数、重复率、长短分布
   tok [vocab=760]            分词器检查：词表大小、压缩率（字符/token）
-  quant [bits=4]             权重量化对照：FP4 块量化压缩率与相对误差（真算）
   ckpt                       检查点体检：权重/分词器/meta 是否存在、大小、时间
   train [steps=10] [lr=]     小步训练验证：真跑 N 步，返回 loss/ppl 与产出路径
   eval [n=200]               现有权重在验证集上的 loss/ppl（不训练）
@@ -118,43 +117,6 @@ def tokenizer_check(repo: Path, arg: str) -> str:
     ])
 
 
-# ---------------- quant ----------------
-def quant_check(repo: Path, arg: str) -> str:
-    import numpy as np
-    from amika_ng.selfmodel import train as T
-    from amika_ng.selfmodel import weight_quant as Q
-    kv = _kv(arg)
-    bits = int(_num(kv, "bits", 4, 4, 4))   # 目前只有 FP4(E2M1) 实现
-    paths = T.model_paths(_cfg(repo))
-    model_file = Path(paths["model"])
-    src = "真实权重"
-    w = None
-    if model_file.exists():
-        try:
-            npz = np.load(model_file, allow_pickle=True)
-            arrays = [npz[k] for k in npz.files if getattr(npz[k], "size", 0) > 4096]
-            if arrays:
-                w = max(arrays, key=lambda a: a.size).astype(np.float64)
-        except Exception:  # noqa: BLE001
-            w = None
-    if w is None:
-        src = "仓库暂无可用权重，用同规模随机张量做机制验证"
-        rng = np.random.default_rng(20261224)
-        w = rng.normal(0, 0.02, size=64 * 768).astype(np.float64)
-    packed, scales, n = Q.quantize_fp4_blockwise(w)
-    deq = Q.dequantize_fp4_blockwise(packed, scales, n).reshape(w.shape)
-    err = float(np.linalg.norm(deq - w) / max(1e-12, np.linalg.norm(w)))
-    fp32_bytes = w.size * 4
-    q_bytes = packed.nbytes + scales.nbytes
-    return "\n".join([
-        "### mrd quant（真量化，不是估算）",
-        f"- 来源：{src}；张量 {w.size:,} 元素（{w.shape}）",
-        f"- 压缩：{fp32_bytes / 1024:.1f} KB → {q_bytes / 1024:.1f} KB，{fp32_bytes / q_bytes:.1f}×（FP{bits} 块量化，块 32）",
-        f"- 相对误差 L2：{err * 100:.2f}%",
-        f"- 结论：{'误差可接受，可进导出流程' if err < 0.1 else '误差偏大，检查块大小或是否该保留全精度'}",
-    ])
-
-
 # ---------------- ckpt ----------------
 def ckpt_info(repo: Path) -> str:
     from amika_ng.selfmodel import train as T
@@ -231,12 +193,11 @@ def run(cmd: str, arg: str, repo: str | Path) -> str:
     cmd = (cmd or "").strip().lower()
     fn = {"corpus": lambda: corpus_stats(repo),
           "tok": lambda: tokenizer_check(repo, arg),
-          "quant": lambda: quant_check(repo, arg),
           "ckpt": lambda: ckpt_info(repo),
           "train": lambda: train_run(repo, arg),
           "eval": lambda: eval_run(repo, arg)}.get(cmd)
     if fn is None:
-        return (f"### mrd\n[未知命令] {cmd}；可用：corpus / tok / quant / ckpt / train / eval")
+        return (f"### mrd\n[未知命令] {cmd}；可用：corpus / tok / ckpt / train / eval")
     try:
         return fn()
     except Exception as exc:  # noqa: BLE001

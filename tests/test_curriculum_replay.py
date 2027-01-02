@@ -42,13 +42,3 @@ def test_default_off_no_snapshots(tmp_path):
     assert s["snapshots"] == []
     assert s["curriculum"]["stages"] == 0
     assert s["curriculum"]["replay_batches"] == 0
-
-
-def test_curriculum_latent_arch(tmp_path):
-    cfg = _cfg(steps=4, curriculum={"stages": 2}, replay_ratio=0.25, snapshot_steps=[4])
-    cfg["selfmodel"]["arch"] = "latent_moe"
-    cfg["selfmodel"]["model"] = dict(BASE, kv_latent_dim=8, rope_key_dim=4,
-                                     n_routed_experts=4, n_shared_experts=1,
-                                     top_k_experts=2, expert_seg=2, mtp_depth=0)
-    s = T.train_from_config(cfg, store_dir=str(tmp_path / "e"), fresh=True, verbose=False)
-    assert len(s["snapshots"]) == 1 and np.isfinite(s["val_loss"])

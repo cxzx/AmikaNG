@@ -56,8 +56,8 @@
 1. `amika_ng/model_governance/hallucination_gate.py`：样本级+claim 级幻觉率、拒答率、Wilson 上界；≤15% 且 n≥20 才通过；`HallucinationGuard` 低覆盖拒答。
 2. `amika_ng/model_governance/self_upgrade.py`：候选登记→门禁→影子评测→晋级→回滚；门禁含幻觉≤15%、旧任务保持≥0.75、回归≥0.90、行业多模态≥0.80、推理≥0.70、代码≥0.50（有则检查）、安全=0；`next_actions` 按失败项给修复动作。
 3. `experiments/eval_hallucination.py`：JSONL 幻觉门禁 CLI。
-4. `experiments/mm_80m.py`：新增医疗/工业/金融/零售/农业/施工六个行业图像任务，行业单独统计并纳入通过条件（TF≥0.90、greedy≥0.80）。
-5. 测试：`tests/test_self_upgrade_hallucination.py` 7 passed；`tests/test_mm_80m.py` 2 passed。
+4. `（旧 80M Transformer 多模态脚本，已清理）`：新增医疗/工业/金融/零售/农业/施工六个行业图像任务，行业单独统计并纳入通过条件（TF≥0.90、greedy≥0.80）。
+5. 测试：`tests/test_self_upgrade_hallucination.py` 7 passed；`（旧 80M Transformer 多模态测试，已清理）` 2 passed。
 
 ## 三、真实边界与下一步
 

@@ -869,7 +869,7 @@ amika_ng/selfmodel/industry_experts.py
 amika_ng/selfmodel/inference_runtime.py
 amika_ng/selfmodel/judge_eval.py
 amika_ng/selfmodel/knowledge_eval.py
-amika_ng/selfmodel/latent_moe.py
+amika_ng/selfmodel/旧版MoE实现（已清理）
 amika_ng/selfmodel/leak_audit.py
 amika_ng/selfmodel/media.py
 amika_ng/selfmodel/memory_store.py
@@ -915,7 +915,7 @@ amika_ng/selfmodel/vision_ops.py
 amika_ng/selfmodel/vision_training.py
 amika_ng/selfmodel/webp_alpha.py
 amika_ng/selfmodel/webp_lossless.py
-amika_ng/selfmodel/weight_quant.py
+amika_ng/selfmodel/旧版权重量化模块（已清理）
 amika_ng/selfmodel_toolbox_cli.py
 amika_ng/selfnative.py
 amika_ng/selfvoice.py
@@ -1025,11 +1025,7 @@ docs/vl03_acceptance.md
 doctor.bat
 experiments/README.md
 experiments/_verify_replay_nested.py
-experiments/ab_compare.py
-experiments/ab_d.py
-experiments/ab_results.json
 experiments/act_limit_ab.py
-experiments/act_limit_ab_results.json
 experiments/act_limit_ab_tight_results.json
 experiments/capability_eval_tiny_results.json
 experiments/ckpt_manifest_attribution.py
@@ -1066,8 +1062,8 @@ experiments/repro_sample_size_lehr.py
 experiments/t112_shortcut_probe.py
 experiments/train_capability_router.py
 experiments/train_multimodal_joint.py
-experiments/weight_quant_check.py
-experiments/weight_quant_check_results.json
+experiments/旧版权重量化（已清理）_check.py
+experiments/旧版权重量化（已清理）_check_results.json
 hostguard/audit_chain.jsonl
 hostguard/autorepair/backups/1797863736_demo.py.bak
 hostguard/autorepair/backups/1797866289_demo.py.bak
@@ -1351,9 +1347,9 @@ tests/test_i18n.py
 tests/test_installer_modern.py
 tests/test_intent_continuity_demo.py
 tests/test_latent_memory_gate.py
-tests/test_latent_moe.py
-tests/test_latent_moe_v2.py
-tests/test_latent_moe_v3.py
+tests/test_旧版MoE实现（已清理）
+tests/test_旧版MoE（已清理）_v2.py
+tests/test_旧版MoE（已清理）_v3.py
 tests/test_license_clean.py
 tests/test_live2d_actions.py
 tests/test_local_deps.py
@@ -1442,7 +1438,7 @@ tests/test_vad_asr.py
 tests/test_vision_engine_core_decode.py
 tests/test_vl03_acceptance.py
 tests/test_voice_fallback.py
-tests/test_weight_quant.py
+tests/test_旧版权重量化模块（已清理）
 tools/copilot_broker_login.py
 tools/corpus_ingest.py
 tools/diag_voice.py

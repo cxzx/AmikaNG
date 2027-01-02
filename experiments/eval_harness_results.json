@@ -61,122 +61,6 @@
           }
         ]
       }
-    ],
-    "B_latent": [
-      {
-        "seed": 20261222,
-        "val_loss": 6.1701812568983705,
-        "params": 390252,
-        "wall_s": 67.3,
-        "samples": [
-          {
-            "text": "你好，请介绍一下你自己",
-            "n_tokens": 13,
-            "loss": 5.317840576171875,
-            "top1": 0.07692307692307693
-          },
-          {
-            "text": "今天天气很好，我们去公园散步",
-            "n_tokens": 23,
-            "loss": 5.514093399047852,
-            "top1": 0.043478260869565216
-          },
-          {
-            "text": "机器学习需要数据与算力",
-            "n_tokens": 19,
-            "loss": 5.704806804656982,
-            "top1": 0.0
-          },
-          {
-            "text": "请把这句话翻译成英文",
-            "n_tokens": 16,
-            "loss": 6.020880699157715,
-            "top1": 0.0
-          },
-          {
-            "text": "机器人如何感知周围环境",
-            "n_tokens": 24,
-            "loss": 5.874664306640625,
-            "top1": 0.0
-          },
-          {
-            "text": "谢谢你的帮助，再见",
-            "n_tokens": 9,
-            "loss": 5.448896408081055,
-            "top1": 0.1111111111111111
-          },
-          {
-            "text": "深度学习的反向传播用于更新参数",
-            "n_tokens": 29,
-            "loss": 5.7437639236450195,
-            "top1": 0.0
-          },
-          {
-            "text": "喀山的冬天很冷，注意保暖",
-            "n_tokens": 20,
-            "loss": 5.707202911376953,
-            "top1": 0.05
-          }
-        ]
-      }
-    ],
-    "C_latent_v3": [
-      {
-        "seed": 20261222,
-        "val_loss": 6.162162895461003,
-        "params": 390252,
-        "wall_s": 70.8,
-        "samples": [
-          {
-            "text": "你好，请介绍一下你自己",
-            "n_tokens": 13,
-            "loss": 5.395678520202637,
-            "top1": 0.0
-          },
-          {
-            "text": "今天天气很好，我们去公园散步",
-            "n_tokens": 23,
-            "loss": 5.527029514312744,
-            "top1": 0.043478260869565216
-          },
-          {
-            "text": "机器学习需要数据与算力",
-            "n_tokens": 19,
-            "loss": 5.766078948974609,
-            "top1": 0.0
-          },
-          {
-            "text": "请把这句话翻译成英文",
-            "n_tokens": 16,
-            "loss": 5.989608287811279,
-            "top1": 0.0
-          },
-          {
-            "text": "机器人如何感知周围环境",
-            "n_tokens": 24,
-            "loss": 5.888045787811279,
-            "top1": 0.0
-          },
-          {
-            "text": "谢谢你的帮助，再见",
-            "n_tokens": 9,
-            "loss": 5.4014668464660645,
-            "top1": 0.0
-          },
-          {
-            "text": "深度学习的反向传播用于更新参数",
-            "n_tokens": 29,
-            "loss": 5.722262382507324,
-            "top1": 0.0
-          },
-          {
-            "text": "喀山的冬天很冷，注意保暖",
-            "n_tokens": 20,
-            "loss": 5.742278099060059,
-            "top1": 0.05
-          }
-        ]
-      }
     ]
   },
   "gates": {
@@ -225,74 +109,7 @@
       }
     }
   },
-  "pairs": {
-    "B_latent_vs_A": {
-      "mean": 0.03670257329940796,
-      "ci95": [
-        -0.02061159461736679,
-        0.08770894557237623
-      ],
-      "significant": false,
-      "n": 8,
-      "low_power": false,
-      "direction": "ns"
-    },
-    "B_latent_vs_A_top1": {
-      "mean": 0.0,
-      "ci95": [
-        0.0,
-        0.0
-      ],
-      "significant": false,
-      "n": 8,
-      "low_power": false,
-      "direction": "ns"
-    },
-    "B_latent_vs_A_corpusval": {
-      "mean": -0.5474622482892526,
-      "ci95": [
-        -0.5474622482892526,
-        -0.5474622482892526
-      ],
-      "significant": true,
-      "n": 1,
-      "low_power": true,
-      "direction": "regression"
-    },
-    "C_latent_v3_vs_A": {
-      "mean": 0.02416515350341797,
-      "ci95": [
-        -0.013206151127815246,
-        0.06029119640588751
-      ],
-      "significant": false,
-      "n": 8,
-      "low_power": false,
-      "direction": "ns"
-    },
-    "C_latent_v3_vs_A_top1": {
-      "mean": -0.023504273504273504,
-      "ci95": [
-        -0.05128205128205128,
-        0.0
-      ],
-      "significant": false,
-      "n": 8,
-      "low_power": false,
-      "direction": "ns"
-    },
-    "C_latent_v3_vs_A_corpusval": {
-      "mean": -0.5394438868518847,
-      "ci95": [
-        -0.5394438868518847,
-        -0.5394438868518847
-      ],
-      "significant": true,
-      "n": 1,
-      "low_power": true,
-      "direction": "regression"
-    }
-  },
+  "pairs": {},
   "mm_alignment": {
     "20261222": {
       "image": {
@@ -350,84 +167,6 @@
           }
         ]
       }
-    ],
-    "B_latent": [
-      {
-        "seed": 20261222,
-        "curve": [
-          {
-            "step": 10,
-            "val_loss": 7.027966022293882,
-            "eval_loss": 6.450244724750519,
-            "top1": 0.03427713226719973,
-            "retention_loss": 6.211256504058838,
-            "retention_top1": 0.28125
-          },
-          {
-            "step": 20,
-            "val_loss": 6.644743858945321,
-            "eval_loss": 6.122123181819916,
-            "top1": 0.016304347826086956,
-            "retention_loss": 6.040782809257507,
-            "retention_top1": 0.0625
-          },
-          {
-            "step": 30,
-            "val_loss": 6.2866216461364015,
-            "eval_loss": 5.808271169662476,
-            "top1": 0.02048494983277592,
-            "retention_loss": 5.270801544189453,
-            "retention_top1": 0.03125
-          },
-          {
-            "step": 40,
-            "val_loss": 6.168571494113877,
-            "eval_loss": 5.677668035030365,
-            "top1": 0.02130016722408027,
-            "retention_loss": 5.114518761634827,
-            "retention_top1": 0.0
-          }
-        ]
-      }
-    ],
-    "C_latent_v3": [
-      {
-        "seed": 20261222,
-        "curve": [
-          {
-            "step": 10,
-            "val_loss": 7.031142158949043,
-            "eval_loss": 6.4534924030303955,
-            "top1": 0.03427713226719973,
-            "retention_loss": 6.206432819366455,
-            "retention_top1": 0.28125
-          },
-          {
-            "step": 20,
-            "val_loss": 6.658887173580458,
-            "eval_loss": 6.111715078353882,
-            "top1": 0.035401570048309176,
-            "retention_loss": 5.8195682764053345,
-            "retention_top1": 0.3125
-          },
-          {
-            "step": 30,
-            "val_loss": 6.332242661905479,
-            "eval_loss": 5.837733089923859,
-            "top1": 0.010869565217391304,
-            "retention_loss": 5.304150819778442,
-            "retention_top1": 0.03125
-          },
-          {
-            "step": 40,
-            "val_loss": 6.162672925325979,
-            "eval_loss": 5.678617358207703,
-            "top1": 0.011684782608695652,
-            "retention_loss": 5.12834620475769,
-            "retention_top1": 0.0
-          }
-        ]
-      }
     ]
   },
   "growth_matrices": {
@@ -454,67 +193,16 @@
         40
       ],
       "source_metric": "top1"
-    },
-    "B_latent:s20261222": {
-      "bwt": -0.01297696504311946,
-      "fwt": null,
-      "forgetting": 0.01297696504311946,
-      "evaluation_matrix": [
-        [
-          0.03427713226719973,
-          0.28125
-        ],
-        [
-          0.02130016722408027,
-          0.0
-        ]
-      ],
-      "task_names": [
-        "eval",
-        "retention"
-      ],
-      "stage_steps": [
-        10,
-        40
-      ],
-      "source_metric": "top1"
-    },
-    "C_latent_v3:s20261222": {
-      "bwt": -0.022592349658504075,
-      "fwt": null,
-      "forgetting": 0.022592349658504075,
-      "evaluation_matrix": [
-        [
-          0.03427713226719973,
-          0.28125
-        ],
-        [
-          0.011684782608695652,
-          0.0
-        ]
-      ],
-      "task_names": [
-        "eval",
-        "retention"
-      ],
-      "stage_steps": [
-        10,
-        40
-      ],
-      "source_metric": "top1"
     }
   },
   "verdict": {
     "red_lines_failed": [],
     "paired_improvements_proven": [],
     "paired_regressions_proven": [],
-    "corpus_val_worse_arms": [
-      "B_latent_vs_A_corpusval",
-      "C_latent_v3_vs_A_corpusval"
-    ],
+    "corpus_val_worse_arms": [],
     "release_ok": true,
-    "main_core_recommendation": "keep_baseline_pending_scale",
-    "note": "红线失败即不准出；配对显著才宣称收益；语料 val 与固定评测集背离时不替换主核，先扩种子/步数复测；未执行项显式标注。",
+    "main_core_recommendation": "keep_baseline",
+    "note": "旧版 MoE 与旧 Transformer 独立路径已清理，仅保留 SelfLM 基线；未执行项不宣称收益。",
     "not_executed": [
       "长上下文(>max_seq)评测",
       "GPU/云侧吞吐评测"

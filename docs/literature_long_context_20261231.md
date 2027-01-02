@@ -62,7 +62,7 @@
    - `allocate_context_budget()`：按 80M 默认 `max_seq=1024` 计算查询/系统/回答预留后的片段预算。
    - `rope_scaling_plan()`：给出位置插值 `rope_factor` 建议，并声明必须通过长文门禁。
    - `evaluate_long_context()`：受控深度扫描自测（0/25/50/75/100% 深度各放唯一事实），验证检索上下文命中与预算遵守。
-2. `experiments/torch_selflm.py`
+2. `（旧 PyTorch Transformer 实现，已清理）`
    - `TorchLM` 新增 `rope_factor` 配置，`_rope_tables()` 按位置插值缩放位置索引；导出/加载 npz 时保留该配置；默认 1.0 不改变现有权重行为。
 3. 门禁接入
    - `scripts/80m_gate.py` 新增 `--long-context-report`，校验报告 kind、`passed`、`recall>=0.90`。

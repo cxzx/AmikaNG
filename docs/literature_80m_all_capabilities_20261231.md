@@ -28,6 +28,6 @@
 ## 三、对应代码与验证入口
 
 - 80M 门禁：`python scripts/80m_gate.py --stage 80m --model <model.npz> --json`
-- 推理探针：`python experiments/eval_80m_reasoning.py --model <model.npz> ...`
-- 多模态 adapter：`python experiments/mm_80m.py --backbone <model.npz> --selflm experiments/torch_selflm.py --tokenizer experiments/amika80_tokenizer.json --out-dir <dir> ...`
+- 推理探针：`python （旧 80M Transformer 推理探针，已清理） --model <model.npz> ...`
+- 多模态 adapter：`python （旧 80M Transformer 多模态脚本，已清理） --backbone <model.npz> --selflm （旧 PyTorch Transformer 实现，已清理） --tokenizer experiments/amika80_tokenizer.json --out-dir <dir> ...`
 - 数据课程：`scripts/build_80m_dataset.py`（基础生成器；v2 扩展见 `scripts/build_80m_curriculum_v2.py`）

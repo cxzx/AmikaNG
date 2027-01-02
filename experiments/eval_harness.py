@@ -24,7 +24,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from amika_ng.selfmodel import train as T  # noqa: E402
-from amika_ng.selfmodel.latent_moe import LatentMoELM  # noqa: E402
+from amika_ng.selfmodel.model import SelfLM  # noqa: E402
 from amika_ng.selfmodel import growth as G  # noqa: E402
 
 EVAL_TEXTS = [
@@ -43,18 +43,6 @@ RETENTION_TEXTS = ["你好", "谢谢", "再见", "今天天气很好"]
 
 ARMS = {
     "A_selflm": dict(arch="selflm", model=dict(d_model=64, n_layers=2, n_heads=4, d_ff=256, max_seq=64)),
-    "B_latent": dict(arch="latent_moe", model=dict(
-        d_model=64, n_layers=2, n_heads=4, d_ff=256, max_seq=64,
-        kv_latent_dim=16, rope_key_dim=8, n_routed_experts=8, n_shared_experts=1,
-        top_k_experts=2, expert_seg=4, mtp_depth=1, mtp_lambda=0.1,
-        index_topk=0, local_window=0, qk_norm=True)),
-    "C_latent_v3": dict(arch="latent_moe", model=dict(
-        d_model=64, n_layers=2, n_heads=4, d_ff=256, max_seq=64,
-        kv_latent_dim=16, rope_key_dim=8, n_routed_experts=8, n_shared_experts=1,
-        top_k_experts=2, expert_seg=4, mtp_depth=1, mtp_lambda=0.1,
-        index_topk=0, local_window=0, qk_norm=True,
-        attn_sink=True, gate_mode="softmax_topk", balance_mode="quantile",
-        kv_share_group=2, rope_partial=0.5)),
 }
 
 FORBIDDEN = re.compile(r"^\s*(import|from)\s+(torch|tensorflow|jax|transformers|sklearn|scipy|onnx)",
@@ -81,19 +69,13 @@ def sample_eval(model, tok, texts):
 
 
 def gradcheck_gate() -> dict:
-    cfg = dict(vocab_size=24, d_model=16, n_layers=2, n_heads=2, d_ff=32, max_seq=16,
-               kv_latent_dim=8, rope_key_dim=4, n_routed_experts=4, n_shared_experts=1,
-               top_k_experts=2, expert_seg=2, bias_update_speed=0.0, mtp_depth=1,
-               mtp_lambda=0.1, index_topk=0, index_kl_lambda=0.0, qk_norm=True,
-               attn_sink=True, gate_mode="softmax_topk", kv_share_group=2)
-    m = LatentMoELM(cfg, seed=11, dtype=np.float64)
+    cfg = dict(vocab_size=24, d_model=16, n_layers=2, n_heads=2, d_ff=32, max_seq=16)
+    m = SelfLM(cfg, seed=11, dtype=np.float64)
     rng = np.random.default_rng(7)
     ids = rng.integers(0, 24, (1, 6)); tg = rng.integers(0, 24, (1, 6)); tg[:, -1] = -100
     _, grads = m.loss_and_grads(ids, tg)
-    worst = 0.0
-    eps = 1e-5
-    r2 = np.random.default_rng(3)
-    for key in ("l0.sink", "l0.wr", "l0.wdkv", "l1.ln1"):
+    worst = 0.0; eps = 1e-5; r2 = np.random.default_rng(3)
+    for key in ("l0.w1", "l0.wq", "l1.ln1"):
         a = m.params[key]
         for i in r2.choice(a.size, size=min(3, a.size), replace=False):
             o = a.flat[i]
@@ -103,8 +85,6 @@ def gradcheck_gate() -> dict:
             num = (lp - lm) / (2 * eps); ana = float(grads[key].flat[i])
             worst = max(worst, abs(num - ana) / max(1e-9, abs(num)))
     return {"executed": True, "max_rel_err": worst, "passed": bool(worst <= 5e-3)}
-
-
 def dependency_gate() -> dict:
     hits = []
     for p in (ROOT / "amika_ng" / "selfmodel").glob("*.py"):

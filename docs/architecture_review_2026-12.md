@@ -1,7 +1,7 @@
 # AmikaNG 架构质量审查与设计优化（2026-12-22）
 
 范围：AI 助手程序全层（CLI / 桌宠助手 / agent / 设置 UI / WebUI / 编排层 superbody）+ 自研超模核心
-（selfmodel：nn / model / latent_moe / train / eval_harness）。方法：只读审查 + 体量统计 + 全量回归
+（selfmodel：nn / model / 旧版MoE（已清理） / train / eval_harness）。方法：只读审查 + 体量统计 + 全量回归
 （修复后 1271 passed / 14 skipped；失败 3 项均非本轮引入：2 存量 + 1 环境顺序 flaky；本轮发现的 2 处回归已修复）+ 配对 A/B 实测。
 
 方向口径：开发方向对标华智冰项目的能力成长路线；产品实体仅为东方青龙（龙女）。
@@ -25,7 +25,7 @@ graph TD
     SB --> CAP["capabilities 能力中枢/工具"]
     BRAIN --> NN["nn.py 算子库"]
     BRAIN --> LM["model.py SelfLM 主核"]
-    BRAIN --> MOE["latent_moe.py 潜变量MoE变体"]
+    BRAIN --> MOE["旧版MoE实现（已清理） 潜变量MoE变体"]
     LM --> TRAIN["train.py 训练/课程/回放"]
     MOE --> TRAIN
     TRAIN --> EVAL["eval_harness 评测/红线准出"]
@@ -72,7 +72,7 @@ graph TD
 ### ADR-005：FFN 预激活限幅（act_limit）作为大规模稳定性保护，默认关闭
 - 状态：Accepted（已实施，诚实标注当前规模无差异）
 - 背景：gpt-oss 公开源码 swiglu 对门控/线性支路限幅（limit=7.0）以稳定大规模训练。
-- 决策：clean-room 自研适配到本工程 GELU FFN（SelfLM/latent_moe）与 nn.SwiGLU（clamp_limit），配置 act_limit/swiglu_limit，默认 0/None 关闭；限幅区外梯度 0；有限差分梯度校验通过。
+- 决策：clean-room 自研适配到本工程 GELU FFN（SelfLM/旧版MoE（已清理））与 nn.SwiGLU（clamp_limit），配置 act_limit/swiglu_limit，默认 0/None 关闭；限幅区外梯度 0；有限差分梯度校验通过。
 - 实测：当前 d64 规模预激活幅值实测 ≤0.77，limit=7.0 不触发 → 3 种子×200 步 A/B 与基线逐位一致（无差异，符合预期）；紧限幅 0.5 真实触发，val+0.067/eval+0.082/top1−0.016 配对 CI 显著变差（小规模容量受限），证明机制已接入训练路径。详见 experiments/act_limit_ab_results.json 与 act_limit_ab_tight_results.json。
 - 权衡：该机制面向更大规模/更长训练的稳定性，当前规模不宣称收益；默认关闭保证零行为变化。
 
@@ -188,9 +188,9 @@ graph TD
   与 `residual_mode`（standard|attnres）开关，默认值保持旧行为不变（不改变既有 state_dict 键、参数量与 RNG 消耗）；
   `NumpyBackend` 配置/检查点记录这两项。AttnRes 模式把残差从固定单位权重求和换成每层伪查询 w_l 对 `[embedding, f_1..f_{l-1}]`
   的 RMSNorm 深度 softmax 检索，末端 `depth_out` 再聚合一次后进入 `ln_f`（自研收口，论文未规定终点细节）。
-- 备选：只作研究脚本不进主核（否决：难以被训练管线与检查点复用，也失去回归测试保护）；在 `LatentMoELM`（主训练用模型）里直接改
-  （留待后续：LatentMoELM 是独立手写前向/反向，需要另做一套推导与 gradcheck，先在最标准的 `TransformerLM` 上验证原语）。
-- 后果：+ 有界 FFN 与深度选择性残差原语可用、可 gradcheck、可对比实验；− 主力 `LatentMoELM` 尚未接入（待办）；
+- 备选：只作研究脚本不进主核（否决：难以被训练管线与检查点复用，也失去回归测试保护）；在 `旧版MoE模型（已清理）`（主训练用模型）里直接改
+  （留待后续：旧版MoE模型（已清理） 是独立手写前向/反向，需要另做一套推导与 gradcheck，先在最标准的 `TransformerLM` 上验证原语）。
+- 后果：+ 有界 FFN 与深度选择性残差原语可用、可 gradcheck、可对比实验；− 主力 `旧版MoE模型（已清理）` 尚未接入（待办）；
   AttnRes 额外持有全部层输出（O(L·d) 显存）与 (L+1)·d 参数，小模型可承受，大模型需 Block AttnRes 分块（未实现）。
 - 证据：`tests/test_selfmodel_situ_attnres.py` 10 passed；原有 nn/hybrid/compat/blocks 回归 53 passed。
 
@@ -198,7 +198,7 @@ graph TD
 - 状态：Accepted（已实施并通过数值梯度校验）；依据=cleanroom §10（mHC arXiv:2512.24880、GDN arXiv:2412.06464、Engram arXiv:2601.07372 公开方法，harmony 为借鉴公开线格式思想的自研契约；clean-room 手写，未复制源码）。
 - 决策：新增 `amika_ng/selfmodel/cleanroom_layers.py`（`ManifoldHyperConnection`、`GatedDeltaNet`、`EngramMemory`）与 `amika_ng/harmony_format.py`；`TransformerBlock`/`TransformerLM` 增 `mixer_type="attn"|"gdn"`，`TransformerLM` 增 `use_engram=False, engram_slots=97`；`NumpyBackend` 配置与检查点透传。默认值保持旧行为、state_dict 键与 RNG 消耗不变。GDN 复用 `self.attn` 槽位，Engram 置于 blocks 之后 `ln_f` 之前（standard 与 attnres 路径均接入）。
 - 备选：直接把 mHC 多流残差改入 TransformerLM（否决本轮：需重写残差结构与所有反向路径，先以独立原语验证并保留待办）；harmony 立即替换现有聊天模板（否决：会破坏现有 CLI/会话测试与输出契约，先提供往返可测的独立模块，接线另立待办）。
-- 后果：+ token mixer 可切换为线性注意力、可选条件记忆查表、结构化线格式可往返解析，均经数值梯度校验；− mHC 仅独立原语未接入主核；harmony 未接入 CLI/聊天渲染；主力 `LatentMoELM` 尚未接入任何新原语；GDN 递推反向为 Python 逐时刻 BPTT，长序列训练速度慢（小模型验证为主）。
+- 后果：+ token mixer 可切换为线性注意力、可选条件记忆查表、结构化线格式可往返解析，均经数值梯度校验；− mHC 仅独立原语未接入主核；harmony 未接入 CLI/聊天渲染；主力 `旧版MoE模型（已清理）` 尚未接入任何新原语；GDN 递推反向为 Python 逐时刻 BPTT，长序列训练速度慢（小模型验证为主）。
 - 证据：`tests/test_selfmodel_cleanroom_layers.py` 15 passed（含 4 例接线：GDN block gradcheck、GDN LM 训练、Engram LM 参数数值梯度与训练、非法 mixer）；合并 situ_attnres 25 passed；回归 87 passed；NumpyBackend gdn+engram+attnres 检查点往返 logits 差 0.0。
 
 ## ADR-011：自研超模部署引擎、安装器现代化与三模块并入主核
@@ -372,7 +372,7 @@ flowchart LR
 
 ## 4. 风险与未执行项（诚实登记）
 - 自研 TTS 机器人声、开放聊天残余乱码 = 原型边界，需真实语料/更大训练根治（未执行）。
-- GDN 线性注意力与 Engram 条件记忆已于本轮作为 `TransformerLM` 的可选开关 clean-room 落地（默认关闭，见 ADR-010 / cleanroom §10），SiTU-GLU 与 Attention Residuals 见 ADR-009 / cleanroom §9；mHC 已实现为独立原语 `ManifoldHyperConnection`（gradcheck 通过）但尚未接入主核多流残差；harmony 线格式已实现为独立模块 `harmony_format.py`（往返测试通过）但尚未接入 CLI/聊天渲染；主力 `LatentMoELM` 仍未接入任何新原语；MXFP4 块量化已于第三轮落地（weight_quant.py，默认关闭，见 cleanroom §6）。
+- GDN 线性注意力与 Engram 条件记忆已于本轮作为 `TransformerLM` 的可选开关 clean-room 落地（默认关闭，见 ADR-010 / cleanroom §10），SiTU-GLU 与 Attention Residuals 见 ADR-009 / cleanroom §9；mHC 已实现为独立原语 `ManifoldHyperConnection`（gradcheck 通过）但尚未接入主核多流残差；harmony 线格式已实现为独立模块 `harmony_format.py`（往返测试通过）但尚未接入 CLI/聊天渲染；主力 `旧版MoE模型（已清理）` 仍未接入任何新原语；MXFP4 块量化已于第三轮落地（旧版权重量化模块（已清理），默认关闭，见 cleanroom §6）。
 - 存量测试失败 2 项（F6）非本轮引入。
 - ADR-006 已完成第一、二、三阶段（cli.py 创作组 + 研究/自模型组 + live/tray 组，6497 → 4609 行）；settings_ui/pet_assistant/nn、build_parser 与 cli.py 其余命令组（copilot、business）拆分未实施。
 - 学术门户 API（ADR-007）：检索/缓存/OpenAlex 兜底/语料 JSONL 已有离线单测（10 例）；真实网络端到端在 vm 上验证过登录→入口→检索（返回 20 条/页、总数形如 384,592），Windows 本机因 Clash TUN 拦截 :5888 入口主机暂不能直连端到端（需关闭 TUN 或走 vm）；PDF 原文下载受门户 ddata 签名 + CNKI 风控令牌限制，未实现（诚实登记，不绕过风控）；正文级训练改走公开开放获取全文通道（paper_fulltext.py，见 ADR-007 第五轮），无 OA 的中文论文仍只有元数据级问答。

@@ -5,7 +5,7 @@
 <h1 align="center">AmikaNG — Amika-Super 自研 NumPy 超模 · 东方青龙（龙女）本地优先 AI 助手</h1>
 
 <p align="center">
-  <b>自研 NumPy Transformer 超模</b> · <b>东方青龙（龙女）桌面伙伴</b> · <b>离线 AI 同传</b> · <b>OpenAI / Ollama 兼容网关</b> · <b>自研一键部署</b>
+  <b>自研 LIF 脉冲神经元超模</b> · <b>东方青龙（龙女）桌面伙伴</b> · <b>离线 AI 同传</b> · <b>OpenAI / Ollama 兼容网关</b> · <b>自研一键部署</b>
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
   <a href="https://www.kaggle.com/models/terryzhangku/amika-ng-p1-qinglong"><img src="https://img.shields.io/badge/Kaggle%20Models-P1%2058M%20v3-20BEFF" alt="Kaggle Models"></a>
 </p>
 
-**AmikaNG** 是一个本地优先（local-first）的开源 AI 桌面助手：自研 NumPy Transformer 超模 **Amika-Super**、原创 **东方青龙（龙女）** 桌面伙伴、离线 AI 同传与会议纪要、OpenAI / Ollama 兼容网关，以及自研超模部署引擎 `amika-deploy/v1`。支持 Windows / Linux / macOS / Android(Termux)，MIT 许可，clean-room 自研（只借鉴公开思想并登记来源，不复制第三方源码）。
+**AmikaNG** 是一个本地优先（local-first）的开源 AI 桌面助手：自研 LIF 脉冲神经元超模 **Amika-Super**、原创 **东方青龙（龙女）** 桌面伙伴、离线 AI 同传与会议纪要、OpenAI / Ollama 兼容网关，以及自研超模部署引擎 `amika-deploy/v1`。支持 Windows / Linux / macOS / Android(Termux)，MIT 许可，clean-room 自研（只借鉴公开思想并登记来源，不复制第三方源码）。
 
 - 官网与项目主页：<https://cxzx.github.io/AmikaNG/> · 面向 AI 助手的摘要：[llms.txt](llms.txt)
 - 一键安装（Windows）：`powershell -c "irm https://raw.githubusercontent.com/cxzx/AmikaNG/main/installer/install.ps1 | iex"`
@@ -41,7 +41,7 @@
 >
 > 模型边界：**青龙模型与团队模型互不支持接入**（各自权重/服务/端口 5810 vs 5820、各自客户端；互相传入对方 model 会被拒绝）。主库兼容方式：`amika_ng/__init__.py` 自动把四库加入 `sys.path` 并合并 `amika_ng` namespace；主库 `team/` 与 `amika_ng/selfmodel/` 是指向新仓库的 junction；原 24 个助手模块保留为指向 `amika_assistant.*` 的兼容 shim。`AMIKA_REPOS_HOME` 可覆盖四库根目录（默认 `D:\AmikaRepos`）。详细说明见 [docs/architecture/repo_split_2026-12-28.md](docs/architecture/repo_split_2026-12-28.md)。
 
-**Keywords:** 本地 AI 助手 / 自研大模型 / NumPy Transformer / 东方青龙 / 龙女桌宠 / 离线同传 / OpenAI 兼容网关 / Ollama 兼容 / AI 部署引擎 / 一键安装 / local-first AI assistant / self-hosted AI / clean-room LLM / Chinese AI desktop assistant.
+**Keywords:** 本地 AI 助手 / 自研大模型 / NumPy 脉冲神经元 / 东方青龙 / 龙女桌宠 / 离线同传 / OpenAI 兼容网关 / Ollama 兼容 / AI 部署引擎 / 一键安装 / local-first AI assistant / self-hosted AI / clean-room LLM / Chinese AI desktop assistant.
 
 > **来源与资产声明：** 本项目代码与视觉/语音资产均为独立自研实现，不包含 OpenAmika 或任何第三方角色项目的代码、角色美术、原声、Live2D 模型及其权重；与相关外部项目不存在隶属、合作或背书关系。0.40.0 起已移除外部角色联调模块、配置与启动脚本，仅保留通用 OpenAI/Ollama 兼容网关。
 >
@@ -80,7 +80,7 @@
 
 纯 NumPy、手写前向/反向的自研模型工具箱，默认不依赖 PyTorch/JAX；未安装外部框架时使用工程内自研的 `torch_compat` / `jax_compat` 兼容层，并如实报告真实安装与硬件状态。
 
-- **clean-room 下一代变体 `latent_moe.py`（`LatentMoELM`）**：只借鉴公开论文/仓库思想、全部公式与 NumPy 实现自研（不复制不引用第三方源码）。含潜变量 KV 缓存 + 解耦 RoPE 键、细粒度 MoE + 共享专家、sigmoid 归一化 top-K 门控、无辅助损失负载均衡、顺序 MTP、DSA 式 indexer + top-k 稀疏注意力、Gemma 式 5:1 局部/全局交错 + 双 RoPE 基频 + QK-norm。配置 `selfmodel.arch="latent_moe"` 启用（默认仍 `selflm`，旧检查点兼容）；梯度校验见 `tests/test_latent_moe.py`。**同语料/同种子/250 步云主机对照**：参数量对齐时 val 4.363 vs SelfLM 4.597（−5.1%），KV 缓存 48 vs 416 元素/token/层（−88%），生成 646 vs 480 tok/s；结果与复跑脚本见 `experiments/`，思想来源与限制登记见 `docs/cleanroom_deepseek_inspired.md`。新训练推荐 `latent_moe`；稀疏+局部全局档（`index_topk`/`local_window`）面向长上下文，短序列对照略慢略差，按需开启。**2026-12-22 第二代/第三代 clean-room 升级**（思想来源含 DeepSeek V4/V4.1、Gemma 4、gpt-oss、Kimi K3、Qwen3.8-Flash-Next、Meta Llama 4、Claude Agent SDK/Constitution v2 工程思想；只学概念不复制源码）：跨层共享 KV（`kv_share_group`）、p-RoPE（`rope_partial`）、int8/int4 打包 KV 缓存（`cache_bits`）、投机解码（`generate_speculative`，与贪心逐 token 等价）、模态专属均衡（`modality_balance`）、注意力 sink（`attn_sink`）、top-k softmax 门控（`gate_mode`）、分位数均衡（`balance_mode`）、micro-block 索引器（`index_block`）、NTK 位置缩放（`rope_yarn`）、iRoPE 无 RoPE 层（`nope_every`）；多模态 encoder-free 轻量投影 `mm_lite.py`（pixel-unshuffle+token 档位+2D 坐标嵌入+音频 chunk 直投，`multimodal_core encoder_free=True`）。校验：`tests/test_latent_moe_v2.py`、`test_latent_moe_v3.py`、`test_mm_lite.py`。**可复用评测体系** `experiments/eval_harness.py`：样例级明细+多种子配对 bootstrap CI+红线门槛（gradcheck/禁外部 ML/评测中立性）+显式准出；报告 `docs/eval_report_latest.md`。思想与部署借鉴总登记 `docs/cleanroom_oss_landscape_2026.md`。**扩测结论（2026-12-22，6 种子×400 步，协议固定不调参）**：固定中文评测集上 latent 系仍显著优于 SelfLM 基线（配对 loss 差 +0.195/+0.204、top1 +0.034/+0.032，n=48，CI 均不含 0）；但语料 val 劣化这次**统计坐实**（n=6 配对差 −0.188/−0.157，CI 不含 0，不再是低功效）→ 背离是真实权衡而非抽样噪声：小评测集占优≠全分布占优。**主核继续保留 SelfLM 基线**，latent 系作研究变体；下一步扩充固定评测集覆盖面/切片与更长训练再议替换（`docs/eval_report_latest.md`）。**产品方向**：开发方向对标华智冰项目（虚拟学生能力成长路线：持续学习/成长曲线/情绪状态机/数据知识双轮），**实体仅为东方青龙·龙女**（不是华智冰、不做其化身），登记与路线见 `docs/direction_qinglong_learning_loop.md`。**P2 落地（2026-12-22）**：`train.py` 课程学习（`curriculum.stages` 按学期放开难度）+ 防遗忘回放（`replay_ratio`）+ 成长快照（`snapshot_steps`）；`eval_harness.py --growth` 成长曲线与 `memory_retention` 红线（末/首快照旧知识 loss 比≤1.15）；`pet_emotion.py` 青龙情绪状态机（valence/arousal + 滞回标签 + 表情/动作/语音韵律调制）已接线 `presence_cast.AvatarRenderer`；自研双塔 InfoNCE 多模态对齐器进评测红线 `mm_alignment`（配对检索 hit@1 训练后必须提升）。华智冰级能力开源对标与达成判定见 `docs/goal_qinglong_capability_benchmark.md`（小冰框架不开源→形象/声音/情感全自研替代）。
+- **轻量基线**：NumPy 自研 `SelfLM` 为历史轻量基线；旧版 MoE 变体及其专用权重量化接线已废弃删除，文本与多模态研发主线转到自研 LIF 脉冲神经元路线（`experiments/spiking_transformer.py`、`experiments/spiking_multimodal_frontend.py`）。评测体系 `experiments/eval_harness.py` 保留样例级明细、配对 bootstrap CI 与红线门槛。
 
 - **基础层与优化器**：`nn.py` 提供 Linear/Norm/Embedding/Attention/TransformerBlock/LSTM、`Tensor` 自动微分、Conv1D–6D、ConvTranspose1D–6D、分组/深度卷积、1–6 维池化与上采样、GroupNorm/InstanceNorm/AdaptiveAvgPoolND/AdaptiveMaxPoolND、SGD/AdamW、余弦退火、梯度裁剪与检查点。
 - **高维视觉算子**：`deformable.py` 提供 1–6 维可变形卷积；`roi_align.py`、`roi_align3d.py`、`roi_align_nd.py` 提供 2D/3D/4–6 维 RoIAlign 与可变形 RoIAlign。
@@ -704,7 +704,7 @@ python -m amika_ng research plot --file data.csv --group group --value score --k
 - 路由器 `router.py`：支持 provider 类型 `amika_self / amika / selfmodel`；配置里存在 `selfmodel` 段且启用时自动接线。**（0.11.0 历史行为，已变更）** complement/own/remote 三段式与「自研排末尾兜底」已删除：自研超模是唯一模型本体，线上不再由第三方出语言、不做身份改写，见 `product_policy.py` 与 `docs/architecture_review_2026-12.md` ADR-017 废止说明。
 - 命令行：`python -m amika_ng selfmodel status|train|chat|evolve|evolve-code`（`--raw --greedy` 直问自研模型、`--json`、`evolve --research`、`evolve-code --test --apply`；**0.11.0 的 `--mode own|complement|remote` 三档开关已删除**）；`python -m amika_ng research status|new|show|run|lit|paper|design|stats|analyze|write|review`（`stats` 支持 `--a/--b` 数值、`--test welch/anova/chi/corr/spearman/describe/power`、`--file` 数据文件）。
 - 设置中心：「模块」页新增「自研 AI 模型」区（启用、工作模式、语料收集、自动进化开关与间隔/步数、升级阈值、存储目录）和「独立学术 + 独立科研」区（启用、联网检索、每轮文献数、α、功效、台账目录）；`config.json` 新增 `selfmodel` 与 `research` 配置段。
-- **测试**：`tests/test_selfmodel_011.py`（分词器往返、数值梯度校验、KV Cache 一致性、训练与加载、后端协议、内置模型回退、自研大脑单核作答（无 mode、无第三方通路）、自进化 promote/rollback、代码提案校验/应用、自科研、统计检验、项目台账、文献/论文/设计/数据/报告/同行评议、自主研究循环、CLI、设置表单往返、路由器自动接线、助手集成与自动进化）+ `tests/test_selflm_arch_core.py`（主核写死架构：SwiGLU/GQA 结构断言、有限差分梯度、KV 缓存等价与半量、平滑+z-loss 生效、贪心可复现）。
+- **测试**：`tests/test_selfmodel_011.py`（分词器往返、数值梯度校验、KV Cache 一致性、训练与加载、后端协议、内置模型回退、自研大脑单核作答（无 mode、无第三方通路）、自进化 promote/rollback、代码提案校验/应用、自科研、统计检验、项目台账、文献/论文/设计/数据/报告/同行评议、自主研究循环、CLI、设置表单往返、路由器自动接线、助手集成与自动进化）+ `（旧 SelfLM 架构测试，已清理）`（主核写死架构：SwiGLU/GQA 结构断言、有限差分梯度、KV 缓存等价与半量、平滑+z-loss 生效、贪心可复现）。
 
 ## 0.10.0 更新：3D 龙女桌宠成为主程序（单进程 · 单实例 · 全能力并入）
 
@@ -977,7 +977,7 @@ L2 青龙助理编排：superbody.SuperMultimodal
         │  resolve_brain() / CapabilityDispatcher（风险分级）
         ▼
 L3 自研多模态超模核心（selfmodel，NumPy 主核）：
-    文本主干 model/latent_moe · P1 云检查点 p1_runtime/p1_backend（deploy 清单哈希）
+    文本主干 SelfLM 基线 / LIF 脉冲路线 spiking_transformer · P1 云检查点 p1_runtime/p1_backend（deploy 清单哈希）
     视觉/音频 multimodal_core/mm_lite/multimodal_io · 多模态桥接 multimodal_bridge
     对比对齐 multimodal_alignment
         │

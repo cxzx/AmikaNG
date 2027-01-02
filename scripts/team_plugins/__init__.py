@@ -24,7 +24,7 @@ __all__ = ["run", "HELP", "sync_index"]
 HELP = (
     "  [[find:查询词]] 本地记忆索引检索（记忆/转录/journal/docs，零成本、不联网）\n"
     "  [[digest:相对路径]] 长文本地摘要（支持 md/txt/py/log/docx/xlsx/pdf/html，不调模型）\n"
-    "  [[mrd:命令 参数]] 大模型研发：corpus 语料体检 / tok 分词检查 / quant 量化对照 /\n"
+    "  [[mrd:命令 参数]] 大模型研发：corpus 语料体检 / tok 分词检查 /\n"
     "                    ckpt 检查点 / train steps=10 小步真训练 / eval n=200 验证集 loss\n"
     "  [[shop:sku]] 虚拟货源目录 / [[shop:price SKU]] 成本+保本价+建议价 /\n"
     "               [[shop:listing SKU]] 商品文案（自带合规声明）/ [[shop:ledger sum]] 收入台账\n"

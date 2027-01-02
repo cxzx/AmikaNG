@@ -83,17 +83,6 @@ class LongContextTests(unittest.TestCase):
         self.assertTrue(all(c["within_budget"] for c in rep["cases"]))
         self.assertIn("not_public_benchmark", rep["scope"])
 
-    def test_torch_backbone_rope_factor_forward(self):
-        spec = importlib.util.spec_from_file_location("ts", ROOT / "experiments" / "torch_selflm.py")
-        mod = importlib.util.module_from_spec(spec)
-        assert spec.loader is not None
-        spec.loader.exec_module(mod)
-        import torch
-        lm = mod.TorchLM(V=64, d=16, L=1, ff=32, heads=4, max_seq=8, rope_factor=4.0)
-        out = lm(torch.randint(0, 64, (1, 24)))
-        self.assertEqual(tuple(out.shape), (1, 24, 64))
-        self.assertTrue(bool(torch.isfinite(out).all()))
-
 
 if __name__ == "__main__":
     unittest.main()

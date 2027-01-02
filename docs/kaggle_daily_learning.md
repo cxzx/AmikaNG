@@ -371,7 +371,7 @@ Kaggle 模型卡 `google/functiongemma`（https://www.kaggle.com/models/google/f
 3. **Transformer 压缩是多种方法的组合，量化/蒸馏/剪枝都需要独立评测，不能只看权重误差。**
    来源：https://www.kaggle.com/code/rhtsingh/all-the-ways-you-can-compress-transformers
    核心：公开 notebook 将压缩方法分为数值精度降低（混合精度、int8/FP4 类量化及校准）、知识蒸馏、剪枝、动态推理加速、矩阵分解、算子融合与模块替换；其中量化需要校准，并应比较量化前后输出分布/任务指标，而不是只把模型变小。
-   对 AmikaNG 的启发：`amika_ng/selfmodel/weight_quant.py` 已有自研块级 FP4 权重打包与 RMS/max abs 误差统计，但还缺「校准集上的输出分布散度（如 KL）」与端到端任务指标对照；后续应先做小规模校准脚本与测试，再决定是否进入推理路径，不能把权重误差小写成能力无损。
+   对 AmikaNG 的启发：`amika_ng/selfmodel/旧版权重量化模块（已清理）` 已有自研块级 FP4 权重打包与 RMS/max abs 误差统计，但还缺「校准集上的输出分布散度（如 KL）」与端到端任务指标对照；后续应先做小规模校准脚本与测试，再决定是否进入推理路径，不能把权重误差小写成能力无损。
 
 ### 落地项（本轮真实实现）
 
@@ -391,7 +391,7 @@ Kaggle 模型卡 `google/functiongemma`（https://www.kaggle.com/models/google/f
 - 本轮只新增 overlap 统计工具与测试，**没有在真实 80M 训练/类别级评测矩阵上运行**，也不能宣称模型已具备类别重叠持续学习能力；距离 `val_token_acc>=0.80` 门禁仍以真实训练结果为准。
 - overlap 报告尚未接入 `GrowthLedger`、`scripts/80m_gate.py` 或能力调度器；接入前需要先定义稳定的类别级评测输出格式。
 - Agent Memory 的 consolidation/去重/重要度打分与持久化检索仍未实现；`session_context` 的确定性摘要不等于语义记忆抽取，内存原型也不等于生产记忆库。
-- 量化输出 KL 校准与任务指标对照尚未实现；`weight_quant.py` 当前只有权重级误差/压缩比，不把量化后的模型当作已验证无损。
+- 量化输出 KL 校准与任务指标对照尚未实现；`旧版权重量化模块（已清理）` 当前只有权重级误差/压缩比，不把量化后的模型当作已验证无损。
 - 上述均为公开内容的思想层面借鉴，未复制第三方源码、数据或权重；如后续临时拉取公开 notebook，只读说明并在 `%TEMP%` 清理，不进入仓库。
 
 ## 2027-01-02 学习记录（Kaggle 公开内容，clean-room 只登记思想与链接）

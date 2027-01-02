@@ -19,7 +19,7 @@
 
 - 训练脚本：`data/supermodel_80m/kaggle_job/train_80m.py`
 - 数据构建：`scripts/build_80m_dataset.py`
-- 数据包：`terryzhangku/amika-80m-kit`（含 `candidate_model.npz`、`data.npz`、`tokenizer.py`、`torch_selflm.py`）
+- 数据包：`terryzhangku/amika-80m-kit`（含 `candidate_model.npz`、`data.npz`、`tokenizer.py`、`（旧 PyTorch Transformer 实现，已清理）`）
 - 内核：`terryzhangku/amika-80m-growth-gpu`
 - 数据规模：18,100 对 / 9,200,365 tokens / max_len=1024；来源包括 10M 老任务回放、工程文档、代码、论文摘要、中文书与实时工具示例。
 - 课程：A 阶段 600 步（max_seq=512，峰值 lr=2e-4），B 阶段 600 步（max_seq=1024，峰值 lr=1e-4）；T4 FP16 autocast + GradScaler；每 100 步验证并保存最佳检查点。

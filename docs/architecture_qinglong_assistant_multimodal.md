@@ -44,7 +44,7 @@ flowchart TD
 
     subgraph L3["L3 自研多模态超模核心（selfmodel，NumPy 主核）"]
         BR["brain / inference_runtime\n大脑解析与推理"]
-        TXT["model / latent_moe\n文本主干"]
+        TXT["model / 旧版MoE（已清理）\n文本主干"]
         MMIO["multimodal_io 原生预处理"]
         MMC["multimodal_core + mm_lite\n视觉/音频编码器 + 投影器"]
         ALIGN["multimodal_alignment\n图文/音文对比对齐"]

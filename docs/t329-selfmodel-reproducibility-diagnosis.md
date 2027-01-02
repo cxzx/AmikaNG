@@ -34,7 +34,7 @@
 `D:\AmikaRepos\AmikaQinglong\amika_ng\selfmodel\train.py` 开头快照显示：
 - 常量：`MODEL_FILE = "model.npz"`、`TOKENIZER_FILE = "tokenizer.json"`、`META_FILE = "meta.json"`、`OPT_STATE_FILE = "optimizer.npz"`。
 - `DEFAULT_TRAIN` 默认值（部分）：`"steps": 500, "batch": 8, "lr": 3e-3, "warmup": 30, "seed": 20261220, "val_ratio": 0.08`。
-- 导入中包含 `DEFAULT_MODEL_CONFIG` 与 `LatentMoELM` / `DEFAULT_LM_CONFIG` 两套模型入口（说明训练函数可能按配置选择不同模型类，具体分支条件未贴出，待核实）。
+- 导入中包含 `DEFAULT_MODEL_CONFIG` 与 `旧版MoE模型（已清理）` / `DEFAULT_LM_CONFIG` 两套模型入口（说明训练函数可能按配置选择不同模型类，具体分支条件未贴出，待核实）。
 
 ## 3. 根因假设（按优先级排序，均可证伪）
 

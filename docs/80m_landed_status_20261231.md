@@ -32,7 +32,7 @@ clean_rate=0.9565；math=0.7143、word_problem=0.0、code=0.0、tool=1.0、logic
 - 真实配置：backbone 78,536,448 + 轻量 adapter 564,480 = 79,100,928 参数；本地 CPU 600 步，batch 24，lr 0.001，解冻最后 1 层；训练用时 595.6s；导出 `mm_cpu_run/adapter.npz`。
 - 门禁结果：`passed=false`，teacher-forcing 平均 0.6400（最低 0.25），greedy 平均 0.5066（最低 0.0），行业 teacher-forcing 最低 0.50、行业 greedy 最低 0.0。
 - 已通过（acc=1.0）：image_color、audio_pitch、event、imu_state、tactile_state、env_state、physio_state、industry_industrial；其余任务（image_screen、depth_state、thermal_state、video_motion、omni_av、omni_screen_event、industry_agriculture/finance/medical/retail/construction）尚未达标。
-- 修复：`experiments/mm_80m.py` 独立加载 `experiments/tokenizer.py`；Kaggle 内核 v3 将多模态所需的自研 selfmodel 最小模块内嵌进 kernel 脚本，避免精简 clone 缺 `amika_ng/selfmodel` 包；v3（2000 步 GPU，解冻最后 1 层）处于 Kaggle 排队状态。训练未完成前不宣称多模态通过。
+- 修复：`（旧 80M Transformer 多模态脚本，已清理）` 独立加载 `experiments/tokenizer.py`；Kaggle 内核 v3 将多模态所需的自研 selfmodel 最小模块内嵌进 kernel 脚本，避免精简 clone 缺 `amika_ng/selfmodel` 包；v3（2000 步 GPU，解冻最后 1 层）处于 Kaggle 排队状态。训练未完成前不宣称多模态通过。
 
 ## 5. 结论与下一步
 
